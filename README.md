@@ -1,0 +1,57 @@
+# Game Review Cards
+
+Internal prototype: study flashcards from your own PGN mistakes.
+
+See [PLAN.md](./PLAN.md) for architecture and milestones.
+
+## Prerequisites
+
+- Python 3.11+
+- Node.js 20+
+- (Later milestones) Stockfish on `PATH` or `STOCKFISH_PATH`
+
+## Setup
+
+```bash
+cd /Users/macmini/Documents/ICC-DEV/GameReviewCards
+
+# Backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r backend/requirements.txt
+
+# Frontend
+npm --prefix web install
+```
+
+Optional: copy `.env.example` values. Frontend defaults use Vite proxy to `http://127.0.0.1:8100`.
+PGA link defaults to `http://localhost:5173` (`VITE_PGA_REVIEW_URL`).
+
+## Run (two terminals)
+
+```bash
+# Terminal A — API
+source .venv/bin/activate
+cd backend && uvicorn app.main:app --reload --host 127.0.0.1 --port 8100
+
+# Terminal B — UI (port 5174 so it does not clash with PGA on 5173)
+npm --prefix web run dev
+```
+
+Open **http://localhost:5174/**
+
+## Verify M1
+
+1. Main menu shows **Game Review Cards** and **Post-Game Analysis**.
+2. Cards entry → Cards home; status pill shows **API connected**.
+3. `curl http://127.0.0.1:8100/health` → `{"status":"ok",...}`.
+4. PGA link opens your local PGA review app (if running) or that URL.
+5. Seed stub: `python scripts/seed.py` (reports zero PGNs until M2 samples land).
+
+## Optional: Lichess puzzler reference
+
+```bash
+git clone https://github.com/ornicar/lichess-puzzler.git reference/lichess-puzzler
+```
+
+`reference/` is gitignored.
