@@ -69,8 +69,8 @@ Card rules (defaults): mistake+ only, max 3 per game, win% before > 10, after pl
 ## Verify M4
 
 1. Have at least one card (M3 sample upload as **DemoPlayer**).
-2. UI: Cards → **Study now (Review)** — **front** shows only the board position (no moves/tags/severity spoilers).
-3. **Flip — show answer** → **back**: You played / Best line (step plies), tags, optional annotation, grade Missed / Partly / Got it.
+2. UI: Cards → **Study Review** — centered **flashcard**: front is the board only (tap/click or **Flip card**).
+3. Back face shows you played, best line, notes, and tags. Grade buttons (Missed / Partly / Got it) sit **under** the card, not on it.
 4. After grading, next due card loads (or “Session clear”).
 5. API smoke:
    ```bash
