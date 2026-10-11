@@ -55,11 +55,14 @@ export function CardsHomePage() {
       <section className="shell-panel">
         <h2>Start here</h2>
         <p className="hint">
-          Upload a PGN, browse key moments, then study due cards in Review mode (FSRS scheduling).
+          Upload a PGN, browse key moments, then study: Review (flip cards) or Improve (play the move).
         </p>
         <div className="actions">
           <Link className="button-link" to="/cards/review">
-            Study now (Review)
+            Study Review
+          </Link>
+          <Link className="button-link" to="/cards/improve">
+            Study Improve
           </Link>
           <Link className="button-link ghost-link" to="/cards/upload">
             Upload PGN
@@ -70,8 +73,8 @@ export function CardsHomePage() {
         </div>
         <h2 className="later-head">Later</h2>
         <ul>
-          <li>M5 — Improve mode (active move entry + /evaluate)</li>
           <li>M6 — Manual create, decks, stats</li>
+          <li>M7 — Tests + polished README</li>
         </ul>
       </section>
     </div>

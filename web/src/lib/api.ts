@@ -121,8 +121,35 @@ export type Card = {
   reps: number;
   lapses: number;
   interval_days: number;
+  repeated_mistake_count: number;
   created_at?: string | null;
 };
+
+export type Classification = "BEST" | "EQUIVALENT" | "REPEATED_MISTAKE" | "NEW_MOVE";
+
+export type EvaluateResult = {
+  classification: Classification;
+  grade: Grade;
+  uci: string;
+  best_uci: string | null;
+  played_uci: string | null;
+  winpct_after_attempt: number | null;
+  winpct_after_best: number | null;
+  from_cache: boolean;
+  engine: boolean;
+  card: Card;
+  due_at: string | null;
+  preferred_mode: string;
+  repeated_mistake_count: number;
+};
+
+export function evaluateMove(cardId: string, uci: string, annotation_text?: string) {
+  return api<EvaluateResult>("/v1/evaluate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ card_id: cardId, uci, annotation_text, apply_schedule: true }),
+  });
+}
 
 export type Grade = "missed" | "partly" | "got_it";
 

@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.cards import router as cards_router
+from app.api.evaluate import router as evaluate_router
 from app.api.jobs import router as jobs_router
 from app.api.study import router as study_router
 from app.config import PGA_REVIEW_URL
@@ -17,7 +18,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="Game Review Cards", version="0.4.0", lifespan=lifespan)
+app = FastAPI(title="Game Review Cards", version="0.5.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -30,6 +31,7 @@ app.add_middleware(
 app.include_router(jobs_router)
 app.include_router(cards_router)
 app.include_router(study_router)
+app.include_router(evaluate_router)
 
 
 @app.get("/health")
@@ -46,8 +48,8 @@ def health():
 def meta():
     return {
         "name": "Game Review Cards",
-        "version": "0.4.0",
-        "milestone": "M4",
+        "version": "0.5.0",
+        "milestone": "M5",
         "pga_review_url": PGA_REVIEW_URL,
         "engine_available": engine_available(),
     }

@@ -502,3 +502,46 @@ h1 {
 .grade-note {
   color: var(--cream) !important;
 }
+
+.card-side-label {
+  margin: 0 0 0.35rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.flash-card {
+  transition: transform 0.35s ease, box-shadow 0.35s ease;
+}
+
+.flash-card.side-back {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.classify-pill {
+  display: inline-block;
+  margin: 0.35rem 0 0.75rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.classify-best,
+.classify-equivalent {
+  background: #7dcea0;
+  color: var(--accent-ink);
+}
+
+.classify-repeated_mistake {
+  background: var(--danger);
+  color: var(--accent-ink);
+}
+
+.classify-new_move {
+  background: #ffb86b;
+  color: var(--accent-ink);
+}

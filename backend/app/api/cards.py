@@ -43,6 +43,7 @@ class CardOut(BaseModel):
     reps: int
     lapses: int
     interval_days: float
+    repeated_mistake_count: int
     created_at: Optional[str]
 
 
@@ -77,6 +78,7 @@ def _card_out(c: Card) -> CardOut:
         reps=c.reps or 0,
         lapses=c.lapses or 0,
         interval_days=float(c.interval_days or 0),
+        repeated_mistake_count=c.repeated_mistake_count or 0,
         created_at=c.created_at.isoformat() if c.created_at else None,
     )
 

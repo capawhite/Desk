@@ -69,9 +69,9 @@ Card rules (defaults): mistake+ only, max 3 per game, win% before > 10, after pl
 ## Verify M4
 
 1. Have at least one card (M3 sample upload as **DemoPlayer**).
-2. UI: Cards → **Study now (Review)** — board at the card FEN (oriented to the side to move).
-3. Flow: **Show what I played** → **Show the best line** (step plies) → **Self-grade** Missed / Partly / Got it.
-4. After grading, next due card loads (or “Session clear”). Optional annotation saves with the grade.
+2. UI: Cards → **Study now (Review)** — **front** shows only the board position (no moves/tags/severity spoilers).
+3. **Flip — show answer** → **back**: You played / Best line (step plies), tags, optional annotation, grade Missed / Partly / Got it.
+4. After grading, next due card loads (or “Session clear”).
 5. API smoke:
    ```bash
    curl -s 'http://127.0.0.1:8100/v1/study/due?mode=review' | python3 -m json.tool
@@ -81,6 +81,23 @@ Card rules (defaults): mistake+ only, max 3 per game, win% before > 10, after pl
      -d '{"grade":"got_it","annotation_text":"remember the fork"}' | python3 -m json.tool
    ```
 6. Two **Got it** grades on a card graduate it to `preferred_mode: improve` (leaves the Review due queue). Scheduler is FSRS (`fsrs` package).
+
+## Verify M5
+
+1. Graduate a card (two Review **Got it**s), or force one for smoke:
+   ```bash
+   sqlite3 data/grc.db "UPDATE cards SET preferred_mode='improve', due_at=datetime('now') LIMIT 1;"
+   ```
+2. UI: Cards → **Study Improve** — drag a piece on the board.
+3. Classification should be one of `BEST` | `EQUIVALENT` | `REPEATED_MISTAKE` | `NEW_MOVE`; scheduler updates automatically.
+4. **Show best line**, then **Next card**.
+5. API smoke (use a real card id and a legal UCI from its FEN):
+   ```bash
+   curl -s -X POST 'http://127.0.0.1:8100/v1/evaluate' \
+     -H 'Content-Type: application/json' \
+     -d '{"card_id":"<id>","uci":"b2b4"}' | python3 -m json.tool
+   ```
+   Playing the card’s original blunder should return `REPEATED_MISTAKE`; the stored best move should return `BEST`.
 
 ## Optional: Lichess puzzler reference
 

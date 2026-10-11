@@ -13,9 +13,11 @@ type Props = {
   customSquareStyles?: CustomSquareStyles;
   customArrows?: [string, string, string?][];
   animationDuration?: number;
+  arePiecesDraggable?: boolean;
+  onPieceDrop?: (sourceSquare: string, targetSquare: string, piece: string) => boolean;
 };
 
-/** Review board (react-chessboard), patterned after PGA. */
+/** Board (react-chessboard), patterned after PGA. */
 export function ChessBoard({
   fen,
   boardOrientation = "white",
@@ -23,6 +25,8 @@ export function ChessBoard({
   customSquareStyles,
   customArrows,
   animationDuration = 200,
+  arePiecesDraggable = false,
+  onPieceDrop,
 }: Props) {
   const arrows = useMemo(() => (customArrows ?? []) as Arrow[], [customArrows]);
 
@@ -30,7 +34,8 @@ export function ChessBoard({
     <div className="board-frame" style={{ width: boardWidth }}>
       <ReactChessboard
         position={fen}
-        arePiecesDraggable={false}
+        arePiecesDraggable={arePiecesDraggable}
+        onPieceDrop={onPieceDrop}
         boardWidth={boardWidth}
         boardOrientation={boardOrientation}
         animationDuration={animationDuration}
