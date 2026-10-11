@@ -1,9 +1,17 @@
 # Sample data
 
-Place small PGN files here for the demo seed.
+Username for these demos: **`DemoPlayer`**
 
-M1: stub only. M2+ will add real PGNs and `python -m scripts.seed`.
+| File | Games | Notes |
+| --- | --- | --- |
+| `sample_mini_italian.pgn` | 1 | White = DemoPlayer |
+| `sample_two_games.pgn` | 2 | Black then White as DemoPlayer |
 
-Suggested later:
-- `sample_mini_italian.pgn` — short Italian with a clear blunder
-- `sample_two_games.pgn` — two concatenated games for multi-game ingest
+Seed:
+
+```bash
+source .venv/bin/activate
+python scripts/seed.py
+```
+
+For a quick M2 smoke test from the UI, use username `DemoPlayer` and either file.

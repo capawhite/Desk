@@ -1,4 +1,4 @@
-"""Seed stub (M1). Real sample PGN load lands in M2+."""
+"""List sample PGNs (M2). Future: load into DB decks."""
 
 from pathlib import Path
 
@@ -8,14 +8,14 @@ SAMPLE = ROOT / "sample_data"
 
 def main() -> None:
     pgns = sorted(SAMPLE.glob("*.pgn"))
-    print(f"Game Review Cards seed (stub)")
+    print("Game Review Cards seed")
     print(f"  sample_data: {SAMPLE}")
-    print(f"  pgn files:   {len(pgns)}")
-    if not pgns:
-        print("  No .pgn files yet — add samples before M2 ingest.")
-    else:
-        for p in pgns:
-            print(f"  - {p.name}")
+    print(f"  username hint: DemoPlayer")
+    print(f"  pgn files: {len(pgns)}")
+    for p in pgns:
+        text = p.read_text(encoding="utf-8", errors="replace")
+        games = text.count("[Event ")
+        print(f"  - {p.name} ({games} game tag(s), {len(text)} bytes)")
 
 
 if __name__ == "__main__":

@@ -1,9 +1,21 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.jobs import router as jobs_router
 from app.config import PGA_REVIEW_URL
+from app.db import init_db
+from app.engine.stockfish import engine_available
 
-app = FastAPI(title="Game Review Cards", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(title="Game Review Cards", version="0.2.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -13,6 +25,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(jobs_router)
+
 
 @app.get("/health")
 def health():
@@ -20,15 +34,16 @@ def health():
         "status": "ok",
         "service": "game-review-cards",
         "pga_review_url": PGA_REVIEW_URL,
+        "engine_available": engine_available(),
     }
 
 
 @app.get("/v1/meta")
 def meta():
-    """Shell metadata for the UI (M1)."""
     return {
         "name": "Game Review Cards",
-        "version": "0.1.0",
-        "milestone": "M1",
+        "version": "0.2.0",
+        "milestone": "M2",
         "pga_review_url": PGA_REVIEW_URL,
+        "engine_available": engine_available(),
     }

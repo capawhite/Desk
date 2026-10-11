@@ -53,9 +53,17 @@ export function CardsHomePage() {
       )}
 
       <section className="shell-panel">
-        <h2>Coming next</h2>
+        <h2>Start here</h2>
+        <p className="hint">
+          Upload a PGN and your username. We run Stockfish on your moves and show live progress.
+        </p>
+        <div className="actions">
+          <Link className="button-link" to="/cards/upload">
+            Upload PGN
+          </Link>
+        </div>
+        <h2 className="later-head">Later</h2>
         <ul>
-          <li>M2 — PGN upload + analysis job progress</li>
           <li>M3 — Key-moment cards + browser</li>
           <li>M4 / M5 — Review and Improve study modes</li>
         </ul>

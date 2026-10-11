@@ -46,7 +46,16 @@ Open **http://localhost:5174/**
 2. Cards entry → Cards home; status pill shows **API connected**.
 3. `curl http://127.0.0.1:8100/health` → `{"status":"ok",...}`.
 4. PGA link opens your local PGA review app (if running) or that URL.
-5. Seed stub: `python scripts/seed.py` (reports zero PGNs until M2 samples land).
+
+## Verify M2
+
+1. `python scripts/seed.py` lists the two sample PGNs.
+2. UI: Cards → **Upload PGN** → username `DemoPlayer` → choose `sample_data/sample_mini_italian.pgn` → Analyze.
+3. Progress bar should advance; job ends **completed** with matched games + position counts.
+4. Health includes `"engine_available": true` when Stockfish is on `PATH` (or set `STOCKFISH_PATH`).
+5. Re-run the same PGN: later positions may report cache hits in the completion message.
+
+Tip: for a faster smoke test, `export ENGINE_MOVETIME_MS=100` before starting uvicorn.
 
 ## Optional: Lichess puzzler reference
 

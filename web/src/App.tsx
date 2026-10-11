@@ -1,6 +1,7 @@
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { CardsHomePage } from "./pages/CardsHomePage";
 import { MenuPage } from "./pages/MenuPage";
+import { UploadPage } from "./pages/UploadPage";
 
 export function App() {
   return (
@@ -8,6 +9,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<MenuPage />} />
         <Route path="/cards" element={<CardsHomePage />} />
+        <Route path="/cards/upload" element={<UploadPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </HashRouter>
