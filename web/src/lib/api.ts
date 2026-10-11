@@ -59,6 +59,16 @@ export type AnalyzeJob = {
     analyses_count?: number;
     cache_hits?: number;
     engine?: boolean;
+    cards_created?: number;
+    cards?: Array<{
+      id: string;
+      severity?: string;
+      winpct_loss?: number;
+      move_number?: number;
+      played?: string;
+      best?: string;
+      tags?: string[];
+    }>;
   } | null;
 };
 
@@ -79,4 +89,49 @@ export async function createJobUpload(username: string, file: File) {
 
 export function getJob(id: string) {
   return api<AnalyzeJob>(`/v1/jobs/${id}`);
+}
+
+export type Card = {
+  id: string;
+  source: string;
+  deck_id: string;
+  job_id?: string | null;
+  white?: string | null;
+  black?: string | null;
+  result?: string | null;
+  event?: string | null;
+  date?: string | null;
+  move_number: number;
+  ply: number;
+  fen: string;
+  side_to_move: string;
+  played_line: string[];
+  best_line: string[];
+  severity?: string | null;
+  tags: string[];
+  winpct_before?: number | null;
+  winpct_after_played?: number | null;
+  winpct_after_best?: number | null;
+  winpct_loss?: number | null;
+  findability_score?: number | null;
+  annotation_text?: string | null;
+  preferred_mode: string;
+  created_at?: string | null;
+};
+
+export function listCards(opts?: { severity?: string; tag?: string; job_id?: string }) {
+  const qs = new URLSearchParams();
+  if (opts?.severity) qs.set("severity", opts.severity);
+  if (opts?.tag) qs.set("tag", opts.tag);
+  if (opts?.job_id) qs.set("job_id", opts.job_id);
+  const q = qs.toString();
+  return api<{ data: Card[]; count: number }>(`/v1/cards${q ? `?${q}` : ""}`);
+}
+
+export function getCard(id: string) {
+  return api<Card>(`/v1/cards/${id}`);
+}
+
+export function deleteCard(id: string) {
+  return api<{ deleted: string }>(`/v1/cards/${id}`, { method: "DELETE" });
 }

@@ -305,3 +305,139 @@ h1 {
 .footer-hint code {
   color: var(--cream);
 }
+
+.ghost-link {
+  background: transparent !important;
+  color: var(--accent) !important;
+}
+
+.ghost {
+  background: transparent;
+  border: 1px solid var(--line-soft);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 0.4rem 0.7rem;
+  cursor: pointer;
+  font: inherit;
+}
+
+.ghost:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+  margin-bottom: 1rem;
+}
+
+.field.inline {
+  min-width: 10rem;
+}
+
+.field select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg0);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
+}
+
+.card-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.card-row {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--bg1);
+}
+
+.card-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: baseline;
+  margin-bottom: 0.35rem;
+}
+
+.card-row-head .meta {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.card-lines {
+  margin: 0.2rem 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.card-fen {
+  margin: 0.35rem 0;
+  font-size: 0.75rem;
+  color: color-mix(in srgb, var(--muted) 85%, transparent);
+  word-break: break-all;
+}
+
+.card-fen code,
+.card-lines code {
+  color: var(--cream);
+}
+
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+}
+
+.tag {
+  font-size: 0.75rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-soft);
+  color: var(--muted);
+}
+
+.sev {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.15rem 0.45rem;
+  border-radius: 6px;
+}
+
+.sev-blunder {
+  background: var(--danger);
+  color: var(--accent-ink);
+}
+
+.sev-mistake {
+  background: #ffb86b;
+  color: var(--accent-ink);
+}
+
+.sev-inaccuracy {
+  background: var(--cream);
+  color: var(--accent-ink);
+}
+
+.sev-unknown {
+  background: var(--line-soft);
+  color: var(--ink);
+}

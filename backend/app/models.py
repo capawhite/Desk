@@ -41,3 +41,66 @@ class FenCache(Base):
     movetime_ms: Mapped[int] = mapped_column(Integer, primary_key=True)
     multipv_json: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class Deck(Base):
+    __tablename__ = "decks"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), default="local")
+    name: Mapped[str] = mapped_column(String(200), default="Inbox")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class Card(Base):
+    __tablename__ = "cards"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), default="local")
+    deck_id: Mapped[str] = mapped_column(String(40), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    source: Mapped[str] = mapped_column(String(32), default="auto")
+    job_id: Mapped[Optional[str]] = mapped_column(String(40), nullable=True, index=True)
+
+    game_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    white: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    black: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    result: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    date: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    event: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    move_number: Mapped[int] = mapped_column(Integer, default=1)
+    ply: Mapped[int] = mapped_column(Integer, default=0)
+
+    fen: Mapped[str] = mapped_column(Text)
+    side_to_move: Mapped[str] = mapped_column(String(1))
+    played_line_json: Mapped[str] = mapped_column(Text, default="[]")
+    best_line_json: Mapped[str] = mapped_column(Text, default="[]")
+
+    eval_before_cp: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    eval_before_mate: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    eval_after_played_cp: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    eval_after_played_mate: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    eval_after_best_cp: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    eval_after_best_mate: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    winpct_before: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    winpct_after_played: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    winpct_after_best: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    winpct_loss: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+
+    tags_json: Mapped[str] = mapped_column(Text, default="[]")
+    annotation_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    annotation_audio_path: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    clock_remaining_seconds: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    findability_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    severity: Mapped[Optional[str]] = mapped_column(String(32), nullable=True, index=True)
+
+    # Scheduling stubs for M4
+    due_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    preferred_mode: Mapped[str] = mapped_column(String(16), default="review")
+    successful_reviews: Mapped[int] = mapped_column(Integer, default=0)
+    reps: Mapped[int] = mapped_column(Integer, default=0)
+    lapses: Mapped[int] = mapped_column(Integer, default=0)
+    interval_days: Mapped[float] = mapped_column(Float, default=0.0)
+    stability: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    difficulty: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    repeated_mistake_count: Mapped[int] = mapped_column(Integer, default=0)

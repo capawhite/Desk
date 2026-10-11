@@ -57,6 +57,15 @@ Open **http://localhost:5174/**
 
 Tip: for a faster smoke test, `export ENGINE_MOVETIME_MS=100` before starting uvicorn.
 
+## Verify M3
+
+1. Upload `sample_data/sample_clear_blunder.pgn` as **DemoPlayer** (or re-run after M2).
+2. Job completion should show **Created N card(s)** with severity / played / best.
+3. Open **Browse cards** — list shows fen, tags, win% loss; filter by severity; delete works.
+4. `curl 'http://127.0.0.1:8100/v1/cards'` returns `"data":[...]`.
+
+Card rules (defaults): mistake+ only, max 3 per game, win% before > 10, after played ≤ 90, findability filter.
+
 ## Optional: Lichess puzzler reference
 
 ```bash

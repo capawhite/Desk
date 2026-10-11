@@ -139,10 +139,20 @@ export function UploadPage() {
           {job.status === "completed" && job.result && (
             <div className="job-result">
               <p>
-                Analyzed {job.result.analyses_count ?? 0} positions
-                {job.result.cache_hits ? ` (${job.result.cache_hits} from cache)` : ""}.
-                {job.result.engine === false && " Stockfish was not available — stub run."}
+                Created <strong>{job.result.cards_created ?? 0}</strong> card(s) from{" "}
+                {job.result.analyses_count ?? 0} positions
+                {job.result.cache_hits ? ` (${job.result.cache_hits} cache hits)` : ""}.
               </p>
+              {(job.result.cards?.length ?? 0) > 0 && (
+                <ul>
+                  {job.result.cards!.map((c) => (
+                    <li key={c.id}>
+                      {c.severity} · move {c.move_number} · played {c.played} · best {c.best} · loss{" "}
+                      {c.winpct_loss}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <ul>
                 {(job.result.games ?? []).map((g) => (
                   <li key={g.index}>
@@ -150,6 +160,11 @@ export function UploadPage() {
                   </li>
                 ))}
               </ul>
+              <div className="actions">
+                <Link className="button-link" to={`/cards/browse?job=${encodeURIComponent(job.id)}`}>
+                  Browse cards
+                </Link>
+              </div>
               {(job.result.skipped?.length ?? 0) > 0 && (
                 <p className="hint">Skipped {job.result.skipped!.length} game(s) (variant / no match).</p>
               )}

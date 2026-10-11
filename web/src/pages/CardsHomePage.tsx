@@ -61,11 +61,14 @@ export function CardsHomePage() {
           <Link className="button-link" to="/cards/upload">
             Upload PGN
           </Link>
+          <Link className="button-link ghost-link" to="/cards/browse">
+            Browse cards
+          </Link>
         </div>
         <h2 className="later-head">Later</h2>
         <ul>
-          <li>M3 — Key-moment cards + browser</li>
           <li>M4 / M5 — Review and Improve study modes</li>
+          <li>M6 — Manual create, decks, stats</li>
         </ul>
       </section>
     </div>
