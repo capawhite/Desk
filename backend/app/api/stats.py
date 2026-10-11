@@ -1,0 +1,128 @@
+from __future__ import annotations
+
+import json
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+from typing import Annotated, Dict, List, Optional
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.models import Card
+
+router = APIRouter(prefix="/v1/stats", tags=["stats"])
+
+
+class TagStat(BaseModel):
+    tag: str
+    cards: int
+    repeated_mistakes: int
+    lapses: int
+    reps: int
+
+
+class RepeatedCard(BaseModel):
+    id: str
+    fen: str
+    severity: Optional[str]
+    tags: List[str]
+    repeated_mistake_count: int
+    preferred_mode: str
+
+
+class StatsOut(BaseModel):
+    total_cards: int
+    due_review: int
+    due_improve: int
+    by_severity: Dict[str, int]
+    by_mode: Dict[str, int]
+    by_tag: List[TagStat]
+    weak_tags: List[TagStat]
+    repeated_mistakes: List[RepeatedCard]
+    total_repeated_mistake_events: int
+
+
+def _as_utc(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+@router.get("", response_model=StatsOut)
+def get_stats(db: Annotated[Session, Depends(get_db)]):
+    now = datetime.now(timezone.utc)
+    rows = db.query(Card).all()
+    total = len(rows)
+    due_review = 0
+    due_improve = 0
+    by_severity: Counter = Counter()
+    by_mode: Counter = Counter()
+    tag_cards: Dict[str, int] = defaultdict(int)
+    tag_repeated: Dict[str, int] = defaultdict(int)
+    tag_lapses: Dict[str, int] = defaultdict(int)
+    tag_reps: Dict[str, int] = defaultdict(int)
+    repeated_list: List[RepeatedCard] = []
+    total_rep_events = 0
+
+    for c in rows:
+        sev = c.severity or "unknown"
+        by_severity[sev] += 1
+        by_mode[c.preferred_mode or "review"] += 1
+        due_at = _as_utc(c.due_at)
+        due = due_at is None or due_at <= now
+        if due and c.preferred_mode == "review":
+            due_review += 1
+        if due and c.preferred_mode == "improve":
+            due_improve += 1
+        tags = json.loads(c.tags_json or "[]")
+        rep = c.repeated_mistake_count or 0
+        total_rep_events += rep
+        for t in tags:
+            tag_cards[t] += 1
+            tag_repeated[t] += rep
+            tag_lapses[t] += c.lapses or 0
+            tag_reps[t] += c.reps or 0
+        if rep > 0:
+            repeated_list.append(
+                RepeatedCard(
+                    id=c.id,
+                    fen=c.fen,
+                    severity=c.severity,
+                    tags=tags,
+                    repeated_mistake_count=rep,
+                    preferred_mode=c.preferred_mode,
+                )
+            )
+
+    by_tag = [
+        TagStat(
+            tag=t,
+            cards=tag_cards[t],
+            repeated_mistakes=tag_repeated[t],
+            lapses=tag_lapses[t],
+            reps=tag_reps[t],
+        )
+        for t in sorted(tag_cards.keys())
+    ]
+    weak_tags = sorted(
+        by_tag,
+        key=lambda x: (x.repeated_mistakes + x.lapses, x.cards),
+        reverse=True,
+    )[:8]
+    repeated_list.sort(key=lambda x: x.repeated_mistake_count, reverse=True)
+
+    return StatsOut(
+        total_cards=total,
+        due_review=due_review,
+        due_improve=due_improve,
+        by_severity=dict(by_severity),
+        by_mode=dict(by_mode),
+        by_tag=by_tag,
+        weak_tags=weak_tags,
+        repeated_mistakes=repeated_list[:20],
+        total_repeated_mistake_events=total_rep_events,
+    )

@@ -99,6 +99,23 @@ Card rules (defaults): mistake+ only, max 3 per game, win% before > 10, after pl
    ```
    Playing the card’s original blunder should return `REPEATED_MISTAKE`; the stored best move should return `BEST`.
 
+## Verify M6
+
+1. **Create card** — Cards → Create card → paste a FEN + UCI lines + tags → save → appears in Browse (`source=manual`).
+2. **Edit** — Browse → Edit → change tags/annotation/mode → Save.
+3. **Decks** — Cards → Decks → Export a deck JSON → Import it (optionally rename) → new `source=imported` cards.
+4. **Stats** — Cards → Stats shows due counts, severity, weak tags, repeated mistakes.
+5. API smoke:
+   ```bash
+   curl -s http://127.0.0.1:8100/v1/stats | python3 -m json.tool
+   curl -s http://127.0.0.1:8100/v1/decks | python3 -m json.tool
+   DECK=$(curl -s http://127.0.0.1:8100/v1/decks | python3 -c 'import sys,json; print(json.load(sys.stdin)["data"][0]["id"])')
+   curl -s "http://127.0.0.1:8100/v1/decks/$DECK/export" -o /tmp/grc-deck.json
+   curl -s -X POST http://127.0.0.1:8100/v1/decks/import \
+     -H 'Content-Type: application/json' \
+     --data-binary @/tmp/grc-deck.json | python3 -m json.tool
+   ```
+
 ## Optional: Lichess puzzler reference
 
 ```bash

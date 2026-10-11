@@ -36,9 +36,7 @@ export function CardsHomePage() {
           </Link>
           <p className="brand">Game Review Cards</p>
           <h1>Cards home</h1>
-          <p className="lede">
-            Shell for milestone {milestone}. Upload, study, and decks arrive in later milestones.
-          </p>
+          <p className="lede">Milestone {milestone}: study, create, decks, and stats.</p>
         </div>
         <div className="status-pill" data-ok={apiOk === true ? "1" : apiOk === false ? "0" : ""}>
           API{" "}
@@ -53,10 +51,7 @@ export function CardsHomePage() {
       )}
 
       <section className="shell-panel">
-        <h2>Start here</h2>
-        <p className="hint">
-          Upload a PGN, browse key moments, then study: Review (flip cards) or Improve (play the move).
-        </p>
+        <h2>Study</h2>
         <div className="actions">
           <Link className="button-link" to="/cards/review">
             Study Review
@@ -64,17 +59,30 @@ export function CardsHomePage() {
           <Link className="button-link" to="/cards/improve">
             Study Improve
           </Link>
+        </div>
+
+        <h2 className="later-head">Cards & decks</h2>
+        <div className="actions">
           <Link className="button-link ghost-link" to="/cards/upload">
             Upload PGN
           </Link>
+          <Link className="button-link ghost-link" to="/cards/create">
+            Create card
+          </Link>
           <Link className="button-link ghost-link" to="/cards/browse">
-            Browse cards
+            Browse
+          </Link>
+          <Link className="button-link ghost-link" to="/cards/decks">
+            Decks
+          </Link>
+          <Link className="button-link ghost-link" to="/cards/stats">
+            Stats
           </Link>
         </div>
+
         <h2 className="later-head">Later</h2>
         <ul>
-          <li>M6 — Manual create, decks, stats</li>
-          <li>M7 — Tests + polished README</li>
+          <li>M7 — Unit tests + polished README / optional Lichess tagger</li>
         </ul>
       </section>
     </div>

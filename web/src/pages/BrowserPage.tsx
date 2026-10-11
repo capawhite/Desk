@@ -5,8 +5,10 @@ import { deleteCard, listCards, type Card } from "../lib/api";
 export function BrowserPage() {
   const [params] = useSearchParams();
   const jobFilter = params.get("job") ?? undefined;
+  const deckFilter = params.get("deck") ?? undefined;
   const [cards, setCards] = useState<Card[]>([]);
   const [severity, setSeverity] = useState("");
+  const [tag, setTag] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -16,7 +18,9 @@ export function BrowserPage() {
     try {
       const res = await listCards({
         severity: severity || undefined,
+        tag: tag || undefined,
         job_id: jobFilter,
+        deck_id: deckFilter,
       });
       setCards(res.data);
     } catch (e) {
@@ -29,7 +33,7 @@ export function BrowserPage() {
   useEffect(() => {
     void reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [severity, jobFilter]);
+  }, [severity, tag, jobFilter, deckFilter]);
 
   async function onDelete(id: string) {
     if (!window.confirm("Delete this card?")) return;
@@ -50,16 +54,14 @@ export function BrowserPage() {
           </Link>
           <p className="brand">Game Review Cards</p>
           <h1>Card browser</h1>
-          <p className="lede">
-            Key moments from your uploads (mistake+). Open Review to study due cards.
-          </p>
+          <p className="lede">Browse, edit tags, or delete cards. Create manual cards anytime.</p>
         </div>
         <div className="actions">
-          <Link className="button-link" to="/cards/review">
-            Study Review
+          <Link className="button-link" to="/cards/create">
+            Create card
           </Link>
-          <Link className="button-link ghost-link" to="/cards/upload">
-            Upload more
+          <Link className="button-link ghost-link" to="/cards/review">
+            Study Review
           </Link>
         </div>
       </header>
@@ -74,13 +76,18 @@ export function BrowserPage() {
             <option value="inaccuracy">Inaccuracy</option>
           </select>
         </label>
+        <label className="field inline">
+          Tag
+          <input value={tag} onChange={(e) => setTag(e.target.value)} placeholder="e.g. opening" />
+        </label>
         {jobFilter && <span className="hint">Filtered to job {jobFilter}</span>}
+        {deckFilter && <span className="hint">Filtered to deck {deckFilter}</span>}
       </div>
 
       {error && <p className="error">{error}</p>}
       {loading && <p className="hint">Loading…</p>}
       {!loading && cards.length === 0 && (
-        <p className="hint">No cards yet — upload a PGN as DemoPlayer to generate some.</p>
+        <p className="hint">No cards yet — upload a PGN or create one manually.</p>
       )}
 
       <ul className="card-list">
@@ -94,7 +101,8 @@ export function BrowserPage() {
                   {c.side_to_move === "b" ? "…" : "."}
                 </strong>
                 <span className="meta">
-                  {c.white} vs {c.black}
+                  {c.source}
+                  {c.white || c.black ? ` · ${c.white ?? "?"} vs ${c.black ?? "?"}` : ""}
                 </span>
               </div>
               <p className="card-lines">
@@ -104,7 +112,7 @@ export function BrowserPage() {
                 {c.winpct_loss != null && (
                   <>
                     {" · "}
-                    Loss {c.winpct_loss.toFixed(1)} win%
+                    {c.winpct_loss.toFixed(0)}% worse
                   </>
                 )}
               </p>
@@ -119,9 +127,14 @@ export function BrowserPage() {
                 ))}
               </div>
             </div>
-            <button type="button" className="ghost" onClick={() => onDelete(c.id)}>
-              Delete
-            </button>
+            <div className="actions" style={{ flexDirection: "column" }}>
+              <Link className="button-link ghost-link" to={`/cards/edit/${c.id}`}>
+                Edit
+              </Link>
+              <button type="button" className="ghost" onClick={() => onDelete(c.id)}>
+                Delete
+              </button>
+            </div>
           </li>
         ))}
       </ul>

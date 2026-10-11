@@ -180,11 +180,12 @@ export function gradeCard(cardId: string, grade: Grade, annotation_text?: string
   });
 }
 
-export function listCards(opts?: { severity?: string; tag?: string; job_id?: string }) {
+export function listCards(opts?: { severity?: string; tag?: string; job_id?: string; deck_id?: string }) {
   const qs = new URLSearchParams();
   if (opts?.severity) qs.set("severity", opts.severity);
   if (opts?.tag) qs.set("tag", opts.tag);
   if (opts?.job_id) qs.set("job_id", opts.job_id);
+  if (opts?.deck_id) qs.set("deck_id", opts.deck_id);
   const q = qs.toString();
   return api<{ data: Card[]; count: number }>(`/v1/cards${q ? `?${q}` : ""}`);
 }
@@ -193,6 +194,116 @@ export function getCard(id: string) {
   return api<Card>(`/v1/cards/${id}`);
 }
 
+export type CardCreateInput = {
+  fen: string;
+  played_line?: string[];
+  best_line?: string[];
+  tags?: string[];
+  annotation_text?: string;
+  severity?: string;
+  preferred_mode?: "review" | "improve";
+  deck_name?: string;
+};
+
+export function createCard(body: CardCreateInput) {
+  return api<Card>("/v1/cards", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export type CardPatchInput = {
+  fen?: string;
+  played_line?: string[];
+  best_line?: string[];
+  tags?: string[];
+  annotation_text?: string | null;
+  severity?: string | null;
+  preferred_mode?: "review" | "improve";
+  deck_id?: string;
+};
+
+export function patchCard(id: string, body: CardPatchInput) {
+  return api<Card>(`/v1/cards/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
 export function deleteCard(id: string) {
   return api<{ deleted: string }>(`/v1/cards/${id}`, { method: "DELETE" });
+}
+
+export type Deck = {
+  id: string;
+  name: string;
+  card_count: number;
+  created_at?: string | null;
+};
+
+export function listDecks() {
+  return api<{ data: Deck[]; count: number }>("/v1/decks");
+}
+
+export type DeckExport = {
+  format: string;
+  exported_at: string;
+  deck: { id?: string; name?: string };
+  cards: Array<Record<string, unknown>>;
+};
+
+export function exportDeck(deckId: string) {
+  return api<DeckExport>(`/v1/decks/${deckId}/export`);
+}
+
+export function importDeck(body: {
+  format?: string;
+  deck?: { id?: string; name?: string };
+  cards: Array<Record<string, unknown>>;
+  deck_name?: string;
+}) {
+  return api<{
+    deck_id: string;
+    deck_name: string;
+    imported: number;
+    skipped: number;
+    cards: Card[];
+  }>("/v1/decks/import", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export type TagStat = {
+  tag: string;
+  cards: number;
+  repeated_mistakes: number;
+  lapses: number;
+  reps: number;
+};
+
+export type Stats = {
+  total_cards: number;
+  due_review: number;
+  due_improve: number;
+  by_severity: Record<string, number>;
+  by_mode: Record<string, number>;
+  by_tag: TagStat[];
+  weak_tags: TagStat[];
+  repeated_mistakes: Array<{
+    id: string;
+    fen: string;
+    severity?: string | null;
+    tags: string[];
+    repeated_mistake_count: number;
+    preferred_mode: string;
+  }>;
+  total_repeated_mistake_events: number;
+};
+
+export function getStats() {
+  return api<Stats>("/v1/stats");
 }

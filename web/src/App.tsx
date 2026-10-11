@@ -1,9 +1,13 @@
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { BrowserPage } from "./pages/BrowserPage";
 import { CardsHomePage } from "./pages/CardsHomePage";
+import { CreateCardPage } from "./pages/CreateCardPage";
+import { DecksPage } from "./pages/DecksPage";
+import { EditCardPage } from "./pages/EditCardPage";
 import { ImproveStudyPage } from "./pages/ImproveStudyPage";
 import { MenuPage } from "./pages/MenuPage";
 import { ReviewStudyPage } from "./pages/ReviewStudyPage";
+import { StatsPage } from "./pages/StatsPage";
 import { UploadPage } from "./pages/UploadPage";
 
 export function App() {
@@ -14,6 +18,10 @@ export function App() {
         <Route path="/cards" element={<CardsHomePage />} />
         <Route path="/cards/upload" element={<UploadPage />} />
         <Route path="/cards/browse" element={<BrowserPage />} />
+        <Route path="/cards/create" element={<CreateCardPage />} />
+        <Route path="/cards/edit/:cardId" element={<EditCardPage />} />
+        <Route path="/cards/decks" element={<DecksPage />} />
+        <Route path="/cards/stats" element={<StatsPage />} />
         <Route path="/cards/review" element={<ReviewStudyPage />} />
         <Route path="/cards/improve" element={<ImproveStudyPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from typing import Annotated, List, Optional
+from uuid import uuid4
 
+import chess
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.decks_util import ensure_inbox, get_or_create_deck
 from app.models import Card
 
 router = APIRouter(prefix="/v1/cards", tags=["cards"])
@@ -47,6 +51,34 @@ class CardOut(BaseModel):
     created_at: Optional[str]
 
 
+class CardCreateIn(BaseModel):
+    fen: str
+    played_line: List[str] = Field(default_factory=list)
+    best_line: List[str] = Field(default_factory=list)
+    tags: List[str] = Field(default_factory=list)
+    annotation_text: Optional[str] = None
+    severity: Optional[str] = None
+    preferred_mode: str = "review"
+    deck_name: Optional[str] = None
+    white: Optional[str] = None
+    black: Optional[str] = None
+    move_number: int = 1
+
+
+class CardPatchIn(BaseModel):
+    fen: Optional[str] = None
+    played_line: Optional[List[str]] = None
+    best_line: Optional[List[str]] = None
+    tags: Optional[List[str]] = None
+    annotation_text: Optional[str] = None
+    severity: Optional[str] = None
+    preferred_mode: Optional[str] = None
+    deck_id: Optional[str] = None
+    white: Optional[str] = None
+    black: Optional[str] = None
+    move_number: Optional[int] = None
+
+
 def _card_out(c: Card) -> CardOut:
     return CardOut(
         id=c.id,
@@ -83,12 +115,33 @@ def _card_out(c: Card) -> CardOut:
     )
 
 
+def _validate_fen(fen: str) -> chess.Board:
+    try:
+        board = chess.Board(fen.strip())
+    except ValueError as exc:
+        raise HTTPException(400, f"Invalid FEN: {exc}") from exc
+    return board
+
+
+def _normalize_tags(tags: List[str]) -> List[str]:
+    out: List[str] = []
+    seen = set()
+    for t in tags:
+        s = str(t).strip().lower()
+        if not s or s in seen:
+            continue
+        seen.add(s)
+        out.append(s)
+    return out
+
+
 @router.get("")
 def list_cards(
     db: Annotated[Session, Depends(get_db)],
     severity: Optional[str] = None,
     tag: Optional[str] = None,
     job_id: Optional[str] = None,
+    deck_id: Optional[str] = None,
     limit: int = Query(100, ge=1, le=500),
 ):
     q = db.query(Card).order_by(Card.created_at.desc())
@@ -96,6 +149,8 @@ def list_cards(
         q = q.filter(Card.severity == severity)
     if job_id:
         q = q.filter(Card.job_id == job_id)
+    if deck_id:
+        q = q.filter(Card.deck_id == deck_id)
     rows = q.limit(limit).all()
     data = [_card_out(c) for c in rows]
     if tag:
@@ -103,11 +158,82 @@ def list_cards(
     return {"data": data, "count": len(data)}
 
 
+@router.post("", response_model=CardOut)
+def create_card(body: CardCreateIn, db: Annotated[Session, Depends(get_db)]):
+    board = _validate_fen(body.fen)
+    if body.preferred_mode not in ("review", "improve"):
+        raise HTTPException(400, "preferred_mode must be review|improve")
+    if body.deck_name:
+        deck = get_or_create_deck(db, body.deck_name)
+    else:
+        deck = ensure_inbox(db)
+    card = Card(
+        id=f"card_{uuid4().hex[:14]}",
+        user_id="local",
+        deck_id=deck.id,
+        source="manual",
+        fen=board.fen(),
+        side_to_move="w" if board.turn == chess.WHITE else "b",
+        played_line_json=json.dumps(body.played_line),
+        best_line_json=json.dumps(body.best_line),
+        tags_json=json.dumps(_normalize_tags(body.tags)),
+        annotation_text=(body.annotation_text or "").strip() or None,
+        severity=body.severity,
+        preferred_mode=body.preferred_mode,
+        white=body.white,
+        black=body.black,
+        move_number=body.move_number,
+        ply=max(0, (body.move_number - 1) * 2 + (0 if board.turn == chess.WHITE else 1)),
+        due_at=datetime.now(timezone.utc),
+    )
+    db.add(card)
+    db.commit()
+    db.refresh(card)
+    return _card_out(card)
+
+
 @router.get("/{card_id}", response_model=CardOut)
 def get_card(card_id: str, db: Annotated[Session, Depends(get_db)]):
     c = db.get(Card, card_id)
     if not c:
         raise HTTPException(404, "Card not found")
+    return _card_out(c)
+
+
+@router.patch("/{card_id}", response_model=CardOut)
+def patch_card(card_id: str, body: CardPatchIn, db: Annotated[Session, Depends(get_db)]):
+    c = db.get(Card, card_id)
+    if not c:
+        raise HTTPException(404, "Card not found")
+    if body.fen is not None:
+        board = _validate_fen(body.fen)
+        c.fen = board.fen()
+        c.side_to_move = "w" if board.turn == chess.WHITE else "b"
+    if body.played_line is not None:
+        c.played_line_json = json.dumps(body.played_line)
+    if body.best_line is not None:
+        c.best_line_json = json.dumps(body.best_line)
+    if body.tags is not None:
+        c.tags_json = json.dumps(_normalize_tags(body.tags))
+    if body.annotation_text is not None:
+        c.annotation_text = body.annotation_text.strip() or None
+    if body.severity is not None:
+        c.severity = body.severity or None
+    if body.preferred_mode is not None:
+        if body.preferred_mode not in ("review", "improve"):
+            raise HTTPException(400, "preferred_mode must be review|improve")
+        c.preferred_mode = body.preferred_mode
+    if body.deck_id is not None:
+        c.deck_id = body.deck_id
+    if body.white is not None:
+        c.white = body.white or None
+    if body.black is not None:
+        c.black = body.black or None
+    if body.move_number is not None:
+        c.move_number = body.move_number
+    db.add(c)
+    db.commit()
+    db.refresh(c)
     return _card_out(c)
 
 
