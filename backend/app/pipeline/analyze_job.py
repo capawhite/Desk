@@ -22,7 +22,7 @@ from app.engine.stockfish import EngineError, analyze_fen, engine_available
 from app.models import Card, Deck, Job
 from app.pipeline.detect import KeyMoment, build_moment, pick_top_moments
 from app.pipeline.ingest import PlayerGame, parse_pgn_for_player
-from app.tagging import stub_tagger
+from app.tagging import get_tagger
 
 
 def _ensure_inbox(db, user_id: str = "local") -> Deck:
@@ -85,7 +85,7 @@ def _persist_card(
 
 def run_analyze_job(job_id: str) -> None:
     db = SessionLocal()
-    tagger = stub_tagger()
+    tagger = get_tagger()
     try:
         job = db.get(Job, job_id)
         if not job:

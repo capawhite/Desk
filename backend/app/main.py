@@ -20,7 +20,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="Game Review Cards", version="0.6.0", lifespan=lifespan)
+app = FastAPI(title="Game Review Cards", version="0.7.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -52,8 +52,8 @@ def health():
 def meta():
     return {
         "name": "Game Review Cards",
-        "version": "0.6.0",
-        "milestone": "M6",
+        "version": "0.7.0",
+        "milestone": "M7",
         "pga_review_url": PGA_REVIEW_URL,
         "engine_available": engine_available(),
     }

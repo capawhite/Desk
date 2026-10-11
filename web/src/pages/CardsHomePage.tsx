@@ -80,9 +80,14 @@ export function CardsHomePage() {
           </Link>
         </div>
 
-        <h2 className="later-head">Later</h2>
+        <h2 className="later-head">Dev</h2>
         <ul>
-          <li>M7 — Unit tests + polished README / optional Lichess tagger</li>
+          <li>
+            Tests: <code>cd backend && pytest</code>
+          </li>
+          <li>
+            Seed: <code>python scripts/seed.py --load</code>
+          </li>
         </ul>
       </section>
     </div>
