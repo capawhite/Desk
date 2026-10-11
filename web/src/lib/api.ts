@@ -116,8 +116,42 @@ export type Card = {
   findability_score?: number | null;
   annotation_text?: string | null;
   preferred_mode: string;
+  due_at?: string | null;
+  successful_reviews: number;
+  reps: number;
+  lapses: number;
+  interval_days: number;
   created_at?: string | null;
 };
+
+export type Grade = "missed" | "partly" | "got_it";
+
+export type GradeResult = {
+  card: Card;
+  grade: Grade;
+  due_at: string | null;
+  preferred_mode: string;
+  successful_reviews: number;
+  reps: number;
+  interval_days: number;
+};
+
+export function listDue(opts?: { mode?: "review" | "improve" | "all"; tag?: string; deck_id?: string }) {
+  const qs = new URLSearchParams();
+  if (opts?.mode) qs.set("mode", opts.mode);
+  if (opts?.tag) qs.set("tag", opts.tag);
+  if (opts?.deck_id) qs.set("deck_id", opts.deck_id);
+  const q = qs.toString();
+  return api<{ data: Card[]; count: number; mode: string }>(`/v1/study/due${q ? `?${q}` : ""}`);
+}
+
+export function gradeCard(cardId: string, grade: Grade, annotation_text?: string) {
+  return api<GradeResult>(`/v1/study/${cardId}/grade`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ grade, annotation_text }),
+  });
+}
 
 export function listCards(opts?: { severity?: string; tag?: string; job_id?: string }) {
   const qs = new URLSearchParams();

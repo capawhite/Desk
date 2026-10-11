@@ -18,3 +18,4 @@ MIN_CARD_SEVERITY = os.getenv("MIN_CARD_SEVERITY", "mistake")  # inaccuracy|mist
 MIN_WINPCT_BEFORE = float(os.getenv("MIN_WINPCT_BEFORE", "10"))
 MAX_WINPCT_AFTER_PLAYED = float(os.getenv("MAX_WINPCT_AFTER_PLAYED", "90"))
 MIN_FINDABILITY = float(os.getenv("MIN_FINDABILITY", "0.12"))
+GRADUATE_AFTER_REVIEWS = int(os.getenv("GRADUATE_AFTER_REVIEWS", "2"))

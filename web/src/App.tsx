@@ -2,6 +2,7 @@ import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { BrowserPage } from "./pages/BrowserPage";
 import { CardsHomePage } from "./pages/CardsHomePage";
 import { MenuPage } from "./pages/MenuPage";
+import { ReviewStudyPage } from "./pages/ReviewStudyPage";
 import { UploadPage } from "./pages/UploadPage";
 
 export function App() {
@@ -12,6 +13,7 @@ export function App() {
         <Route path="/cards" element={<CardsHomePage />} />
         <Route path="/cards/upload" element={<UploadPage />} />
         <Route path="/cards/browse" element={<BrowserPage />} />
+        <Route path="/cards/review" element={<ReviewStudyPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </HashRouter>

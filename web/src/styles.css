@@ -441,3 +441,64 @@ h1 {
   background: var(--line-soft);
   color: var(--ink);
 }
+
+.study-layout {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (min-width: 840px) {
+  .study-layout {
+    grid-template-columns: minmax(280px, 440px) 1fr;
+    align-items: start;
+  }
+}
+
+.study-board {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.board-frame {
+  max-width: 100%;
+}
+
+.study-progress,
+.study-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.study-panel h2 {
+  margin: 0 0 0.45rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+
+.grade-actions button {
+  min-width: 6.5rem;
+}
+
+.grade-missed {
+  background: var(--danger) !important;
+  border-color: var(--danger) !important;
+  color: var(--accent-ink) !important;
+}
+
+.grade-partly {
+  background: #ffb86b !important;
+  border-color: #ffb86b !important;
+  color: var(--accent-ink) !important;
+}
+
+.grade-got {
+  background: #7dcea0 !important;
+  border-color: #7dcea0 !important;
+  color: var(--accent-ink) !important;
+}
+
+.grade-note {
+  color: var(--cream) !important;
+}

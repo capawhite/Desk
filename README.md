@@ -66,6 +66,22 @@ Tip: for a faster smoke test, `export ENGINE_MOVETIME_MS=100` before starting uv
 
 Card rules (defaults): mistake+ only, max 3 per game, win% before > 10, after played ≤ 90, findability filter.
 
+## Verify M4
+
+1. Have at least one card (M3 sample upload as **DemoPlayer**).
+2. UI: Cards → **Study now (Review)** — board at the card FEN (oriented to the side to move).
+3. Flow: **Show what I played** → **Show the best line** (step plies) → **Self-grade** Missed / Partly / Got it.
+4. After grading, next due card loads (or “Session clear”). Optional annotation saves with the grade.
+5. API smoke:
+   ```bash
+   curl -s 'http://127.0.0.1:8100/v1/study/due?mode=review' | python3 -m json.tool
+   # pick a card id, then:
+   curl -s -X POST 'http://127.0.0.1:8100/v1/study/<card_id>/grade' \
+     -H 'Content-Type: application/json' \
+     -d '{"grade":"got_it","annotation_text":"remember the fork"}' | python3 -m json.tool
+   ```
+6. Two **Got it** grades on a card graduate it to `preferred_mode: improve` (leaves the Review due queue). Scheduler is FSRS (`fsrs` package).
+
 ## Optional: Lichess puzzler reference
 
 ```bash

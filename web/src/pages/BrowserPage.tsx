@@ -51,12 +51,17 @@ export function BrowserPage() {
           <p className="brand">Game Review Cards</p>
           <h1>Card browser</h1>
           <p className="lede">
-            Key moments from your uploads (mistake+). Study modes arrive in M4/M5.
+            Key moments from your uploads (mistake+). Open Review to study due cards.
           </p>
         </div>
-        <Link className="button-link" to="/cards/upload">
-          Upload more
-        </Link>
+        <div className="actions">
+          <Link className="button-link" to="/cards/review">
+            Study Review
+          </Link>
+          <Link className="button-link ghost-link" to="/cards/upload">
+            Upload more
+          </Link>
+        </div>
       </header>
 
       <div className="filter-row">

@@ -55,10 +55,13 @@ export function CardsHomePage() {
       <section className="shell-panel">
         <h2>Start here</h2>
         <p className="hint">
-          Upload a PGN and your username. We run Stockfish on your moves and show live progress.
+          Upload a PGN, browse key moments, then study due cards in Review mode (FSRS scheduling).
         </p>
         <div className="actions">
-          <Link className="button-link" to="/cards/upload">
+          <Link className="button-link" to="/cards/review">
+            Study now (Review)
+          </Link>
+          <Link className="button-link ghost-link" to="/cards/upload">
             Upload PGN
           </Link>
           <Link className="button-link ghost-link" to="/cards/browse">
@@ -67,7 +70,7 @@ export function CardsHomePage() {
         </div>
         <h2 className="later-head">Later</h2>
         <ul>
-          <li>M4 / M5 — Review and Improve study modes</li>
+          <li>M5 — Improve mode (active move entry + /evaluate)</li>
           <li>M6 — Manual create, decks, stats</li>
         </ul>
       </section>

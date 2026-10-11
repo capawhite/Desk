@@ -1,6 +1,6 @@
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import DATABASE_URL
@@ -22,7 +22,23 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def _migrate_sqlite() -> None:
+    if not DATABASE_URL.startswith("sqlite"):
+        return
+    alters = [
+        ("fsrs_state", "INTEGER DEFAULT 0"),
+        ("fsrs_card_json", "TEXT"),
+        ("last_review_at", "DATETIME"),
+    ]
+    with engine.begin() as conn:
+        cols = {row[1] for row in conn.execute(text("PRAGMA table_info(cards)")).fetchall()}
+        for name, decl in alters:
+            if name not in cols:
+                conn.execute(text(f"ALTER TABLE cards ADD COLUMN {name} {decl}"))
+
+
 def init_db() -> None:
     from app import models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    _migrate_sqlite()

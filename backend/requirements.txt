@@ -4,3 +4,4 @@ sqlalchemy>=2.0.36
 pydantic>=2.10.0
 python-multipart>=0.0.17
 python-chess>=1.999
+fsrs>=3.1.0

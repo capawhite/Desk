@@ -94,7 +94,7 @@ class Card(Base):
     findability_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     severity: Mapped[Optional[str]] = mapped_column(String(32), nullable=True, index=True)
 
-    # Scheduling stubs for M4
+    # Scheduling (FSRS)
     due_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     preferred_mode: Mapped[str] = mapped_column(String(16), default="review")
     successful_reviews: Mapped[int] = mapped_column(Integer, default=0)
@@ -103,4 +103,7 @@ class Card(Base):
     interval_days: Mapped[float] = mapped_column(Float, default=0.0)
     stability: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     difficulty: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    fsrs_state: Mapped[int] = mapped_column(Integer, default=0)
+    fsrs_card_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    last_review_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     repeated_mistake_count: Mapped[int] = mapped_column(Integer, default=0)

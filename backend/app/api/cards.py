@@ -38,6 +38,11 @@ class CardOut(BaseModel):
     findability_score: Optional[float]
     annotation_text: Optional[str]
     preferred_mode: str
+    due_at: Optional[str]
+    successful_reviews: int
+    reps: int
+    lapses: int
+    interval_days: float
     created_at: Optional[str]
 
 
@@ -67,6 +72,11 @@ def _card_out(c: Card) -> CardOut:
         findability_score=c.findability_score,
         annotation_text=c.annotation_text,
         preferred_mode=c.preferred_mode,
+        due_at=c.due_at.isoformat() if c.due_at else None,
+        successful_reviews=c.successful_reviews or 0,
+        reps=c.reps or 0,
+        lapses=c.lapses or 0,
+        interval_days=float(c.interval_days or 0),
         created_at=c.created_at.isoformat() if c.created_at else None,
     )
 

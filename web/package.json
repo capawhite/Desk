@@ -9,7 +9,9 @@
     "preview": "vite preview --port 5174"
   },
   "dependencies": {
+    "chess.js": "^1.4.0",
     "react": "^19.0.0",
+    "react-chessboard": "^4.7.3",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.1.1"
   },
