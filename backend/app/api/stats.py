@@ -3,14 +3,12 @@ from __future__ import annotations
 import json
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
-from typing import Annotated, Dict, List, Optional
+from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
 
-from app.db import get_db
-from app.models import Card
+from app import catalog
 
 router = APIRouter(prefix="/v1/stats", tags=["stats"])
 
@@ -57,9 +55,9 @@ def _as_utc(dt: Optional[datetime]) -> Optional[datetime]:
 
 
 @router.get("", response_model=StatsOut)
-def get_stats(db: Annotated[Session, Depends(get_db)]):
+def get_stats(request: Request):
     now = datetime.now(timezone.utc)
-    rows = db.query(Card).all()
+    rows = catalog.visible_cards(catalog.session_id_from(request))
     total = len(rows)
     due_review = 0
     due_improve = 0

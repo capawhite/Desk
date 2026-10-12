@@ -51,7 +51,10 @@ export function CreateCardPage() {
           </Link>
           <p className="brand">Game Review Cards</p>
           <h1>Create card</h1>
-          <p className="lede">Manually add a position with the move you played and the best line.</p>
+          <p className="lede">
+            Manually add a position with the move you played and the best line. It lasts until you close
+            the browser.
+          </p>
         </div>
       </header>
 

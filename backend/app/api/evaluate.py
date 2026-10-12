@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app import catalog
 from app.api.cards import CardOut, _card_out
 from app.db import get_db
-from app.models import Card
 from app.pipeline.evaluate import Classification, classify_move
 
 router = APIRouter(prefix="/v1", tags=["evaluate"])
@@ -36,8 +36,8 @@ class EvaluateOut(BaseModel):
 
 
 @router.post("/evaluate", response_model=EvaluateOut)
-def evaluate_move(body: EvaluateIn, db: Annotated[Session, Depends(get_db)]):
-    c = db.get(Card, body.card_id)
+def evaluate_move(body: EvaluateIn, request: Request, db: Annotated[Session, Depends(get_db)]):
+    c = catalog.mutable_card(catalog.session_id_from(request), body.card_id)
     if not c:
         raise HTTPException(404, "Card not found")
     try:
@@ -51,10 +51,6 @@ def evaluate_move(body: EvaluateIn, db: Annotated[Session, Depends(get_db)]):
     if body.annotation_text is not None:
         text = body.annotation_text.strip()
         c.annotation_text = text or None
-
-    db.add(c)
-    db.commit()
-    db.refresh(c)
 
     return EvaluateOut(
         classification=result.classification,

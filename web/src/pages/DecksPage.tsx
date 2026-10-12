@@ -73,8 +73,8 @@ export function DecksPage() {
           <p className="brand">Game Review Cards</p>
           <h1>Decks</h1>
           <p className="lede">
-            A deck is a named pile of cards. Games you add land in Inbox. Export a pile to keep a copy, or
-            import a file to bring those cards back.
+            The Demo deck is always here. Games you add land in Inbox for this browser session. Export a
+            pile to keep a copy, or import a file to bring those cards back until you close the browser.
           </p>
         </div>
       </header>

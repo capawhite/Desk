@@ -1,10 +1,12 @@
 from pathlib import Path
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+
+from app import catalog
 
 from app.api.cards import router as cards_router
 from app.api.decks import router as decks_router
@@ -33,6 +35,22 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def session_cookie(request: Request, call_next):
+    sid, fresh = catalog.resolve_cookie(request.cookies.get(catalog.COOKIE))
+    request.state.session_id = sid
+    response = await call_next(request)
+    if fresh:
+        response.set_cookie(
+            catalog.COOKIE,
+            sid,
+            httponly=True,
+            samesite="lax",
+            path="/",
+        )
+    return response
 
 app.include_router(jobs_router)
 app.include_router(cards_router)

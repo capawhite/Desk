@@ -84,6 +84,7 @@ export function UploadPage() {
           <h1>Add games</h1>
           <p className="lede">
             Import your 20 latest Lichess games, or paste a PGN. We analyze only the moves you played.
+            Cards from this import last until you close the browser.
           </p>
         </div>
       </header>

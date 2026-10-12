@@ -27,7 +27,10 @@ export function CardsHomePage() {
         <div>
           <p className="brand">Game Review Cards</p>
           <h1>Cards home</h1>
-          <p className="lede">Review a position, then play the move again.</p>
+          <p className="lede">
+            Review a position, then play the move again. The same demo cards are always here. Cards you
+            add last until you close the browser.
+          </p>
         </div>
       </header>
 

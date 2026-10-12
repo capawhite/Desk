@@ -10,6 +10,7 @@ from uuid import uuid4
 
 import chess
 
+from app import catalog
 from app.config import (
     CARDS_PER_GAME,
     MAX_WINPCT_AFTER_PLAYED,
@@ -44,6 +45,7 @@ def _persist_card(
     game: PlayerGame,
     moment: KeyMoment,
     tags: List[str],
+    save: bool = True,
 ) -> Card:
     card = Card(
         id=f"card_{uuid4().hex[:14]}",
@@ -78,12 +80,14 @@ def _persist_card(
         severity=moment.severity,
         due_at=datetime.now(timezone.utc),
         preferred_mode="review",
+        created_at=datetime.now(timezone.utc),
     )
-    db.add(card)
+    if save:
+        db.add(card)
     return card
 
 
-def run_analyze_job(job_id: str) -> None:
+def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
     db = SessionLocal()
     tagger = get_tagger()
     try:
@@ -194,7 +198,7 @@ def run_analyze_job(job_id: str) -> None:
         job.progress = 0.9
         db.commit()
 
-        deck = _ensure_inbox(db)
+        deck_id = catalog.inbox_deck(session_id).id if session_id else _ensure_inbox(db).id
         cards_created = 0
         card_summaries = []
         for gidx, moments in moments_by_game.items():
@@ -203,12 +207,15 @@ def run_analyze_job(job_id: str) -> None:
                 tags = tagger.tag(moment.fen, moment.best_line, moment)
                 card = _persist_card(
                     db,
-                    deck_id=deck.id,
+                    deck_id=deck_id,
                     job_id=job_id,
                     game=game,
                     moment=moment,
                     tags=tags,
+                    save=session_id is None,
                 )
+                if session_id:
+                    catalog.remember(session_id, card)
                 cards_created += 1
                 card_summaries.append(
                     {

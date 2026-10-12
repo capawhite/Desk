@@ -6,12 +6,10 @@ from typing import Annotated, List, Optional
 from uuid import uuid4
 
 import chess
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
 
-from app.db import get_db
-from app.decks_util import ensure_inbox, get_or_create_deck
+from app import catalog
 from app.models import Card
 
 router = APIRouter(prefix="/v1/cards", tags=["cards"])
@@ -135,38 +133,54 @@ def _normalize_tags(tags: List[str]) -> List[str]:
     return out
 
 
+def _matches(
+    card: Card,
+    *,
+    severity: Optional[str],
+    tag: Optional[str],
+    job_id: Optional[str],
+    deck_id: Optional[str],
+) -> bool:
+    if severity and card.severity != severity:
+        return False
+    if job_id and card.job_id != job_id:
+        return False
+    if deck_id and card.deck_id != deck_id:
+        return False
+    if tag and tag not in json.loads(card.tags_json or "[]"):
+        return False
+    return True
+
+
 @router.get("")
 def list_cards(
-    db: Annotated[Session, Depends(get_db)],
+    request: Request,
     severity: Optional[str] = None,
     tag: Optional[str] = None,
     job_id: Optional[str] = None,
     deck_id: Optional[str] = None,
-    limit: int = Query(100, ge=1, le=500),
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
 ):
-    q = db.query(Card).order_by(Card.created_at.desc())
-    if severity:
-        q = q.filter(Card.severity == severity)
-    if job_id:
-        q = q.filter(Card.job_id == job_id)
-    if deck_id:
-        q = q.filter(Card.deck_id == deck_id)
-    rows = q.limit(limit).all()
+    sid = catalog.session_id_from(request)
+    rows = [
+        card
+        for card in catalog.visible_cards(sid)
+        if _matches(card, severity=severity, tag=tag, job_id=job_id, deck_id=deck_id)
+    ][:limit]
     data = [_card_out(c) for c in rows]
-    if tag:
-        data = [c for c in data if tag in c.tags]
     return {"data": data, "count": len(data)}
 
 
 @router.post("", response_model=CardOut)
-def create_card(body: CardCreateIn, db: Annotated[Session, Depends(get_db)]):
+def create_card(body: CardCreateIn, request: Request):
     board = _validate_fen(body.fen)
     if body.preferred_mode not in ("review", "improve"):
         raise HTTPException(400, "preferred_mode must be review|improve")
+    sid = catalog.session_id_from(request)
     if body.deck_name:
-        deck = get_or_create_deck(db, body.deck_name)
+        deck = catalog.deck_named(sid, body.deck_name)
     else:
-        deck = ensure_inbox(db)
+        deck = catalog.inbox_deck(sid)
     card = Card(
         id=f"card_{uuid4().hex[:14]}",
         user_id="local",
@@ -185,24 +199,23 @@ def create_card(body: CardCreateIn, db: Annotated[Session, Depends(get_db)]):
         move_number=body.move_number,
         ply=max(0, (body.move_number - 1) * 2 + (0 if board.turn == chess.WHITE else 1)),
         due_at=datetime.now(timezone.utc),
+        created_at=datetime.now(timezone.utc),
     )
-    db.add(card)
-    db.commit()
-    db.refresh(card)
+    catalog.remember(sid, card)
     return _card_out(card)
 
 
 @router.get("/{card_id}", response_model=CardOut)
-def get_card(card_id: str, db: Annotated[Session, Depends(get_db)]):
-    c = db.get(Card, card_id)
+def get_card(card_id: str, request: Request):
+    c = catalog.get_card(catalog.session_id_from(request), card_id)
     if not c:
         raise HTTPException(404, "Card not found")
     return _card_out(c)
 
 
 @router.patch("/{card_id}", response_model=CardOut)
-def patch_card(card_id: str, body: CardPatchIn, db: Annotated[Session, Depends(get_db)]):
-    c = db.get(Card, card_id)
+def patch_card(card_id: str, body: CardPatchIn, request: Request):
+    c = catalog.mutable_card(catalog.session_id_from(request), card_id)
     if not c:
         raise HTTPException(404, "Card not found")
     if body.fen is not None:
@@ -231,17 +244,11 @@ def patch_card(card_id: str, body: CardPatchIn, db: Annotated[Session, Depends(g
         c.black = body.black or None
     if body.move_number is not None:
         c.move_number = body.move_number
-    db.add(c)
-    db.commit()
-    db.refresh(c)
     return _card_out(c)
 
 
 @router.delete("/{card_id}")
-def delete_card(card_id: str, db: Annotated[Session, Depends(get_db)]):
-    c = db.get(Card, card_id)
-    if not c:
+def delete_card(card_id: str, request: Request):
+    if not catalog.delete_card(catalog.session_id_from(request), card_id):
         raise HTTPException(404, "Card not found")
-    db.delete(c)
-    db.commit()
     return {"deleted": card_id}

@@ -1,0 +1,56 @@
+"""Demo cards are shared. Cards a visitor creates stay in that browser session."""
+
+from starlette.requests import Request
+
+from app.api.cards import CardCreateIn, CardPatchIn, create_card, delete_card, get_card, list_cards, patch_card
+from app.api.study import list_due
+from app.catalog import clear_sessions
+
+FEN = "8/8/8/8/8/8/8/4K2k w - - 0 1"
+
+
+def _request(session_id: str) -> Request:
+    request = Request({"type": "http", "headers": [], "method": "GET", "path": "/", "query_string": b""})
+    request.state.session_id = session_id
+    return request
+
+
+def test_demo_cards_are_shared_and_created_cards_stay_in_the_session():
+    clear_sessions()
+    alice = _request("a" * 32)
+    bob = _request("b" * 32)
+
+    alice_cards = list_cards(alice)
+    bob_cards = list_cards(bob)
+    demo_ids = [card.id for card in alice_cards["data"]]
+    assert demo_ids
+    assert all(card_id.startswith("demo_") for card_id in demo_ids)
+    assert [card.id for card in bob_cards["data"]] == demo_ids
+
+    created = create_card(
+        CardCreateIn(fen=FEN, played_line=["e1e2"], best_line=["e1f1"]),
+        alice,
+    )
+    assert created.id not in demo_ids
+
+    alice_again = [card.id for card in list_cards(alice)["data"]]
+    bob_again = [card.id for card in list_cards(bob)["data"]]
+    assert created.id in alice_again
+    assert created.id not in bob_again
+    assert bob_again == demo_ids
+
+    demo_id = demo_ids[0]
+    assert delete_card(demo_id, alice) == {"deleted": demo_id}
+    alice_left = [card.id for card in list_cards(alice)["data"]]
+    bob_left = [card.id for card in list_cards(bob)["data"]]
+    assert demo_id not in alice_left
+    assert demo_id in bob_left
+
+    note = patch_card(demo_ids[1], CardPatchIn(annotation_text="only alice"), alice)
+    assert note.annotation_text == "only alice"
+    assert get_card(demo_ids[1], bob).annotation_text is None
+
+    due_ids = [card.id for card in list_due(alice).data]
+    assert demo_ids[1] in due_ids
+    assert demo_id not in due_ids
+    assert created.id in due_ids

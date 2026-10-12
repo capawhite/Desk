@@ -5,10 +5,11 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, Optional
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app import catalog
 from app.db import get_db
 from app.engine.stockfish import engine_available
 from app.lichess import LichessError, fetch_recent_games
@@ -66,7 +67,7 @@ def _job_out(job: Job) -> JobOut:
     )
 
 
-def _new_job(db: Session, username: str, pgn: str) -> Job:
+def _new_job(db: Session, username: str, pgn: str, session_id: str) -> Job:
     job = Job(
         id=f"job_{uuid4().hex[:16]}",
         username=username.strip(),
@@ -78,19 +79,24 @@ def _new_job(db: Session, username: str, pgn: str) -> Job:
     db.add(job)
     db.commit()
     db.refresh(job)
-    _executor.submit(run_analyze_job, job.id)
+    _executor.submit(run_analyze_job, job.id, session_id)
     return job
 
 
 @router.post("", response_model=JobOut)
-async def create_job_json(body: JobCreateBody, db: Annotated[Session, Depends(get_db)]):
+async def create_job_json(
+    body: JobCreateBody,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+):
     if not body.pgn.strip():
         raise HTTPException(422, "PGN is empty")
-    return _job_out(_new_job(db, body.username, body.pgn))
+    return _job_out(_new_job(db, body.username, body.pgn, catalog.session_id_from(request)))
 
 
 @router.post("/upload", response_model=JobOut)
 async def create_job_upload(
+    request: Request,
     db: Annotated[Session, Depends(get_db)],
     username: Annotated[str, Form()],
     file: UploadFile = File(...),
@@ -102,16 +108,20 @@ async def create_job_upload(
         raise HTTPException(422, "PGN must be UTF-8 text") from exc
     if not pgn.strip():
         raise HTTPException(422, "PGN file is empty")
-    return _job_out(_new_job(db, username, pgn))
+    return _job_out(_new_job(db, username, pgn, catalog.session_id_from(request)))
 
 
 @router.post("/lichess", response_model=JobOut)
-def import_lichess(body: LichessImportBody, db: Annotated[Session, Depends(get_db)]):
+def import_lichess(
+    body: LichessImportBody,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+):
     try:
         pgn = fetch_recent_games(body.username)
     except LichessError as exc:
         raise HTTPException(exc.status_code, str(exc)) from exc
-    return _job_out(_new_job(db, body.username, pgn))
+    return _job_out(_new_job(db, body.username, pgn, catalog.session_id_from(request)))
 
 
 @router.get("/{job_id}", response_model=JobOut)

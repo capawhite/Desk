@@ -2,18 +2,16 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Annotated, Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
 import chess
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
 
+from app import catalog
 from app.api.cards import CardOut, _card_out
-from app.db import get_db
-from app.decks_util import get_or_create_deck
-from app.models import Card, Deck
+from app.models import Card
 
 router = APIRouter(prefix="/v1/decks", tags=["decks"])
 
@@ -50,16 +48,16 @@ class DeckImportOut(BaseModel):
 
 
 @router.get("")
-def list_decks(db: Annotated[Session, Depends(get_db)]):
-    decks = db.query(Deck).order_by(Deck.created_at.asc()).all()
+def list_decks(request: Request):
+    sid = catalog.session_id_from(request)
+    decks = catalog.list_decks(sid)
     out: List[DeckOut] = []
     for d in decks:
-        n = db.query(Card).filter(Card.deck_id == d.id).count()
         out.append(
             DeckOut(
                 id=d.id,
                 name=d.name,
-                card_count=n,
+                card_count=catalog.deck_card_count(sid, d.id),
                 created_at=d.created_at.isoformat() if d.created_at else None,
             )
         )
@@ -67,11 +65,13 @@ def list_decks(db: Annotated[Session, Depends(get_db)]):
 
 
 @router.get("/{deck_id}/export", response_model=DeckExport)
-def export_deck(deck_id: str, db: Annotated[Session, Depends(get_db)]):
-    deck = db.get(Deck, deck_id)
+def export_deck(deck_id: str, request: Request):
+    sid = catalog.session_id_from(request)
+    deck = catalog.get_deck(sid, deck_id)
     if not deck:
         raise HTTPException(404, "Deck not found")
-    rows = db.query(Card).filter(Card.deck_id == deck_id).order_by(Card.created_at.asc()).all()
+    rows = [card for card in catalog.visible_cards(sid) if card.deck_id == deck_id]
+    rows.sort(key=lambda card: card.created_at or datetime.min.replace(tzinfo=timezone.utc))
     cards = []
     for c in rows:
         cards.append(
@@ -105,14 +105,15 @@ def export_deck(deck_id: str, db: Annotated[Session, Depends(get_db)]):
 
 
 @router.post("/import", response_model=DeckImportOut)
-def import_deck(body: DeckImportIn, db: Annotated[Session, Depends(get_db)]):
+def import_deck(body: DeckImportIn, request: Request):
     if body.format and body.format != DECK_FORMAT:
         raise HTTPException(400, f"Unsupported format {body.format!r}; expected {DECK_FORMAT}")
     name = body.deck_name
     if not name and body.deck:
         name = body.deck.get("name")
     name = name or "Imported"
-    deck = get_or_create_deck(db, name)
+    sid = catalog.session_id_from(request)
+    deck = catalog.deck_named(sid, name)
     imported = 0
     skipped = 0
     created: List[Card] = []
@@ -151,13 +152,11 @@ def import_deck(body: DeckImportIn, db: Annotated[Session, Depends(get_db)]):
             winpct_after_best=raw.get("winpct_after_best"),
             winpct_loss=raw.get("winpct_loss"),
             due_at=datetime.now(timezone.utc),
+            created_at=datetime.now(timezone.utc),
         )
-        db.add(card)
+        catalog.remember(sid, card)
         created.append(card)
         imported += 1
-    db.commit()
-    for c in created:
-        db.refresh(c)
     return DeckImportOut(
         deck_id=deck.id,
         deck_name=deck.name,
