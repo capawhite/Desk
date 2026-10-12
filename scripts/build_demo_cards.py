@@ -18,7 +18,6 @@ sys.path.insert(0, str(ROOT / "backend"))
 import chess  # noqa: E402
 
 from app.config import (  # noqa: E402
-    CARDS_PER_GAME,
     MAX_WINPCT_AFTER_PLAYED,
     MIN_CARD_SEVERITY,
     MIN_FINDABILITY,
@@ -32,12 +31,10 @@ from app.tagging import get_tagger  # noqa: E402
 
 SAMPLE_DIR = ROOT / "sample_data"
 OUT = ROOT / "backend" / "app" / "seed" / "demo_cards.json"
-USERNAME = "DemoPlayer"
-FILES = (
-    "sample_clear_blunder.pgn",
-    "sample_mini_italian.pgn",
-    "sample_two_games.pgn",
-)
+USERNAME = "EstoyATodo"
+FILES = ("demo_games.pgn",)
+# Keep several moments from each game so the public deck is a real pile.
+DEMO_CARDS_PER_GAME = 6
 DEMO_DECK_ID = "deck_demo"
 CREATED = datetime(2026, 1, 16, tzinfo=timezone.utc)
 
@@ -79,7 +76,7 @@ def main() -> None:
                         if moment:
                             moments.append(moment)
                     board.push(move)
-                picked = pick_top_moments(moments, CARDS_PER_GAME)
+                picked = pick_top_moments(moments, DEMO_CARDS_PER_GAME)
                 print(f"{name} game {game.index}: {len(moments)} moments, keeping {len(picked)}")
                 for moment in picked:
                     tags = tagger.tag(moment.fen, moment.best_line, moment)

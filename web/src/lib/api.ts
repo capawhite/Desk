@@ -178,8 +178,9 @@ export function listDue(opts?: { mode?: "review" | "improve" | "all"; tag?: stri
   if (opts?.mode) qs.set("mode", opts.mode);
   if (opts?.tag) qs.set("tag", opts.tag);
   if (opts?.deck_id) qs.set("deck_id", opts.deck_id);
+  qs.set("limit", "200");
   const q = qs.toString();
-  return api<{ data: Card[]; count: number; mode: string }>(`/v1/study/due${q ? `?${q}` : ""}`);
+  return api<{ data: Card[]; count: number; mode: string }>(`/v1/study/due?${q}`);
 }
 
 export function gradeCard(cardId: string, grade: Grade, annotation_text?: string) {
@@ -196,8 +197,9 @@ export function listCards(opts?: { severity?: string; tag?: string; job_id?: str
   if (opts?.tag) qs.set("tag", opts.tag);
   if (opts?.job_id) qs.set("job_id", opts.job_id);
   if (opts?.deck_id) qs.set("deck_id", opts.deck_id);
+  qs.set("limit", "200");
   const q = qs.toString();
-  return api<{ data: Card[]; count: number }>(`/v1/cards${q ? `?${q}` : ""}`);
+  return api<{ data: Card[]; count: number }>(`/v1/cards?${q}`);
 }
 
 export function getCard(id: string) {
