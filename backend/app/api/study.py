@@ -54,7 +54,7 @@ def list_due(
     mode: Annotated[str, Query()] = "review",
     tag: Optional[str] = None,
     deck_id: Optional[str] = None,
-    limit: Annotated[int, Query(ge=1, le=200)] = 40,
+    limit: Annotated[int, Query(ge=1, le=2000)] = 40,
 ):
     if mode not in ("review", "improve", "all"):
         raise HTTPException(400, "mode must be review|improve|all")

@@ -1,14 +1,18 @@
 import { Chess } from "chess.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ChessBoard } from "../components/ChessBoard";
 import { FlashCard } from "../components/FlashCard";
 import { evaluateMove, listDue, type Card, type EvaluateResult } from "../lib/api";
+import { practiceDeckTitle } from "../lib/practiceDecks";
 import { fenAfterUci, lastMoveSquares, uciLineToSan, uciToArrow } from "../lib/uci";
 
 type Phase = "play" | "result";
 
 export function ImproveStudyPage() {
+  const [searchParams] = useSearchParams();
+  const tag = searchParams.get("tag")?.trim() || undefined;
+  const deckTitle = tag ? practiceDeckTitle(tag) : null;
   const [queue, setQueue] = useState<Card[]>([]);
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("play");
@@ -30,7 +34,7 @@ export function ImproveStudyPage() {
     setError(null);
     setDone(false);
     try {
-      const res = await listDue({ mode: "improve" });
+      const res = await listDue({ mode: "improve", tag });
       setQueue(res.data);
       setIndex(0);
       setPhase("play");
@@ -48,7 +52,7 @@ export function ImproveStudyPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tag]);
 
   useEffect(() => {
     void load();
@@ -177,12 +181,9 @@ export function ImproveStudyPage() {
             ← Browse
           </Link>
           <p className="brand">Game Review Cards</p>
-          <h1>Improve</h1>
+          <h1>{deckTitle ? `Improve · ${deckTitle}` : "Improve"}</h1>
           <p className="lede">Play the best move in the position.</p>
         </div>
-        <button type="button" className="ghost" onClick={() => void load()}>
-          Refresh due
-        </button>
       </header>
 
       {error && <p className="error">{error}</p>}
@@ -190,11 +191,21 @@ export function ImproveStudyPage() {
       {(done || !card) && (
         <section className="shell-panel">
           <h2>No cards yet</h2>
-          <p className="hint">Add games, then play the move from the position. The same cards stay here.</p>
+          <p className="hint">
+            {tag
+              ? "No cards in this deck right now. Pick another deck, or browse the full pile."
+              : "Add games, then play the move from the position. The same cards stay here."}
+          </p>
           <div className="actions">
-            <Link className="button-link" to="/cards/review">
-              Study Review
-            </Link>
+            {tag ? (
+              <Link className="button-link" to="/cards/decks">
+                Practice decks
+              </Link>
+            ) : (
+              <Link className="button-link" to="/cards/review">
+                Study Review
+              </Link>
+            )}
             <Link className="button-link ghost-link" to="/cards/browse">
               Browse cards
             </Link>

@@ -31,7 +31,8 @@ from app.tagging import get_tagger  # noqa: E402
 
 SAMPLE_DIR = ROOT / "sample_data"
 OUT = ROOT / "backend" / "app" / "seed" / "demo_cards.json"
-USERNAME = "EstoyATodo"
+# Cards are Morphy's moves only, so the board and the win% are from his side.
+USERNAME = "Morphy, Paul"
 FILES = ("demo_games.pgn",)
 # Keep several moments from each game so the public deck is a real pile.
 DEMO_CARDS_PER_GAME = 6
@@ -78,7 +79,13 @@ def main() -> None:
                     board.push(move)
                 picked = pick_top_moments(moments, DEMO_CARDS_PER_GAME)
                 print(f"{name} game {game.index}: {len(moments)} moments, keeping {len(picked)}")
+                morphy_side = "w" if game.player_color == chess.WHITE else "b"
                 for moment in picked:
+                    if moment.side_to_move != morphy_side:
+                        raise SystemExit(
+                            f"{name} game {game.index}: card is not from Morphy's side"
+                        )
+                    tags = tagger.tag(moment.fen, moment.best_line, moment)
                     tags = tagger.tag(moment.fen, moment.best_line, moment)
                     cards.append(
                         {
@@ -86,8 +93,8 @@ def main() -> None:
                             "deck_id": DEMO_DECK_ID,
                             "job_id": None,
                             "game_id": game.headers.get("Site") or f"g{game.index}",
-                            "white": game.headers.get("White"),
-                            "black": game.headers.get("Black"),
+                            "white": (game.headers.get("White") or "").strip(),
+                            "black": (game.headers.get("Black") or "").strip(),
                             "result": game.headers.get("Result"),
                             "date": game.headers.get("Date"),
                             "event": game.headers.get("Event"),

@@ -1,4 +1,5 @@
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BoardStudio } from "./components/BoardStudio";
 import { SiteNav } from "./components/SiteNav";
 import { BrowserPage } from "./pages/BrowserPage";
 import { CreateCardPage } from "./pages/CreateCardPage";
@@ -13,6 +14,7 @@ export function App() {
   return (
     <HashRouter>
       <SiteNav />
+      <BoardStudio />
       <Routes>
         <Route path="/" element={<BrowserPage />} />
         <Route path="/cards" element={<Navigate to="/" replace />} />

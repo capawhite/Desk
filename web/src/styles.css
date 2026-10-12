@@ -13,6 +13,7 @@
   --card-muted: #5a6672;
   --font-display: "Fira Sans", "Segoe UI", sans-serif;
   --font-body: "Space Grotesk", "Segoe UI", sans-serif;
+  --font-deck: "Bebas Neue", "Fira Sans", sans-serif;
 }
 
 * {
@@ -770,6 +771,23 @@ h1 {
   max-width: 100%;
 }
 
+.board-thumb {
+  display: block;
+  width: 148px;
+  height: 148px;
+  border-radius: 4px;
+  background: #6b8f71;
+}
+
+.board-studio {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .study-progress,
 .study-meta {
   margin: 0;
@@ -1074,4 +1092,114 @@ h1 {
 .classify-new_move {
   background: #ffb86b;
   color: var(--accent-ink);
+}
+
+.decks-page {
+  max-width: 1100px;
+}
+
+.practice-deck-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1.25rem;
+}
+
+.practice-deck {
+  --deck-accent: var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.15rem 1.15rem 1.25rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--deck-accent) 18%, transparent), transparent 55%),
+    var(--bg1);
+  min-height: 280px;
+}
+
+.practice-deck-stack {
+  position: relative;
+  width: 92px;
+  height: 118px;
+  margin: 0.15rem 0 0.25rem;
+}
+
+.practice-deck-sheet {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(16, 24, 32, 0.35);
+  background: var(--card-face);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
+}
+
+.practice-deck-sheet-back {
+  transform: translate(10px, -8px) rotate(7deg);
+  opacity: 0.55;
+}
+
+.practice-deck-sheet-mid {
+  transform: translate(5px, -4px) rotate(3deg);
+  opacity: 0.8;
+}
+
+.practice-deck-sheet-front {
+  display: grid;
+  place-items: center;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--deck-accent) 55%, #f3efe6), #f3efe6 70%);
+}
+
+.practice-deck-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--deck-accent) 70%, #1a2430);
+  background: color-mix(in srgb, var(--deck-accent) 35%, transparent);
+}
+
+.practice-deck-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1;
+}
+
+.practice-deck-title {
+  margin: 0;
+  font-family: var(--font-deck);
+  font-size: clamp(1.85rem, 3vw, 2.35rem);
+  letter-spacing: 0.04em;
+  line-height: 0.95;
+  color: var(--ink);
+  text-transform: uppercase;
+}
+
+.practice-deck-tease {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.practice-deck-count {
+  margin: 0.35rem 0 0;
+  color: var(--accent);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.practice-deck-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.practice-deck-actions .button-link,
+.practice-deck-actions .ghost-link {
+  min-width: 5.5rem;
+  text-align: center;
 }

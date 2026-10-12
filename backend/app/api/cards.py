@@ -159,7 +159,7 @@ def list_cards(
     tag: Optional[str] = None,
     job_id: Optional[str] = None,
     deck_id: Optional[str] = None,
-    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    limit: Annotated[int, Query(ge=1, le=2000)] = 100,
 ):
     sid = catalog.session_id_from(request)
     rows = [

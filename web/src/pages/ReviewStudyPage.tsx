@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ReviewCard } from "../components/ReviewCard";
 import { getCard, listDue, type Card } from "../lib/api";
+import { practiceDeckTitle } from "../lib/practiceDecks";
 
 export function ReviewStudyPage() {
   const { cardId } = useParams();
+  const [searchParams] = useSearchParams();
+  const tag = searchParams.get("tag")?.trim() || undefined;
+  const deckTitle = tag ? practiceDeckTitle(tag) : null;
   const [queue, setQueue] = useState<Card[]>([]);
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -23,7 +27,7 @@ export function ReviewStudyPage() {
         const card = await getCard(cardId);
         setQueue([card]);
       } else {
-        const res = await listDue({ mode: "review" });
+        const res = await listDue({ mode: "review", tag });
         setQueue(res.data);
         if (res.data.length === 0) setDone(true);
       }
@@ -34,7 +38,7 @@ export function ReviewStudyPage() {
     } finally {
       setLoading(false);
     }
-  }, [cardId]);
+  }, [cardId, tag]);
 
   useEffect(() => {
     void load();
@@ -79,14 +83,9 @@ export function ReviewStudyPage() {
             ← Browse
           </Link>
           <p className="brand">Game Review Cards</p>
-          <h1>{cardId ? "Card" : "Review"}</h1>
+          <h1>{cardId ? "Card" : deckTitle ? `Review · ${deckTitle}` : "Review"}</h1>
           <p className="lede">Click the card to flip it. My move and Best move show the move on the board.</p>
         </div>
-        {!cardId && (
-          <button type="button" className="ghost" onClick={() => void load()}>
-            Refresh due
-          </button>
-        )}
       </header>
 
       {error && <p className="error">{error}</p>}
@@ -99,7 +98,9 @@ export function ReviewStudyPage() {
               ? "That card is no longer available."
               : finished
                 ? "Go through them again whenever you want. The same cards stay in the pile."
-                : "No review cards are waiting right now. Add games, or come back when some are due."}
+                : tag
+                  ? `No cards in this deck right now. Pick another deck, or browse the full pile.`
+                  : "No review cards are waiting right now. Add games, or come back when some are due."}
           </p>
           <div className="actions">
             {!cardId && (
@@ -107,9 +108,15 @@ export function ReviewStudyPage() {
                 Review again
               </button>
             )}
-            <Link className="button-link" to="/cards/upload">
-              Add games
-            </Link>
+            {tag ? (
+              <Link className="button-link" to="/cards/decks">
+                Practice decks
+              </Link>
+            ) : (
+              <Link className="button-link" to="/cards/upload">
+                Add games
+              </Link>
+            )}
             <Link className="button-link ghost-link" to="/cards/browse">
               Browse cards
             </Link>

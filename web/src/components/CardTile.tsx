@@ -1,5 +1,5 @@
-import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChessBoard } from "./ChessBoard";
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { BoardThumb } from "./BoardThumb";
 import { uciLineToSan, uciToArrow, uciToSan } from "../lib/uci";
 
 const PLAYED_ARROW = "rgba(255, 143, 122, 0.95)";
@@ -46,11 +46,12 @@ function arrowsFor(card: TileCard) {
 export function CardTile({ card, meta, actions, selected }: Props) {
   const [flipped, setFlipped] = useState(false);
   const extraTags = card.tags.filter((tag) => !PHASE.has(tag)).slice(0, 2);
-  const played = uciLineToSan(card.fen, card.played_line);
-  const best = uciLineToSan(card.fen, card.best_line);
+  const played = useMemo(() => uciLineToSan(card.fen, card.played_line), [card.fen, card.played_line]);
+  const best = useMemo(() => uciLineToSan(card.fen, card.best_line), [card.fen, card.best_line]);
   const playedUci = card.played_line[0];
   const bestUci = card.best_line[0];
   const sameMove = Boolean(playedUci && bestUci && playedUci === bestUci);
+  const arrows = useMemo(() => arrowsFor(card) ?? [], [card]);
 
   function toggle() {
     setFlipped((current) => !current);
@@ -75,11 +76,10 @@ export function CardTile({ card, meta, actions, selected }: Props) {
       >
         <div className="card-tile-inner">
           <div className="card-tile-face">
-            <ChessBoard
+            <BoardThumb
               fen={card.fen}
-              boardOrientation={card.side_to_move === "b" ? "black" : "white"}
-              boardWidth={148}
-              customArrows={arrowsFor(card)}
+              orientation={card.side_to_move === "b" ? "black" : "white"}
+              arrows={arrows}
             />
             <div className="card-tile-caption">
               <div className="card-tile-head">

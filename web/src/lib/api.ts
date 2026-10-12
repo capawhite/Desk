@@ -178,7 +178,7 @@ export function listDue(opts?: { mode?: "review" | "improve" | "all"; tag?: stri
   if (opts?.mode) qs.set("mode", opts.mode);
   if (opts?.tag) qs.set("tag", opts.tag);
   if (opts?.deck_id) qs.set("deck_id", opts.deck_id);
-  qs.set("limit", "200");
+  qs.set("limit", "2000");
   const q = qs.toString();
   return api<{ data: Card[]; count: number; mode: string }>(`/v1/study/due?${q}`);
 }
@@ -197,7 +197,7 @@ export function listCards(opts?: { severity?: string; tag?: string; job_id?: str
   if (opts?.tag) qs.set("tag", opts.tag);
   if (opts?.job_id) qs.set("job_id", opts.job_id);
   if (opts?.deck_id) qs.set("deck_id", opts.deck_id);
-  qs.set("limit", "200");
+  qs.set("limit", "2000");
   const q = qs.toString();
   return api<{ data: Card[]; count: number }>(`/v1/cards?${q}`);
 }
