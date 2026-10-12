@@ -5,7 +5,7 @@ import { deleteCard, getHealth, listCards, type Card } from "../lib/api";
 import { playSwish } from "../lib/swish";
 
 const PHASES = ["opening", "middlegame", "endgame"] as const;
-const SEVERITIES = ["blunder", "mistake", "inaccuracy"] as const;
+const SEVERITIES = ["brilliant", "excellent", "good", "blunder", "mistake", "inaccuracy"] as const;
 const PHASE_ORDER = ["opening", "middlegame", "endgame"];
 
 type SortKey = "deck" | "swing" | "move" | "phase";

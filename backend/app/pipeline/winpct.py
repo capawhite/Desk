@@ -27,7 +27,18 @@ def score_to_winpct(score_cp: Optional[int], score_mate: Optional[int]) -> float
 
 
 def severity_from_loss(loss: float) -> Optional[str]:
-    """Return inaccuracy|mistake|blunder or None if below inaccuracy."""
+    """Band a win% loss.
+
+    Exact best is passed in as 0 and lands on excellent. A loss above 5 and
+    below the inaccuracy line is not a card. Brilliant is decided separately,
+    from the move itself.
+    """
+    if loss < 0:
+        return None
+    if loss <= 2:
+        return "excellent"
+    if loss <= 5:
+        return "good"
     if loss >= 30:
         return "blunder"
     if loss >= 20:

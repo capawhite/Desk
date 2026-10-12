@@ -728,6 +728,21 @@ h1 {
   color: var(--accent-ink);
 }
 
+.sev-good {
+  background: #7ec8c3;
+  color: var(--accent-ink);
+}
+
+.sev-excellent {
+  background: #7dce9a;
+  color: var(--accent-ink);
+}
+
+.sev-brilliant {
+  background: #f5c542;
+  color: var(--accent-ink);
+}
+
 .sev-unknown {
   background: var(--line-soft);
   color: var(--ink);

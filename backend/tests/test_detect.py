@@ -1,7 +1,7 @@
 import chess
 
 from app.engine.stockfish import FenAnalysis, PvLine
-from app.pipeline.detect import KeyMoment, build_moment, pick_top_moments
+from app.pipeline.detect import KeyMoment, build_moment, material_offered, pick_top_moments
 from app.pipeline.winpct import score_to_winpct
 
 
@@ -34,18 +34,149 @@ def test_build_moment_detects_mistake_swing():
     assert moment.winpct_after_best == score_to_winpct(40, None)
 
 
-def test_build_moment_skips_best_move():
+def test_build_moment_best_move_can_be_excellent():
     fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
     board = chess.Board(fen)
     before = _analysis(
         fen,
-        [PvLine(rank=1, uci=["e2e4"], score_cp=30, score_mate=None)],
+        [
+            PvLine(rank=1, uci=["e2e4"], score_cp=30, score_mate=None),
+            PvLine(rank=2, uci=["a2a3"], score_cp=-200, score_mate=None),
+        ],
     )
     after = _analysis(
         "after",
-        [PvLine(rank=1, uci=["e7e5"], score_cp=-30, score_mate=None)],
+        [PvLine(rank=1, uci=["e7e5"], score_cp=-10, score_mate=None)],
     )
-    assert build_moment(board, before, after, chess.Move.from_uci("e2e4"), ply=0) is None
+    moment = build_moment(board, before, after, chess.Move.from_uci("e2e4"), ply=0)
+    assert moment is not None
+    assert moment.severity == "excellent"
+    assert moment.winpct_loss == 0
+    assert moment.played_uci == "e2e4"
+    assert moment.best_line[0] == "e2e4"
+
+    close = _analysis(
+        fen,
+        [
+            PvLine(rank=1, uci=["e2e4"], score_cp=30, score_mate=None),
+            PvLine(rank=2, uci=["d2d4"], score_cp=20, score_mate=None),
+        ],
+    )
+    assert build_moment(board, close, after, chess.Move.from_uci("e2e4"), ply=0) is None
+
+
+def test_build_moment_small_loss_can_be_good():
+    fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    board = chess.Board(fen)
+    before = _analysis(
+        fen,
+        [
+            PvLine(rank=1, uci=["e2e4"], score_cp=80, score_mate=None),
+            PvLine(rank=2, uci=["d2d4"], score_cp=-200, score_mate=None),
+        ],
+    )
+    # Opponent to move at −40 ⇒ the player is still about +40, a few points off best.
+    after = _analysis(
+        "after",
+        [PvLine(rank=1, uci=["e7e5"], score_cp=-40, score_mate=None)],
+    )
+    moment = build_moment(board, before, after, chess.Move.from_uci("a2a3"), ply=0)
+    assert moment is not None
+    assert moment.severity == "good"
+    assert 2 < moment.winpct_loss <= 5
+
+
+def test_build_moment_keeps_a_winning_excellent_move():
+    fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    board = chess.Board(fen)
+    before = _analysis(
+        fen,
+        [
+            PvLine(rank=1, uci=["e2e4"], score_cp=800, score_mate=None),
+            PvLine(rank=2, uci=["a2a3"], score_cp=0, score_mate=None),
+        ],
+    )
+    after = _analysis(
+        "after",
+        [PvLine(rank=1, uci=["e7e5"], score_cp=-800, score_mate=None)],
+    )
+    moment = build_moment(board, before, after, chess.Move.from_uci("e2e4"), ply=0)
+    assert moment is not None
+    assert moment.severity == "excellent"
+    assert moment.winpct_after_played > 90
+
+
+def test_sound_minor_piece_sacrifice_is_brilliant():
+    # Queen takes the rook; the opponent's best reply takes the queen back.
+    fen = "q3k3/8/8/8/r7/8/8/3QK3 w - - 0 1"
+    board = chess.Board(fen)
+    sac = chess.Move.from_uci("d1a4")
+    assert material_offered(board, sac, "a8a4") >= 3
+    before = _analysis(
+        fen,
+        [
+            PvLine(rank=1, uci=["d1a4"], score_cp=40, score_mate=None),
+            PvLine(rank=2, uci=["d1d2"], score_cp=-300, score_mate=None),
+        ],
+    )
+    after = _analysis(
+        "after",
+        [PvLine(rank=1, uci=["a8a4"], score_cp=-40, score_mate=None)],
+    )
+    moment = build_moment(board, before, after, sac, ply=0)
+    assert moment is not None
+    assert moment.severity == "brilliant"
+    assert moment.winpct_loss == 0
+    assert moment.winpct_before < 90
+
+
+def test_equal_trade_is_not_brilliant():
+    fen = "4k3/8/8/5p2/4n3/2N5/8/4K3 w - - 0 1"
+    board = chess.Board(fen)
+    trade = chess.Move.from_uci("c3e4")
+    assert material_offered(board, trade, "f5e4") == 0
+    before = _analysis(
+        fen,
+        [
+            PvLine(rank=1, uci=["c3e4"], score_cp=40, score_mate=None),
+            PvLine(rank=2, uci=["c3a4"], score_cp=-300, score_mate=None),
+        ],
+    )
+    after = _analysis(
+        "after",
+        [PvLine(rank=1, uci=["f5e4"], score_cp=-40, score_mate=None)],
+    )
+    moment = build_moment(board, before, after, trade, ply=0)
+    assert moment is not None
+    assert moment.severity == "excellent"
+
+
+def test_unsound_sacrifice_stays_a_blunder():
+    fen = "4k3/8/8/8/r7/8/8/3QK3 w - - 0 1"
+    board = chess.Board(fen)
+    before = _analysis(
+        fen,
+        [
+            PvLine(rank=1, uci=["d1d2"], score_cp=200, score_mate=None),
+            PvLine(rank=2, uci=["d1a4"], score_cp=-800, score_mate=None),
+        ],
+    )
+    after = _analysis(
+        "after",
+        [PvLine(rank=1, uci=["a4a1"], score_cp=800, score_mate=None)],
+    )
+    moment = build_moment(board, before, after, chess.Move.from_uci("d1a4"), ply=0, min_findability=0.0)
+    assert moment is not None
+    assert moment.severity == "blunder"
+
+
+def test_material_offered_counts_a_hanging_minor_piece():
+    hanging = chess.Board("4k3/8/8/8/1p6/8/8/N3K3 w - - 0 1")
+    knight = chess.Move.from_uci("a1a3")
+    assert material_offered(hanging, knight, "b4a3") >= 3
+    assert material_offered(hanging, knight, "e8e7") == 0
+    defended = chess.Board("4k3/8/8/8/1p6/8/1P6/N3K3 w - - 0 1")
+    assert material_offered(defended, knight, "b4a3") == 0
 
 
 def test_pick_top_moments_keeps_largest_swings():
@@ -75,3 +206,41 @@ def test_pick_top_moments_keeps_largest_swings():
 
     top = pick_top_moments([mk(15), mk(40), mk(25), mk(10)], cap=2)
     assert [m.winpct_loss for m in top] == [40, 25]
+
+
+def test_pick_top_moments_adds_a_few_positive_cards():
+    def mk(loss: float, severity: str, gap: float) -> KeyMoment:
+        return KeyMoment(
+            fen="8/8/8/8/8/8/8/4K2k w - - 0 1",
+            side_to_move="w",
+            ply=0,
+            move_number=1,
+            played_uci="e1f1",
+            best_line=["e1d1"],
+            played_line=["e1f1"],
+            eval_before_cp=0,
+            eval_before_mate=None,
+            eval_after_played_cp=0,
+            eval_after_played_mate=None,
+            eval_after_best_cp=0,
+            eval_after_best_mate=None,
+            winpct_before=50,
+            winpct_after_played=50 - loss,
+            winpct_after_best=50,
+            winpct_loss=loss,
+            severity=severity,
+            findability=0.5,
+            multipv_gap=gap,
+        )
+
+    mistake = mk(40, "mistake", 10)
+    brilliant = mk(0, "brilliant", 20)
+    excellents = [mk(0, "excellent", gap) for gap in (18, 12, 8)]
+    good = mk(4, "good", 10)
+    picked = pick_top_moments([mistake, brilliant, *excellents, good], cap=1)
+    assert [m.severity for m in picked] == ["mistake", "brilliant", "excellent", "excellent"]
+    assert [m.multipv_gap for m in picked if m.severity == "excellent"] == [18, 12]
+
+    only_good = pick_top_moments([mk(25, "mistake", 10), mk(4, "good", 20), mk(3, "good", 8)], cap=3)
+    assert [m.severity for m in only_good] == ["mistake", "good"]
+    assert only_good[1].multipv_gap == 20

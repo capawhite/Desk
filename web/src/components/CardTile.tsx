@@ -4,7 +4,17 @@ import { uciLineToSan, uciToArrow, uciToSan } from "../lib/uci";
 
 const PLAYED_ARROW = "rgba(255, 143, 122, 0.95)";
 const BEST_ARROW = "rgba(165, 233, 246, 0.95)";
-const PHASE = new Set(["blunder", "mistake", "inaccuracy", "opening", "middlegame", "endgame"]);
+const PHASE = new Set([
+  "brilliant",
+  "excellent",
+  "good",
+  "blunder",
+  "mistake",
+  "inaccuracy",
+  "opening",
+  "middlegame",
+  "endgame",
+]);
 
 export type TileCard = {
   id: string;
@@ -38,6 +48,9 @@ export function CardTile({ card, meta, actions, selected }: Props) {
   const extraTags = card.tags.filter((tag) => !PHASE.has(tag)).slice(0, 2);
   const played = uciLineToSan(card.fen, card.played_line);
   const best = uciLineToSan(card.fen, card.best_line);
+  const playedUci = card.played_line[0];
+  const bestUci = card.best_line[0];
+  const sameMove = Boolean(playedUci && bestUci && playedUci === bestUci);
 
   function toggle() {
     setFlipped((current) => !current);
@@ -78,9 +91,15 @@ export function CardTile({ card, meta, actions, selected }: Props) {
                 </span>
               </div>
               <p className="card-tile-moves">
-                <code className="played-move">{uciToSan(card.fen, card.played_line[0])}</code>
-                <span aria-hidden="true">→</span>
-                <code className="best-move">{uciToSan(card.fen, card.best_line[0])}</code>
+                {sameMove ? (
+                  <code className="best-move">{uciToSan(card.fen, playedUci)}</code>
+                ) : (
+                  <>
+                    <code className="played-move">{uciToSan(card.fen, playedUci)}</code>
+                    <span aria-hidden="true">→</span>
+                    <code className="best-move">{uciToSan(card.fen, bestUci)}</code>
+                  </>
+                )}
               </p>
               {extraTags.length > 0 && <p className="card-tile-tags">{extraTags.join(" · ")}</p>}
             </div>
@@ -90,7 +109,7 @@ export function CardTile({ card, meta, actions, selected }: Props) {
             <p className="card-tile-answer">{played || "—"}</p>
             <p className="card-tile-answer-label">Best line</p>
             <p className="card-tile-answer">{best || "—"}</p>
-            {card.winpct_loss != null && (
+            {card.winpct_loss != null && card.winpct_loss > 0.5 && (
               <p className="card-tile-tags">{card.winpct_loss.toFixed(0)}% worse</p>
             )}
           </div>

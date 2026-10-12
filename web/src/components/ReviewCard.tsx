@@ -100,7 +100,7 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
                   After your move: about <strong>{card.winpct_after_played.toFixed(0)}%</strong> chance to win.
                 </p>
               )}
-              {card.winpct_loss != null && (
+              {card.winpct_loss != null && card.winpct_loss > 0.5 && (
                 <p className="flash-answer-meta">
                   {card.severity ? (
                     <>
@@ -109,6 +109,11 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
                     </>
                   ) : null}
                   {card.winpct_loss.toFixed(0)}% worse than the best move.
+                </p>
+              )}
+              {card.winpct_loss != null && card.winpct_loss <= 0.5 && card.severity && (
+                <p className="flash-answer-meta">
+                  <strong className="flash-sev">{card.severity}</strong>
                 </p>
               )}
             </section>

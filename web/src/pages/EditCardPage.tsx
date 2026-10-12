@@ -119,6 +119,9 @@ export function EditCardPage() {
                 Severity
                 <select value={severity} onChange={(e) => setSeverity(e.target.value)}>
                   <option value="">—</option>
+                  <option value="brilliant">Brilliant</option>
+                  <option value="excellent">Excellent</option>
+                  <option value="good">Good</option>
                   <option value="inaccuracy">Inaccuracy</option>
                   <option value="mistake">Mistake</option>
                   <option value="blunder">Blunder</option>

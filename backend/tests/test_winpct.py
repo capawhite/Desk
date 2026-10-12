@@ -21,6 +21,11 @@ def test_mate_scores():
 
 
 def test_severity_thresholds():
+    assert severity_from_loss(0) == "excellent"
+    assert severity_from_loss(2) == "excellent"
+    assert severity_from_loss(2.1) == "good"
+    assert severity_from_loss(5) == "good"
+    assert severity_from_loss(5.1) is None
     assert severity_from_loss(9) is None
     assert severity_from_loss(10) == "inaccuracy"
     assert severity_from_loss(20) == "mistake"
