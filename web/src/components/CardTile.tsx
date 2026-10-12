@@ -22,6 +22,7 @@ type Props = {
   card: TileCard;
   meta?: ReactNode;
   actions?: ReactNode;
+  selected?: boolean;
 };
 
 function arrowsFor(card: TileCard) {
@@ -32,7 +33,7 @@ function arrowsFor(card: TileCard) {
   return arrows.length > 0 ? arrows : undefined;
 }
 
-export function CardTile({ card, meta, actions }: Props) {
+export function CardTile({ card, meta, actions, selected }: Props) {
   const [flipped, setFlipped] = useState(false);
   const extraTags = card.tags.filter((tag) => !PHASE.has(tag)).slice(0, 2);
   const played = uciLineToSan(card.fen, card.played_line);
@@ -50,7 +51,7 @@ export function CardTile({ card, meta, actions }: Props) {
   }
 
   return (
-    <li className={`card-tile${flipped ? " is-flipped" : ""}`}>
+    <li className={`card-tile${flipped ? " is-flipped" : ""}${selected ? " is-selected" : ""}`}>
       <div
         className="card-tile-flip"
         role="button"

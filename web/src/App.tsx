@@ -1,6 +1,6 @@
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { SiteNav } from "./components/SiteNav";
 import { BrowserPage } from "./pages/BrowserPage";
-import { CardsHomePage } from "./pages/CardsHomePage";
 import { CreateCardPage } from "./pages/CreateCardPage";
 import { DecksPage } from "./pages/DecksPage";
 import { EditCardPage } from "./pages/EditCardPage";
@@ -12,9 +12,10 @@ import { UploadPage } from "./pages/UploadPage";
 export function App() {
   return (
     <HashRouter>
+      <SiteNav />
       <Routes>
-        <Route path="/" element={<CardsHomePage />} />
-        <Route path="/cards" element={<CardsHomePage />} />
+        <Route path="/" element={<BrowserPage />} />
+        <Route path="/cards" element={<Navigate to="/" replace />} />
         <Route path="/cards/upload" element={<UploadPage />} />
         <Route path="/cards/browse" element={<BrowserPage />} />
         <Route path="/cards/create" element={<CreateCardPage />} />

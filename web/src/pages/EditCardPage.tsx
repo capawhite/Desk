@@ -59,7 +59,7 @@ export function EditCardPage() {
         annotation_text: annotation,
         severity: severity || null,
       });
-      nav("/cards/browse");
+      nav("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -79,7 +79,7 @@ export function EditCardPage() {
     <div className="page">
       <header className="topbar">
         <div>
-          <Link className="back" to="/cards/browse">
+          <Link className="back" to="/">
             ← Browse
           </Link>
           <p className="brand">Game Review Cards</p>

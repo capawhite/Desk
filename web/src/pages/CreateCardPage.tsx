@@ -34,7 +34,7 @@ export function CreateCardPage() {
         annotation_text: annotation,
         severity: severity || undefined,
       });
-      nav("/cards/browse");
+      nav("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -46,8 +46,8 @@ export function CreateCardPage() {
     <div className="page">
       <header className="topbar">
         <div>
-          <Link className="back" to="/cards">
-            ← Cards home
+          <Link className="back" to="/">
+            ← Browse
           </Link>
           <p className="brand">Game Review Cards</p>
           <h1>Create card</h1>

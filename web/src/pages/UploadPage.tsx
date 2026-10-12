@@ -77,8 +77,8 @@ export function UploadPage() {
     <div className="page">
       <header className="topbar">
         <div>
-          <Link className="back" to="/cards">
-            ← Cards home
+          <Link className="back" to="/">
+            ← Browse
           </Link>
           <p className="brand">Game Review Cards</p>
           <h1>Add games</h1>

@@ -69,14 +69,14 @@ export function ReviewStudyPage() {
     );
   }
 
-  const backTo = cardId ? "/cards/browse" : "/cards";
+  const backTo = "/";
 
   return (
     <div className="page study-page">
       <header className="topbar">
         <div>
           <Link className="back" to={backTo}>
-            {cardId ? "← Browse" : "← Cards home"}
+            ← Browse
           </Link>
           <p className="brand">Game Review Cards</p>
           <h1>{cardId ? "Card" : "Review"}</h1>
