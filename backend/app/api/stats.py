@@ -26,6 +26,10 @@ class TagStat(BaseModel):
 class RepeatedCard(BaseModel):
     id: str
     fen: str
+    side_to_move: str
+    move_number: int
+    played_line: List[str]
+    best_line: List[str]
     severity: Optional[str]
     tags: List[str]
     repeated_mistake_count: int
@@ -74,9 +78,8 @@ def get_stats(db: Annotated[Session, Depends(get_db)]):
         by_mode[c.preferred_mode or "review"] += 1
         due_at = _as_utc(c.due_at)
         due = due_at is None or due_at <= now
-        if due and c.preferred_mode == "review":
+        if due:
             due_review += 1
-        if due and c.preferred_mode == "improve":
             due_improve += 1
         tags = json.loads(c.tags_json or "[]")
         rep = c.repeated_mistake_count or 0
@@ -91,6 +94,10 @@ def get_stats(db: Annotated[Session, Depends(get_db)]):
                 RepeatedCard(
                     id=c.id,
                     fen=c.fen,
+                    side_to_move=c.side_to_move,
+                    move_number=c.move_number,
+                    played_line=json.loads(c.played_line_json or "[]"),
+                    best_line=json.loads(c.best_line_json or "[]"),
                     severity=c.severity,
                     tags=tags,
                     repeated_mistake_count=rep,

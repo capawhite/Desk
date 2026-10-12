@@ -53,8 +53,6 @@ def list_due(
         raise HTTPException(400, "mode must be review|improve|all")
     now = datetime.now(timezone.utc)
     q = db.query(Card).filter(or_(Card.due_at.is_(None), Card.due_at <= now))
-    if mode != "all":
-        q = q.filter(Card.preferred_mode == mode)
     if deck_id:
         q = q.filter(Card.deck_id == deck_id)
     rows = q.order_by(Card.due_at.asc(), Card.created_at.asc()).limit(limit).all()

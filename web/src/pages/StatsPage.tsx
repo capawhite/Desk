@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { CardTile } from "../components/CardTile";
 import { getStats, type Stats } from "../lib/api";
 
 export function StatsPage() {
@@ -22,7 +23,7 @@ export function StatsPage() {
   }, []);
 
   return (
-    <div className="page">
+    <div className="page browse-page">
       <header className="topbar">
         <div>
           <Link className="back" to="/cards">
@@ -47,10 +48,7 @@ export function StatsPage() {
                   <strong>{stats.total_cards}</strong> total cards
                 </li>
                 <li>
-                  <strong>{stats.due_review}</strong> due in Review
-                </li>
-                <li>
-                  <strong>{stats.due_improve}</strong> due in Improve
+                  <strong>{stats.due_review}</strong> due
                 </li>
                 <li>
                   <strong>{stats.total_repeated_mistake_events}</strong> repeated-mistake events
@@ -66,16 +64,6 @@ export function StatsPage() {
                   </li>
                 ))}
                 {Object.keys(stats.by_severity).length === 0 && <li className="hint">—</li>}
-              </ul>
-            </div>
-            <div>
-              <h2>By mode</h2>
-              <ul className="stats-list">
-                {Object.entries(stats.by_mode).map(([k, v]) => (
-                  <li key={k}>
-                    {k}: <strong>{v}</strong>
-                  </li>
-                ))}
               </ul>
             </div>
           </section>
@@ -97,35 +85,17 @@ export function StatsPage() {
             )}
           </section>
 
-          <section className="shell-panel" style={{ marginTop: "1rem" }}>
+          <section style={{ marginTop: "1rem" }}>
             <h2>Repeated mistakes</h2>
+            <p className="hint">
+              Positions where Improve saw you play the same wrong move again. Click a card to flip it.
+            </p>
             {stats.repeated_mistakes.length === 0 ? (
-              <p className="hint">None yet — Improve mode tracks when you replay the same error.</p>
+              <p className="hint">None yet.</p>
             ) : (
-              <ul className="card-list">
+              <ul className="card-grid">
                 {stats.repeated_mistakes.map((c) => (
-                  <li key={c.id} className="card-row">
-                    <div className="card-row-main">
-                      <div className="card-row-head">
-                        <span className={`sev sev-${c.severity ?? "unknown"}`}>{c.severity ?? "—"}</span>
-                        <strong>×{c.repeated_mistake_count}</strong>
-                        <span className="meta">{c.preferred_mode}</span>
-                      </div>
-                      <p className="card-fen">
-                        <code>{c.fen}</code>
-                      </p>
-                      <div className="tag-row">
-                        {c.tags.map((t) => (
-                          <span className="tag" key={t}>
-                            {t}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                    <Link className="button-link ghost-link" to={`/cards/edit/${c.id}`}>
-                      Edit
-                    </Link>
-                  </li>
+                  <CardTile key={c.id} card={c} meta={<strong>×{c.repeated_mistake_count}</strong>} />
                 ))}
               </ul>
             )}

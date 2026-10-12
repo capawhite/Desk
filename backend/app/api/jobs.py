@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.engine.stockfish import engine_available
+from app.lichess import LichessError, fetch_recent_games
 from app.models import Job
 from app.pipeline.analyze_job import run_analyze_job
 
@@ -21,6 +22,10 @@ _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="grc-analyze")
 class JobCreateBody(BaseModel):
     username: str = Field(min_length=1, max_length=128)
     pgn: str = Field(min_length=1)
+
+
+class LichessImportBody(BaseModel):
+    username: str = Field(min_length=1, max_length=128)
 
 
 class JobOut(BaseModel):
@@ -98,6 +103,15 @@ async def create_job_upload(
     if not pgn.strip():
         raise HTTPException(422, "PGN file is empty")
     return _job_out(_new_job(db, username, pgn))
+
+
+@router.post("/lichess", response_model=JobOut)
+def import_lichess(body: LichessImportBody, db: Annotated[Session, Depends(get_db)]):
+    try:
+        pgn = fetch_recent_games(body.username)
+    except LichessError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from exc
+    return _job_out(_new_job(db, body.username, pgn))
 
 
 @router.get("/{job_id}", response_model=JobOut)

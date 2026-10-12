@@ -5,7 +5,6 @@ import { CreateCardPage } from "./pages/CreateCardPage";
 import { DecksPage } from "./pages/DecksPage";
 import { EditCardPage } from "./pages/EditCardPage";
 import { ImproveStudyPage } from "./pages/ImproveStudyPage";
-import { MenuPage } from "./pages/MenuPage";
 import { ReviewStudyPage } from "./pages/ReviewStudyPage";
 import { StatsPage } from "./pages/StatsPage";
 import { UploadPage } from "./pages/UploadPage";
@@ -14,7 +13,7 @@ export function App() {
   return (
     <HashRouter>
       <Routes>
-        <Route path="/" element={<MenuPage />} />
+        <Route path="/" element={<CardsHomePage />} />
         <Route path="/cards" element={<CardsHomePage />} />
         <Route path="/cards/upload" element={<UploadPage />} />
         <Route path="/cards/browse" element={<BrowserPage />} />
@@ -23,6 +22,7 @@ export function App() {
         <Route path="/cards/decks" element={<DecksPage />} />
         <Route path="/cards/stats" element={<StatsPage />} />
         <Route path="/cards/review" element={<ReviewStudyPage />} />
+        <Route path="/cards/view/:cardId" element={<ReviewStudyPage />} />
         <Route path="/cards/improve" element={<ImproveStudyPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

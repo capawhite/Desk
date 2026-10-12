@@ -2,8 +2,9 @@ import { Chess } from "chess.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChessBoard } from "../components/ChessBoard";
+import { FlashCard } from "../components/FlashCard";
 import { evaluateMove, listDue, type Card, type EvaluateResult } from "../lib/api";
-import { fenAfterUci, lastMoveSquares, uciToArrow } from "../lib/uci";
+import { fenAfterUci, lastMoveSquares, uciLineToSan, uciToArrow } from "../lib/uci";
 
 type Phase = "play" | "result";
 
@@ -22,6 +23,7 @@ export function ImproveStudyPage() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [boardWidth, setBoardWidth] = useState(400);
+  const [flipped, setFlipped] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -70,6 +72,7 @@ export function ImproveStudyPage() {
     setShowBest(false);
     setBestStep(1);
     setAnnotation(card.annotation_text ?? "");
+    setFlipped(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card?.id]);
 
@@ -175,7 +178,7 @@ export function ImproveStudyPage() {
           </Link>
           <p className="brand">Game Review Cards</p>
           <h1>Improve</h1>
-          <p className="lede">Play the best move. We classify it and schedule the card automatically.</p>
+          <p className="lede">Play the best move in the position.</p>
         </div>
         <button type="button" className="ghost" onClick={() => void load()}>
           Refresh due
@@ -186,11 +189,8 @@ export function ImproveStudyPage() {
 
       {(done || !card) && (
         <section className="shell-panel">
-          <h2>No Improve cards due</h2>
-          <p className="hint">
-            Cards graduate here after two successful Review grades (“Got it”). Study Review first, or come back when
-            Improve cards are due.
-          </p>
+          <h2>No cards yet</h2>
+          <p className="hint">Add games, then play the move from the position. The same cards stay here.</p>
           <div className="actions">
             <Link className="button-link" to="/cards/review">
               Study Review
@@ -205,15 +205,50 @@ export function ImproveStudyPage() {
       {card && !done && (
         <section className="study-layout">
           <div className="study-board">
-            <ChessBoard
-              fen={displayFen}
-              boardOrientation={orientation}
-              boardWidth={boardWidth}
-              arePiecesDraggable={phase === "play" && !busy}
-              onPieceDrop={onPieceDrop}
-              customArrows={arrows}
-              customSquareStyles={squareStyles}
-            />
+            {phase === "play" ? (
+              <ChessBoard
+                fen={displayFen}
+                boardOrientation={orientation}
+                boardWidth={boardWidth}
+                arePiecesDraggable={!busy}
+                onPieceDrop={onPieceDrop}
+                customArrows={arrows}
+                customSquareStyles={squareStyles}
+              />
+            ) : (
+              <FlashCard
+                side={flipped ? "back" : "front"}
+                onFlip={() => setFlipped((current) => !current)}
+                front={
+                  <div className="flash-front-body">
+                    <ChessBoard
+                      fen={displayFen}
+                      boardOrientation={orientation}
+                      boardWidth={boardWidth}
+                      customArrows={arrows}
+                      customSquareStyles={squareStyles}
+                    />
+                    <p className="flash-front-hint">Click the card to see the line</p>
+                  </div>
+                }
+                back={
+                  <div className="flash-back-body">
+                    <section className="flash-answer-block">
+                      <h3>You played</h3>
+                      <p className="flash-answer-line">
+                        <code>{uciLineToSan(card.fen, card.played_line) || "—"}</code>
+                      </p>
+                    </section>
+                    <section className="flash-answer-block">
+                      <h3>Best line</h3>
+                      <p className="flash-answer-line">
+                        <code>{uciLineToSan(card.fen, card.best_line) || "—"}</code>
+                      </p>
+                    </section>
+                  </div>
+                }
+              />
+            )}
             <p className="study-progress">
               Card {index + 1} / {queue.length}
               {phase === "play" ? " · your move" : " · result"}
@@ -252,7 +287,6 @@ export function ImproveStudyPage() {
                   {result.winpct_after_attempt != null && (
                     <span> → {result.winpct_after_attempt.toFixed(0)}% win</span>
                   )}
-                  <span> · auto-grade {result.grade.replace("_", " ")}</span>
                 </p>
                 {result.classification === "REPEATED_MISTAKE" && (
                   <p className="hint">Same mistake as in the game (count {result.repeated_mistake_count}).</p>

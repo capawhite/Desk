@@ -2,7 +2,7 @@
 
 Internal prototype: turn a player's own PGN games into study flashcards (Review + Improve). Evaluate with the team; if it works, re-spec for engineering. Prefer a clean end-to-end demo over completeness.
 
-**Location:** `/Users/macmini/Documents/ICC-DEV/GameReviewCards` (sibling of PostGameAnalysis, not inside it).
+**Location:** `/Users/macmini/Documents/ICC-DEV/GameReviewCards`
 
 ---
 
@@ -40,8 +40,8 @@ GameReviewCards/
       engine/              ← Stockfish pool + FEN cache
   web/                    ← React + Vite + TypeScript
     src/
-      pages/              ← Menu, Cards home, Upload, Browser, Study, Stats…
-      components/         ← ChessBoard (inspired by PGA), etc.
+      pages/              ← Cards home, Upload, Browser, Study, Stats…
+      components/         ← ChessBoard, etc.
 ```
 
 **Runtime**
@@ -51,17 +51,15 @@ GameReviewCards/
 | API | Python 3.11+, FastAPI | Matches Lichess puzzler ecosystem |
 | DB | SQLite + SQLAlchemy | Zero-ops for local demo |
 | Engine | Stockfish on `STOCKFISH_PATH` | Background jobs only; never block request thread |
-| UI | React + TS + Vite, react-chessboard, chess.js | Copy patterns from PGA board, not import the monorepo |
+| UI | React + TS + Vite, react-chessboard, chess.js | Own board component in this app |
 | Jobs | In-process asyncio / thread worker | No Redis for prototype |
 | SRS | `fsrs` if installable; else simple `Scheduler` | Behind an interface either way |
 
-**Main menu:** landing with two entries — **Game Review Cards** (this app) and **Post-Game Analysis** (link to `http://localhost:5173` or env `PGA_REVIEW_URL`). Same product family, separate processes.
+**Home:** this app is Game Review Cards only. Post-Game Analysis is a separate folder you open on its own.
 
 ```mermaid
 flowchart LR
-  Menu[MainMenu] --> Cards[CardsApp]
-  Menu --> PGA[PGA_URL]
-  Cards --> Upload[PGN_upload]
+  Cards[CardsApp] --> Upload[PGN_upload]
   Upload --> Job[BackgroundJob]
   Job --> Detect[KeyMoments]
   Detect --> DB[(SQLite)]
@@ -122,13 +120,12 @@ flowchart LR
 
 | Topic | Default |
 | --- | --- |
-| Stack | Sibling Python/FastAPI/SQLite app, not inside PGA |
-| Win% | Exact Lichess constant above (not PGA’s logistic) |
+| Stack | Standalone Python/FastAPI/SQLite app |
+| Win% | Exact Lichess constant `k = 0.00368208` |
 | Card severity floor | Mistake and blunder (not inaccuracy) unless config changes |
 | Graduate to Improve | After 2 successful Review grades; overridable |
 | Improve grading | First move only; structure for multi-move later |
 | Lichess reference | Optional; M1–M3 ship without it |
-| PGA link | `PGA_REVIEW_URL` env, default `http://localhost:5173` |
 
 ---
 
@@ -176,7 +173,7 @@ Work **one milestone at a time**. After each: it runs, how to verify, commit, **
 | ID | Deliverable | Verify |
 | --- | --- | --- |
 | **M0** | This `PLAN.md` | Read and approve |
-| **M1** | Scaffold backend+web, main menu, `/health`, `sample_data` stub, README sketch | Menu opens; PGA link; health OK |
+| **M1** | Scaffold backend+web, home, `/health`, `sample_data` stub, README sketch | Home opens; health OK |
 | **M2** | PGN upload + username + job progress | Upload sample; progress moves |
 | **M3** | Detector → cards + browser list | Cards with fen/lines |
 | **M4** | Review mode + scheduler | Full Review session |
@@ -188,10 +185,7 @@ Work **one milestone at a time**. After each: it runs, how to verify, commit, **
 
 ## Relation to PostGameAnalysis
 
-- **Do not** share process, DB, or imports with PGA.
-- Optionally copy UI/board patterns by hand.
-- Menu links out to PGA for the team demo “same space” feel.
-- If this prototype wins, engineering can later integrate with PGA’s analysis service properly.
+Post-Game Analysis lives in its own folder and is opened separately. This app does not link to it, and does not share a process, database, or imports with it.
 
 ---
 

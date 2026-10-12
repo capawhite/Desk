@@ -82,75 +82,6 @@ h1 {
   color: var(--accent);
 }
 
-.menu-page {
-  min-height: calc(100vh - 4rem);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2rem;
-}
-
-.menu-hero h1 {
-  max-width: 14ch;
-}
-
-.menu-choices {
-  display: grid;
-  gap: 1rem;
-}
-
-@media (min-width: 720px) {
-  .menu-choices {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.menu-choice {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  padding: 1.35rem 1.4rem;
-  border: 1px solid var(--line-soft);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--bg1) 88%, transparent);
-  color: var(--ink);
-  transition: border-color 0.15s ease, transform 0.15s ease;
-}
-
-.menu-choice:hover {
-  border-color: var(--accent);
-  transform: translateY(-2px);
-}
-
-.menu-choice.primary {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--line-soft));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent);
-}
-
-.menu-choice-kicker {
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.menu-choice strong {
-  font-family: var(--font-display);
-  font-size: 1.35rem;
-}
-
-.menu-choice span:last-of-type {
-  color: var(--muted);
-  font-size: 0.95rem;
-}
-
-.menu-choice-url {
-  margin-top: 0.35rem;
-  font-size: 0.8rem !important;
-  color: color-mix(in srgb, var(--muted) 80%, transparent) !important;
-  word-break: break-all;
-}
-
 .topbar {
   display: flex;
   flex-wrap: wrap;
@@ -208,6 +139,14 @@ h1 {
   color: var(--muted);
   font-size: 0.9rem;
   margin: 0.35rem 0;
+}
+
+.form-or {
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .stack-form {
@@ -350,6 +289,147 @@ h1 {
   padding: 0.45rem 0.6rem;
 }
 
+.browse-page {
+  max-width: 1440px;
+}
+
+.card-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 164px);
+  gap: 0.55rem;
+  justify-content: start;
+}
+
+.card-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  width: 164px;
+  padding: 0.4rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--bg1);
+}
+
+.card-tile:hover {
+  border-color: var(--accent);
+}
+
+.card-tile-flip {
+  height: 214px;
+  perspective: 800px;
+  cursor: pointer;
+}
+
+.card-tile-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.45s ease;
+}
+
+.card-tile.is-flipped .card-tile-inner {
+  transform: rotateY(180deg);
+}
+
+.card-tile-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-tile-backface {
+  transform: rotateY(180deg);
+  overflow: auto;
+  justify-content: center;
+  gap: 0.15rem;
+}
+
+.card-tile-answer-label {
+  margin: 0.35rem 0 0;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.card-tile-answer {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.card-tile-caption {
+  min-width: 0;
+}
+
+.card-tile-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.card-tile-moves {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-tile-moves .played-move {
+  color: #ff8f7a;
+}
+
+.card-tile-moves .best-move {
+  color: var(--accent);
+}
+
+.card-tile-moves span {
+  color: var(--muted);
+  margin: 0 0.2rem;
+}
+
+.card-tile-tags {
+  margin: 0.1rem 0 0;
+  color: var(--muted);
+  font-size: 0.68rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-tile-actions {
+  display: flex;
+  gap: 0.65rem;
+  font-size: 0.72rem;
+}
+
+.card-tile-actions button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.card-tile-actions button:hover,
+.card-tile-actions a:hover {
+  color: var(--accent);
+}
+
 .card-list {
   list-style: none;
   margin: 0;
@@ -360,14 +440,35 @@ h1 {
 }
 
 .card-row {
-  display: flex;
-  gap: 0.75rem;
-  justify-content: space-between;
-  align-items: flex-start;
-  padding: 1rem 1.1rem;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem;
   border: 1px solid var(--line-soft);
   border-radius: 12px;
   background: var(--bg1);
+  cursor: pointer;
+}
+
+.card-row:hover {
+  border-color: var(--accent);
+}
+
+@media (max-width: 720px) {
+  .card-row {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .card-row-main,
+  .card-row-actions {
+    width: 100%;
+  }
+}
+
+.card-row-actions {
+  flex-direction: column;
 }
 
 .card-row-head {
@@ -389,16 +490,12 @@ h1 {
   font-size: 0.95rem;
 }
 
-.card-fen {
-  margin: 0.35rem 0;
-  font-size: 0.75rem;
-  color: color-mix(in srgb, var(--muted) 85%, transparent);
-  word-break: break-all;
+.card-lines code.played-move {
+  color: #ff8f7a;
 }
 
-.card-fen code,
-.card-lines code {
-  color: var(--cream);
+.card-lines code.best-move {
+  color: var(--accent);
 }
 
 .tag-row {
@@ -593,7 +690,6 @@ h1 {
   flex-direction: column;
   gap: 0.85rem;
   text-align: left;
-  cursor: default;
 }
 
 .flash-answer-block h3 {
@@ -632,6 +728,14 @@ h1 {
   text-transform: capitalize;
 }
 
+.study-board .flash-scene {
+  width: 100%;
+}
+
+.study-board .flash-card {
+  min-height: 560px;
+}
+
 .flash-annotation {
   width: 100%;
   font: inherit;
@@ -643,6 +747,7 @@ h1 {
   padding: 0.5rem 0.65rem;
   resize: vertical;
   min-height: 4.5rem;
+  cursor: text;
 }
 
 .flash-annotation:focus {
@@ -665,6 +770,32 @@ h1 {
 
 .flash-chrome .actions {
   justify-content: center;
+}
+
+.flash-chrome .move-toggle {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line-soft);
+}
+
+.flash-chrome .move-toggle.move-played {
+  border-color: #ff8f7a;
+  color: #ff8f7a;
+}
+
+.flash-chrome .move-toggle.move-played.is-on {
+  background: #ff8f7a;
+  color: var(--accent-ink);
+}
+
+.flash-chrome .move-toggle.move-best {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.flash-chrome .ghost:hover {
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 @media (prefers-reduced-motion: reduce) {

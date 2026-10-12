@@ -12,7 +12,6 @@ export function EditCardPage() {
   const [tags, setTags] = useState("");
   const [annotation, setAnnotation] = useState("");
   const [severity, setSeverity] = useState("");
-  const [mode, setMode] = useState<"review" | "improve">("review");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -30,7 +29,6 @@ export function EditCardPage() {
         setTags(c.tags.join(", "));
         setAnnotation(c.annotation_text ?? "");
         setSeverity(c.severity ?? "");
-        setMode((c.preferred_mode as "review" | "improve") || "review");
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : String(e));
       } finally {
@@ -60,7 +58,6 @@ export function EditCardPage() {
           .filter(Boolean),
         annotation_text: annotation,
         severity: severity || null,
-        preferred_mode: mode,
       });
       nav("/cards/browse");
     } catch (err) {
@@ -87,7 +84,7 @@ export function EditCardPage() {
           </Link>
           <p className="brand">Game Review Cards</p>
           <h1>Edit card</h1>
-          <p className="lede">Update FEN, lines, tags, notes, and study mode.</p>
+          <p className="lede">Update FEN, lines, tags, and notes.</p>
         </div>
       </header>
 
@@ -125,13 +122,6 @@ export function EditCardPage() {
                   <option value="inaccuracy">Inaccuracy</option>
                   <option value="mistake">Mistake</option>
                   <option value="blunder">Blunder</option>
-                </select>
-              </label>
-              <label className="field inline">
-                Mode
-                <select value={mode} onChange={(e) => setMode(e.target.value as "review" | "improve")}>
-                  <option value="review">Review</option>
-                  <option value="improve">Improve</option>
                 </select>
               </label>
             </div>

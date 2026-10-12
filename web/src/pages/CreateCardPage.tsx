@@ -13,7 +13,6 @@ export function CreateCardPage() {
   const [tags, setTags] = useState("");
   const [annotation, setAnnotation] = useState("");
   const [severity, setSeverity] = useState("mistake");
-  const [mode, setMode] = useState<"review" | "improve">("review");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -34,7 +33,6 @@ export function CreateCardPage() {
           .filter(Boolean),
         annotation_text: annotation,
         severity: severity || undefined,
-        preferred_mode: mode,
       });
       nav("/cards/browse");
     } catch (err) {
@@ -91,13 +89,6 @@ export function CreateCardPage() {
                   <option value="inaccuracy">Inaccuracy</option>
                   <option value="mistake">Mistake</option>
                   <option value="blunder">Blunder</option>
-                </select>
-              </label>
-              <label className="field inline">
-                Mode
-                <select value={mode} onChange={(e) => setMode(e.target.value as "review" | "improve")}>
-                  <option value="review">Review</option>
-                  <option value="improve">Improve</option>
                 </select>
               </label>
             </div>

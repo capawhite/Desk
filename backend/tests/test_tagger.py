@@ -49,6 +49,39 @@ def test_stub_tagger_capture_check():
     assert "only_move_ish" in tags
 
 
+def test_lichess_tagger_marks_a_fork():
+    from app.tagging.lichess_adapt import lichess_themes, reference_available
+
+    if not reference_available():
+        return
+    # Knight move, then the replies the engine line would include, so the fork
+    # is not the final move (the Lichess tagger ignores the last move of a line).
+    themes = lichess_themes(
+        "8/8/8/3q4/N7/8/8/1K1k4 w - - 0 1",
+        ["a4c3", "d1d2", "c3d5"],
+        cp=300,
+    )
+    assert "fork" in themes
+    assert "short" not in themes
+    assert "advantage" not in themes
+
+
+def test_fork_pin_skewer_and_discovery():
+    from app.tagging.motifs import motif_tags
+
+    # Knight a4-c3 forks the king on d1 and the queen on d5.
+    assert "fork" in motif_tags("8/8/8/3q4/N7/8/8/1K1k4 w - - 0 1", "a4c3")
+    # Bb5 pins the knight on c6 to the king on e8 (d7 and e2 are empty).
+    assert "pin" in motif_tags(
+        "r1bqkbnr/ppp2ppp/2n5/8/4P3/8/PPPP2PP/RNBQKBNR w KQkq - 0 1",
+        "f1b5",
+    )
+    # Rook to a4 skewers the king on a6 in front of the queen on a8.
+    assert "skewer" in motif_tags("q7/8/k7/8/7R/8/8/6K1 w - - 0 1", "h4a4")
+    # Bishop steps off the e-file and discovers the rook's attack on the queen.
+    assert "discoveredAttack" in motif_tags("4q2k/8/8/8/4B3/8/8/4R2K w - - 0 1", "e4c6")
+
+
 def test_get_tagger_returns_callable():
     tagger = get_tagger()
     fen = "8/8/8/8/8/8/8/4K2k w - - 0 1"

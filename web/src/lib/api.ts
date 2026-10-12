@@ -1,17 +1,21 @@
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
 
-export function pgaReviewUrl(): string {
-  return (
-    (import.meta.env.VITE_PGA_REVIEW_URL as string | undefined)?.replace(/\/$/, "") ??
-    "http://localhost:5173"
-  );
+function errorMessage(status: number, text: string): string {
+  try {
+    const body = JSON.parse(text) as { detail?: unknown };
+    if (typeof body.detail === "string" && body.detail.trim()) return body.detail;
+  } catch {
+    /* response was not JSON */
+  }
+  const plain = text.trim();
+  return plain || `Request failed (${status})`;
 }
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, init);
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`${res.status}: ${text}`);
+    throw new Error(errorMessage(res.status, text));
   }
   return res.json() as Promise<T>;
 }
@@ -28,7 +32,6 @@ export async function getMeta(): Promise<{
   name: string;
   version: string;
   milestone: string;
-  pga_review_url: string;
   engine_available?: boolean;
 }> {
   return api("/v1/meta");
@@ -77,6 +80,14 @@ export function createJobJson(username: string, pgn: string) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username, pgn }),
+  });
+}
+
+export function importLichess(username: string) {
+  return api<AnalyzeJob>("/v1/jobs/lichess", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username }),
   });
 }
 
@@ -129,7 +140,6 @@ export type Classification = "BEST" | "EQUIVALENT" | "REPEATED_MISTAKE" | "NEW_M
 
 export type EvaluateResult = {
   classification: Classification;
-  grade: Grade;
   uci: string;
   best_uci: string | null;
   played_uci: string | null;
@@ -147,7 +157,7 @@ export function evaluateMove(cardId: string, uci: string, annotation_text?: stri
   return api<EvaluateResult>("/v1/evaluate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ card_id: cardId, uci, annotation_text, apply_schedule: true }),
+    body: JSON.stringify({ card_id: cardId, uci, annotation_text }),
   });
 }
 
@@ -296,6 +306,10 @@ export type Stats = {
   repeated_mistakes: Array<{
     id: string;
     fen: string;
+    side_to_move: string;
+    move_number: number;
+    played_line: string[];
+    best_line: string[];
     severity?: string | null;
     tags: string[];
     repeated_mistake_count: number;

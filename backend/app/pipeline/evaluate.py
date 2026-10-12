@@ -14,7 +14,6 @@ from app.config import EQUIVALENT_WINPCT_DELTA
 from app.engine.stockfish import EngineError, analyze_fen
 from app.models import Card
 from app.pipeline.winpct import score_to_winpct
-from app.scheduler import Grade
 
 
 class Classification(str, Enum):
@@ -24,18 +23,9 @@ class Classification(str, Enum):
     NEW_MOVE = "NEW_MOVE"
 
 
-_CLASS_TO_GRADE = {
-    Classification.BEST: Grade.got_it,
-    Classification.EQUIVALENT: Grade.got_it,
-    Classification.REPEATED_MISTAKE: Grade.missed,
-    Classification.NEW_MOVE: Grade.partly,
-}
-
-
 @dataclass
 class EvaluateResult:
     classification: Classification
-    grade: Grade
     uci: str
     best_uci: Optional[str]
     played_uci: Optional[str]
@@ -63,7 +53,6 @@ def classify_move(card: Card, uci: str, db: Optional[Session] = None) -> Evaluat
     if played_uci and uci == played_uci.lower():
         return EvaluateResult(
             classification=Classification.REPEATED_MISTAKE,
-            grade=_CLASS_TO_GRADE[Classification.REPEATED_MISTAKE],
             uci=uci,
             best_uci=best_uci,
             played_uci=played_uci,
@@ -76,7 +65,6 @@ def classify_move(card: Card, uci: str, db: Optional[Session] = None) -> Evaluat
     if best_uci and uci == best_uci.lower():
         return EvaluateResult(
             classification=Classification.BEST,
-            grade=_CLASS_TO_GRADE[Classification.BEST],
             uci=uci,
             best_uci=best_uci,
             played_uci=played_uci,
@@ -109,7 +97,6 @@ def classify_move(card: Card, uci: str, db: Optional[Session] = None) -> Evaluat
         # Fallback without engine: treat as NEW_MOVE if not best/played.
         return EvaluateResult(
             classification=Classification.NEW_MOVE,
-            grade=_CLASS_TO_GRADE[Classification.NEW_MOVE],
             uci=uci,
             best_uci=best_uci,
             played_uci=played_uci,
@@ -138,7 +125,6 @@ def classify_move(card: Card, uci: str, db: Optional[Session] = None) -> Evaluat
 
     return EvaluateResult(
         classification=classification,
-        grade=_CLASS_TO_GRADE[classification],
         uci=uci,
         best_uci=best_uci,
         played_uci=played_uci,

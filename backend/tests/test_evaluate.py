@@ -2,7 +2,6 @@ import json
 
 from app.models import Card
 from app.pipeline.evaluate import Classification, classify_move
-from app.scheduler import Grade
 
 
 def _card(**kwargs) -> Card:
@@ -26,14 +25,12 @@ def _card(**kwargs) -> Card:
 def test_classify_repeated_mistake():
     r = classify_move(_card(), "f2f4")
     assert r.classification == Classification.REPEATED_MISTAKE
-    assert r.grade == Grade.missed
     assert r.engine is False
 
 
 def test_classify_best():
     r = classify_move(_card(), "b2b4")
     assert r.classification == Classification.BEST
-    assert r.grade == Grade.got_it
 
 
 def test_classify_illegal_raises():

@@ -10,7 +10,6 @@ from app.api.cards import CardOut, _card_out
 from app.db import get_db
 from app.models import Card
 from app.pipeline.evaluate import Classification, classify_move
-from app.scheduler import Grade, apply_grade
 
 router = APIRouter(prefix="/v1", tags=["evaluate"])
 
@@ -19,12 +18,10 @@ class EvaluateIn(BaseModel):
     card_id: str
     uci: str = Field(..., min_length=4, max_length=5)
     annotation_text: Optional[str] = None
-    apply_schedule: bool = True
 
 
 class EvaluateOut(BaseModel):
     classification: Classification
-    grade: Grade
     uci: str
     best_uci: Optional[str]
     played_uci: Optional[str]
@@ -55,16 +52,12 @@ def evaluate_move(body: EvaluateIn, db: Annotated[Session, Depends(get_db)]):
         text = body.annotation_text.strip()
         c.annotation_text = text or None
 
-    if body.apply_schedule:
-        apply_grade(c, result.grade)
-
     db.add(c)
     db.commit()
     db.refresh(c)
 
     return EvaluateOut(
         classification=result.classification,
-        grade=result.grade,
         uci=result.uci,
         best_uci=result.best_uci,
         played_uci=result.played_uci,

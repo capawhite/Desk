@@ -7,6 +7,7 @@ from typing import List, Protocol
 import chess
 
 from app.pipeline.detect import KeyMoment
+from app.tagging.motifs import motif_tags
 
 
 class Tagger(Protocol):
@@ -46,7 +47,10 @@ class StubTagger:
         if moment.findability >= 0.5:
             tags.append("only_move_ish")
 
-        return tags
+        if best_line:
+            tags.extend(motif_tags(fen, best_line[0]))
+
+        return list(dict.fromkeys(tags))
 
 
 def stub_tagger() -> StubTagger:

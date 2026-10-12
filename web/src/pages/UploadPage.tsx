@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { createJobJson, createJobUpload, getJob, type AnalyzeJob } from "../lib/api";
+import { createJobJson, createJobUpload, getJob, importLichess, type AnalyzeJob } from "../lib/api";
 
 export function UploadPage() {
-  const [username, setUsername] = useState("DemoPlayer");
+  const [username, setUsername] = useState("");
   const [pgnText, setPgnText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [job, setJob] = useState<AnalyzeJob | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [busy, setBusy] = useState<"lichess" | "pgn" | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -24,6 +24,23 @@ export function UploadPage() {
     return () => window.clearInterval(id);
   }, [job]);
 
+  async function onLichess() {
+    setError(null);
+    setJob(null);
+    if (!username.trim()) {
+      setError("Enter your Lichess username.");
+      return;
+    }
+    setBusy("lichess");
+    try {
+      setJob(await importLichess(username.trim()));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -32,7 +49,7 @@ export function UploadPage() {
       setError("Enter your username (must match White or Black in the PGN).");
       return;
     }
-    setSubmitting(true);
+    setBusy("pgn");
     try {
       let created: AnalyzeJob;
       if (file) {
@@ -50,7 +67,7 @@ export function UploadPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setSubmitting(false);
+      setBusy(null);
     }
   }
 
@@ -64,25 +81,36 @@ export function UploadPage() {
             ← Cards home
           </Link>
           <p className="brand">Game Review Cards</p>
-          <h1>Upload PGN</h1>
+          <h1>Add games</h1>
           <p className="lede">
-            Enter the username you played under. We analyze only your moves with Stockfish in the
-            background (cards come in M3).
+            Import your 20 latest Lichess games, or paste a PGN. We analyze only the moves you played.
           </p>
         </div>
       </header>
 
       <form className="shell-panel stack-form" onSubmit={onSubmit}>
         <label className="field">
-          My username
+          Username
           <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="DemoPlayer"
-            disabled={submitting}
+            placeholder="Your Lichess name"
+            disabled={busy !== null}
             autoComplete="username"
           />
         </label>
+
+        <div className="actions">
+          <button type="button" disabled={busy !== null} onClick={() => void onLichess()}>
+            {busy === "lichess" ? "Importing…" : "Import 20 latest Lichess games"}
+          </button>
+        </div>
+        <p className="hint">
+          Standard games only (bullet, blitz, rapid, classical, correspondence), newest first. The name
+          must match the player in the games.
+        </p>
+
+        <p className="form-or">Or use a PGN</p>
 
         <label className="field">
           Paste PGN
@@ -91,7 +119,7 @@ export function UploadPage() {
             onChange={(e) => setPgnText(e.target.value)}
             placeholder='[Event "…"] …'
             spellCheck={false}
-            disabled={submitting || !!file}
+            disabled={busy !== null || !!file}
             rows={10}
           />
         </label>
@@ -102,7 +130,7 @@ export function UploadPage() {
             ref={fileRef}
             type="file"
             accept=".pgn,text/plain"
-            disabled={submitting}
+            disabled={busy !== null}
             onChange={(e) => {
               const f = e.target.files?.[0] ?? null;
               setFile(f);
@@ -114,8 +142,8 @@ export function UploadPage() {
         {file && <p className="hint">Selected: {file.name}</p>}
 
         <div className="actions">
-          <button type="submit" disabled={submitting}>
-            {submitting ? "Starting…" : "Analyze games"}
+          <button type="submit" disabled={busy !== null}>
+            {busy === "pgn" ? "Starting…" : "Analyze games"}
           </button>
         </div>
       </form>

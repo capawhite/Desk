@@ -10,7 +10,6 @@ from typing import Optional, Protocol
 from fsrs import Card as FSRSCard
 from fsrs import FSRS, Rating
 
-from app.config import GRADUATE_AFTER_REVIEWS
 from app.models import Card
 
 
@@ -43,14 +42,6 @@ class FSRSScheduler:
         scheduling = self._fsrs.repeat(fc, now)
         updated = scheduling[rating].card
         _from_fsrs(card, updated)
-
-        if grade == Grade.got_it:
-            card.successful_reviews = (card.successful_reviews or 0) + 1
-            if (
-                card.preferred_mode == "review"
-                and card.successful_reviews >= GRADUATE_AFTER_REVIEWS
-            ):
-                card.preferred_mode = "improve"
         return card
 
 

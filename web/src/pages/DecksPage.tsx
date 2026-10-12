@@ -72,7 +72,10 @@ export function DecksPage() {
           </Link>
           <p className="brand">Game Review Cards</p>
           <h1>Decks</h1>
-          <p className="lede">Export or import decks as JSON (source=imported on import).</p>
+          <p className="lede">
+            A deck is a named pile of cards. Games you add land in Inbox. Export a pile to keep a copy, or
+            import a file to bring those cards back.
+          </p>
         </div>
       </header>
 
@@ -114,9 +117,6 @@ export function DecksPage() {
                   {d.card_count} card{d.card_count === 1 ? "" : "s"}
                 </span>
               </div>
-              <p className="hint" style={{ margin: 0 }}>
-                {d.id}
-              </p>
             </div>
             <div className="actions">
               <button type="button" onClick={() => void onExport(d.id, d.name)}>

@@ -2,7 +2,7 @@
 
 Turn your own PGN mistakes into study flashcards — **Review** (flip cards + FSRS) and **Improve** (play the move + engine classify).
 
-Sibling prototype of Post-Game Analysis (separate process/DB). Planning notes: [PLAN.md](./PLAN.md).
+Planning notes: [PLAN.md](./PLAN.md).
 
 ## Prerequisites
 
@@ -30,7 +30,7 @@ export ENGINE_MOVETIME_MS=100   # optional, faster demos
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8100 --app-dir backend
 ```
 
-**Terminal B — UI** (port **5174**, so PGA can stay on 5173)
+**Terminal B — UI** (port **5174**)
 
 ```bash
 npm --prefix web run dev
@@ -38,7 +38,7 @@ npm --prefix web run dev
 
 Open **http://localhost:5174/**
 
-Optional env: see [`.env.example`](./.env.example). Vite proxies `/v1` and `/health` to the API. PGA link defaults to `http://localhost:5173`.
+Optional env: see [`.env.example`](./.env.example). Vite proxies `/v1` and `/health` to the API.
 
 ## Seed sample data
 
@@ -79,18 +79,20 @@ Covers win% conversion, key-moment detection, Improve classification (best/repea
 1. `pip install -r backend/requirements.txt && cd backend && pytest` — all green.
 2. `python scripts/seed.py` lists ≥2 sample PGNs; `python scripts/seed.py --load` creates cards when Stockfish is available.
 3. UI still reaches Cards home with milestone **M7**; Review / Improve / Decks / Stats work as in M4–M6.
-4. Optional Lichess reference (gitignored):
+4. Lichess puzzle themes come from [ornicar/lichess-puzzler](https://github.com/ornicar/lichess-puzzler) (the tagger in `tagger/cook.py`). Clone it once:
+
    ```bash
    git clone https://github.com/ornicar/lichess-puzzler.git reference/lichess-puzzler
    ```
-   When that folder exists, tagging uses `LichessAwareTagger` (stub themes + extras + `lichess_ref` tag). Without it, the stub tagger is used.
+
+   That folder is gitignored. When it is present, cards are tagged with its themes (pin, fork, skewer, and the rest). Without it, a small built-in motif tagger is used.
 
 ## Milestone checklist (earlier)
 
 <details>
 <summary>M1–M6 verify notes</summary>
 
-**M1** — Menu + health; PGA link.  
+**M1** — Home + health.  
 **M2** — Upload `sample_mini_italian.pgn` as DemoPlayer; progress completes.  
 **M3** — `sample_clear_blunder.pgn` → cards in Browse.  
 **M4** — Study Review flip card + grades.  

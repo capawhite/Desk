@@ -17,7 +17,7 @@ type Props = {
   onPieceDrop?: (sourceSquare: string, targetSquare: string, piece: string) => boolean;
 };
 
-/** Board (react-chessboard), patterned after PGA. */
+/** Board (react-chessboard). */
 export function ChessBoard({
   fen,
   boardOrientation = "white",

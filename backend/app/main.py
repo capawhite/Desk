@@ -1,7 +1,10 @@
+from pathlib import Path
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.cards import router as cards_router
 from app.api.decks import router as decks_router
@@ -9,14 +12,15 @@ from app.api.evaluate import router as evaluate_router
 from app.api.jobs import router as jobs_router
 from app.api.stats import router as stats_router
 from app.api.study import router as study_router
-from app.config import PGA_REVIEW_URL
 from app.db import init_db
 from app.engine.stockfish import engine_available
+from app.tagging.backfill import backfill_motif_tags
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    backfill_motif_tags()
     yield
 
 
@@ -24,7 +28,7 @@ app = FastAPI(title="Game Review Cards", version="0.7.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5174", "http://127.0.0.1:5174", "http://localhost:5173"],
+    allow_origins=["http://localhost:5174", "http://127.0.0.1:5174"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -37,13 +41,24 @@ app.include_router(evaluate_router)
 app.include_router(decks_router)
 app.include_router(stats_router)
 
+_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
+if (_DIST / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=_DIST / "assets"), name="assets")
+
+
+@app.get("/")
+def spa_index():
+    index = _DIST / "index.html"
+    if index.is_file():
+        return FileResponse(index)
+    return {"service": "game-review-cards", "ui": "not built"}
+
 
 @app.get("/health")
 def health():
     return {
         "status": "ok",
         "service": "game-review-cards",
-        "pga_review_url": PGA_REVIEW_URL,
         "engine_available": engine_available(),
     }
 
@@ -54,6 +69,5 @@ def meta():
         "name": "Game Review Cards",
         "version": "0.7.0",
         "milestone": "M7",
-        "pga_review_url": PGA_REVIEW_URL,
         "engine_available": engine_available(),
     }

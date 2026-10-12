@@ -19,6 +19,40 @@ export function lastMoveSquares(uci: string | undefined): { from: string; to: st
   return { from: uci.slice(0, 2), to: uci.slice(2, 4) };
 }
 
+export function uciToSan(fen: string, uci: string | undefined): string {
+  if (!uci || uci.length < 4) return "—";
+  try {
+    const game = new Chess(fen);
+    const move = game.move({
+      from: uci.slice(0, 2),
+      to: uci.slice(2, 4),
+      promotion: uci.length > 4 ? uci[4] : undefined,
+    });
+    return move?.san ?? uci;
+  } catch {
+    return uci;
+  }
+}
+export function uciLineToSan(fen: string, uciMoves: string[]): string {
+  try {
+    const game = new Chess(fen);
+    const sans: string[] = [];
+    for (const uci of uciMoves) {
+      if (!uci || uci.length < 4) continue;
+      const move = game.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci.length > 4 ? uci[4] : undefined,
+      });
+      if (!move) break;
+      sans.push(move.san);
+    }
+    return sans.join(" ");
+  } catch {
+    return "";
+  }
+}
+
 export function uciToArrow(uci: string, color = "rgba(165, 233, 246, 0.85)"): [string, string, string] | null {
   const sq = lastMoveSquares(uci);
   if (!sq) return null;

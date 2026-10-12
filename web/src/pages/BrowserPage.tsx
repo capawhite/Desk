@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { CardTile } from "../components/CardTile";
 import { deleteCard, listCards, type Card } from "../lib/api";
 
 export function BrowserPage() {
@@ -46,7 +47,7 @@ export function BrowserPage() {
   }
 
   return (
-    <div className="page">
+    <div className="page browse-page">
       <header className="topbar">
         <div>
           <Link className="back" to="/cards">
@@ -54,7 +55,7 @@ export function BrowserPage() {
           </Link>
           <p className="brand">Game Review Cards</p>
           <h1>Card browser</h1>
-          <p className="lede">Browse, edit tags, or delete cards. Create manual cards anytime.</p>
+          <p className="lede">Click a card to flip it. Edit or delete sits under the board.</p>
         </div>
         <div className="actions">
           <Link className="button-link" to="/cards/create">
@@ -90,52 +91,21 @@ export function BrowserPage() {
         <p className="hint">No cards yet — upload a PGN or create one manually.</p>
       )}
 
-      <ul className="card-list">
+      <ul className="card-grid">
         {cards.map((c) => (
-          <li key={c.id} className="card-row">
-            <div className="card-row-main">
-              <div className="card-row-head">
-                <span className={`sev sev-${c.severity ?? "unknown"}`}>{c.severity ?? "—"}</span>
-                <strong>
-                  Move {c.move_number}
-                  {c.side_to_move === "b" ? "…" : "."}
-                </strong>
-                <span className="meta">
-                  {c.source}
-                  {c.white || c.black ? ` · ${c.white ?? "?"} vs ${c.black ?? "?"}` : ""}
-                </span>
-              </div>
-              <p className="card-lines">
-                Played <code>{c.played_line[0] ?? "—"}</code>
-                {" · "}
-                Best <code>{c.best_line[0] ?? "—"}</code>
-                {c.winpct_loss != null && (
-                  <>
-                    {" · "}
-                    {c.winpct_loss.toFixed(0)}% worse
-                  </>
-                )}
-              </p>
-              <p className="card-fen">
-                <code>{c.fen}</code>
-              </p>
-              <div className="tag-row">
-                {c.tags.map((t) => (
-                  <span className="tag" key={t}>
-                    {t}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div className="actions" style={{ flexDirection: "column" }}>
-              <Link className="button-link ghost-link" to={`/cards/edit/${c.id}`}>
-                Edit
-              </Link>
-              <button type="button" className="ghost" onClick={() => onDelete(c.id)}>
-                Delete
-              </button>
-            </div>
-          </li>
+          <CardTile
+            key={c.id}
+            card={c}
+            actions={
+              <>
+                <Link to={`/cards/view/${c.id}`}>Open</Link>
+                <Link to={`/cards/edit/${c.id}`}>Edit</Link>
+                <button type="button" onClick={() => onDelete(c.id)}>
+                  Delete
+                </button>
+              </>
+            }
+          />
         ))}
       </ul>
     </div>
