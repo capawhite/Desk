@@ -138,6 +138,13 @@ export type Card = {
 
 export type Classification = "BEST" | "EQUIVALENT" | "REPEATED_MISTAKE" | "NEW_MOVE";
 
+export type LineStepScore = {
+  uci: string;
+  score_cp: number | null;
+  score_mate: number | null;
+  winpct: number | null;
+};
+
 export type EvaluateResult = {
   classification: Classification;
   uci: string;
@@ -151,7 +158,20 @@ export type EvaluateResult = {
   due_at: string | null;
   preferred_mode: string;
   repeated_mistake_count: number;
+  line_scores: LineStepScore[];
 };
+
+/** Engine eval from the player's side: #2, #-1, +1.4, -0.3 */
+export function formatEngineScore(step: Pick<LineStepScore, "score_cp" | "score_mate"> | null | undefined): string {
+  if (!step) return "—";
+  if (step.score_mate != null) {
+    return step.score_mate > 0 ? `#${step.score_mate}` : `#-${Math.abs(step.score_mate)}`;
+  }
+  if (step.score_cp == null) return "—";
+  const pawns = step.score_cp / 100;
+  const abs = Math.abs(pawns).toFixed(1);
+  return pawns > 0 ? `+${abs}` : pawns < 0 ? `-${abs}` : "0.0";
+}
 
 export function evaluateMove(cardId: string, uci: string, annotation_text?: string) {
   return api<EvaluateResult>("/v1/evaluate", {

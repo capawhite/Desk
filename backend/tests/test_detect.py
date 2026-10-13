@@ -1,7 +1,14 @@
 import chess
 
 from app.engine.stockfish import FenAnalysis, PvLine
-from app.pipeline.detect import KeyMoment, build_moment, material_offered, pick_top_moments
+from app.pipeline.detect import (
+    KeyMoment,
+    build_moment,
+    drop_best_line_continuations,
+    is_same_combination,
+    material_offered,
+    pick_top_moments,
+)
 from app.pipeline.winpct import score_to_winpct
 
 
@@ -177,6 +184,92 @@ def test_material_offered_counts_a_hanging_minor_piece():
     assert material_offered(hanging, knight, "e8e7") == 0
     defended = chess.Board("4k3/8/8/8/1p6/8/1P6/N3K3 w - - 0 1")
     assert material_offered(defended, knight, "b4a3") == 0
+
+
+def test_drop_best_line_continuations_keeps_puzzle_start():
+    def mk(fen: str, ply: int, best: list[str], played: str) -> KeyMoment:
+        return KeyMoment(
+            fen=fen,
+            side_to_move="b" if " b " in fen else "w",
+            ply=ply,
+            move_number=ply // 2 + 1,
+            played_uci=played,
+            best_line=best,
+            played_line=[played],
+            eval_before_cp=0,
+            eval_before_mate=None,
+            eval_after_played_cp=0,
+            eval_after_played_mate=None,
+            eval_after_best_cp=0,
+            eval_after_best_mate=None,
+            winpct_before=90,
+            winpct_after_played=90,
+            winpct_after_best=90,
+            winpct_loss=0,
+            severity="excellent",
+            findability=0.8,
+            multipv_gap=20,
+        )
+
+    start = mk(
+        "r4rk1/p7/1q2b2p/3p1pp1/2P2p2/8/PPQN1nPP/R1B2RK1 b - - 2 21",
+        41,
+        ["f2h3", "g1h1", "b6g1", "f1g1", "h3f2"],
+        "f2h3",
+    )
+    later = mk(
+        "r4rk1/p7/4b2p/3p1pp1/2P2p2/7n/PPQN2PP/R1B3RK b - - 0 23",
+        45,
+        ["h3f2"],
+        "h3f2",
+    )
+    kept = drop_best_line_continuations([later, start])
+    assert kept == [start]
+
+
+def test_same_combination_near_ply_side_branch():
+    """A blunder two plies before an excellent can still be the same attack."""
+
+    def mk(fen: str, ply: int, best: list[str], played: list[str], severity: str) -> KeyMoment:
+        return KeyMoment(
+            fen=fen,
+            side_to_move="w",
+            ply=ply,
+            move_number=ply // 2 + 1,
+            played_uci=played[0],
+            best_line=best,
+            played_line=played,
+            eval_before_cp=0,
+            eval_before_mate=None,
+            eval_after_played_cp=0,
+            eval_after_played_mate=None,
+            eval_after_best_cp=0,
+            eval_after_best_mate=None,
+            winpct_before=50,
+            winpct_after_played=20 if severity == "blunder" else 80,
+            winpct_after_best=80,
+            winpct_loss=30 if severity == "blunder" else 0,
+            severity=severity,
+            findability=0.8,
+            multipv_gap=20,
+        )
+
+    earlier = mk(
+        "r1b3nr/pp1nk2p/5q1b/2p1N2Q/3PPp1p/BP6/P1P3P1/RN3RK1 w - - 0 14",
+        26,
+        ["b1c3", "d7e5", "c3d5", "e7e6", "d5f6", "g8f6"],
+        ["f1d1"],
+        "blunder",
+    )
+    later = mk(
+        "r1b3nr/pp2k2p/5q1b/2p1n2Q/3PPp1p/BP6/P1P3P1/RN1R2K1 w - - 0 15",
+        28,
+        ["a3c5", "e7e6", "h5e8", "f6e7", "c5e7", "g8e7"],
+        ["a3c5"],
+        "excellent",
+    )
+    assert is_same_combination(earlier, later)
+    assert drop_best_line_continuations([earlier, later]) == [earlier]
 
 
 def test_pick_top_moments_keeps_largest_swings():

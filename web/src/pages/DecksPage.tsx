@@ -75,8 +75,8 @@ export function DecksPage() {
                 <Link className="button-link" to={`/cards/review?tag=${encodeURIComponent(deck.tag)}`}>
                   Review
                 </Link>
-                <Link className="button-link ghost-link" to={`/cards/improve?tag=${encodeURIComponent(deck.tag)}`}>
-                  Improve
+                <Link className="button-link ghost-link" to={`/cards/practice?tag=${encodeURIComponent(deck.tag)}`}>
+                  Practice
                 </Link>
               </div>
             </li>

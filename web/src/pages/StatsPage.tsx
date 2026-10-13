@@ -88,7 +88,7 @@ export function StatsPage() {
           <section style={{ marginTop: "1rem" }}>
             <h2>Repeated mistakes</h2>
             <p className="hint">
-              Positions where Improve saw you play the same wrong move again. Click a card to flip it.
+              Positions where Practice saw you play the same wrong move again. Click a card to flip it.
             </p>
             {stats.repeated_mistakes.length === 0 ? (
               <p className="hint">None yet.</p>

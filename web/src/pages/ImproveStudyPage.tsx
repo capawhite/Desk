@@ -2,8 +2,7 @@ import { Chess } from "chess.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ChessBoard } from "../components/ChessBoard";
-import { FlashCard } from "../components/FlashCard";
-import { evaluateMove, listDue, type Card, type EvaluateResult } from "../lib/api";
+import { evaluateMove, formatEngineScore, listDue, type Card, type EvaluateResult } from "../lib/api";
 import { practiceDeckTitle } from "../lib/practiceDecks";
 import { fenAfterUci, lastMoveSquares, uciLineToSan, uciToArrow } from "../lib/uci";
 
@@ -27,7 +26,6 @@ export function ImproveStudyPage() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [boardWidth, setBoardWidth] = useState(400);
-  const [flipped, setFlipped] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -76,7 +74,6 @@ export function ImproveStudyPage() {
     setShowBest(false);
     setBestStep(1);
     setAnnotation(card.annotation_text ?? "");
-    setFlipped(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card?.id]);
 
@@ -126,6 +123,13 @@ export function ImproveStudyPage() {
       setResult(res);
       setPhase("result");
       setPositionFen(fenAfter);
+      if (res.classification === "BEST" || res.classification === "EQUIVALENT") {
+        setShowBest(true);
+        setBestStep(1);
+      } else {
+        setShowBest(false);
+        setBestStep(1);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setPositionFen(card.fen);
@@ -165,10 +169,30 @@ export function ImproveStudyPage() {
     }
   }
 
+  function tryAgain() {
+    if (!card) return;
+    setPhase("play");
+    setPositionFen(card.fen);
+    setAttemptUci(null);
+    setResult(null);
+    setShowBest(false);
+    setBestStep(1);
+    setError(null);
+  }
+
+  function resultHint(classification: EvaluateResult["classification"]): string | null {
+    if (classification === "BEST") return "That’s the best move.";
+    if (classification === "EQUIVALENT") return "As good as the top engine move.";
+    if (classification === "REPEATED_MISTAKE") {
+      return `Same move as in the game (count ${result?.repeated_mistake_count ?? 0}).`;
+    }
+    return "A different move from the game and the best line.";
+  }
+
   if (loading) {
     return (
       <div className="page">
-        <p className="hint">Loading Improve cards…</p>
+        <p className="hint">Loading Practice cards…</p>
       </div>
     );
   }
@@ -181,7 +205,7 @@ export function ImproveStudyPage() {
             ← Browse
           </Link>
           <p className="brand">Game Review Cards</p>
-          <h1>{deckTitle ? `Improve · ${deckTitle}` : "Improve"}</h1>
+          <h1>{deckTitle ? `Practice · ${deckTitle}` : "Practice"}</h1>
           <p className="lede">Play the best move in the position.</p>
         </div>
       </header>
@@ -216,50 +240,16 @@ export function ImproveStudyPage() {
       {card && !done && (
         <section className="study-layout">
           <div className="study-board">
-            {phase === "play" ? (
-              <ChessBoard
-                fen={displayFen}
-                boardOrientation={orientation}
-                boardWidth={boardWidth}
-                arePiecesDraggable={!busy}
-                onPieceDrop={onPieceDrop}
-                customArrows={arrows}
-                customSquareStyles={squareStyles}
-              />
-            ) : (
-              <FlashCard
-                side={flipped ? "back" : "front"}
-                onFlip={() => setFlipped((current) => !current)}
-                front={
-                  <div className="flash-front-body">
-                    <ChessBoard
-                      fen={displayFen}
-                      boardOrientation={orientation}
-                      boardWidth={boardWidth}
-                      customArrows={arrows}
-                      customSquareStyles={squareStyles}
-                    />
-                    <p className="flash-front-hint">Click the card to see the line</p>
-                  </div>
-                }
-                back={
-                  <div className="flash-back-body">
-                    <section className="flash-answer-block">
-                      <h3>You played</h3>
-                      <p className="flash-answer-line">
-                        <code>{uciLineToSan(card.fen, card.played_line) || "—"}</code>
-                      </p>
-                    </section>
-                    <section className="flash-answer-block">
-                      <h3>Best line</h3>
-                      <p className="flash-answer-line">
-                        <code>{uciLineToSan(card.fen, card.best_line) || "—"}</code>
-                      </p>
-                    </section>
-                  </div>
-                }
-              />
-            )}
+            <ChessBoard
+              fen={displayFen}
+              boardOrientation={orientation}
+              boardWidth={boardWidth}
+              arePiecesDraggable={phase === "play" && !busy}
+              onPieceDrop={onPieceDrop}
+              customArrows={arrows}
+              customSquareStyles={squareStyles}
+              animationDuration={showBest ? 160 : 0}
+            />
             <p className="study-progress">
               Card {index + 1} / {queue.length}
               {phase === "play" ? " · your move" : " · result"}
@@ -291,29 +281,32 @@ export function ImproveStudyPage() {
               <>
                 <h2>Result</h2>
                 <span className={`classify-pill classify-${result.classification.toLowerCase()}`}>
-                  {result.classification.replace("_", " ")}
+                  {result.classification.replaceAll("_", " ")}
                 </span>
                 <p className="card-lines">
-                  You played <code>{result.uci}</code>
+                  You played <code>{uciLineToSan(card.fen, [result.uci]) || result.uci}</code>
                   {result.winpct_after_attempt != null && (
                     <span> → {result.winpct_after_attempt.toFixed(0)}% win</span>
                   )}
                 </p>
-                {result.classification === "REPEATED_MISTAKE" && (
-                  <p className="hint">Same mistake as in the game (count {result.repeated_mistake_count}).</p>
-                )}
+                <p className="hint">{resultHint(result.classification)}</p>
 
                 <div className="actions">
-                  <button
-                    type="button"
-                    className={showBest ? undefined : "ghost"}
-                    onClick={() => {
-                      setShowBest(true);
-                      setBestStep(1);
-                    }}
-                  >
-                    Show best line
+                  <button type="button" className="ghost" onClick={tryAgain}>
+                    Try again
                   </button>
+                  {result.classification !== "BEST" && result.classification !== "EQUIVALENT" && (
+                    <button
+                      type="button"
+                      className={showBest ? undefined : "ghost"}
+                      onClick={() => {
+                        setShowBest(true);
+                        setBestStep(1);
+                      }}
+                    >
+                      Show best line
+                    </button>
+                  )}
                   <button type="button" onClick={goNext}>
                     Next card
                   </button>
@@ -322,27 +315,44 @@ export function ImproveStudyPage() {
                 {showBest && (
                   <>
                     <p className="card-lines">
-                      Best: <code>{card.best_line.slice(0, bestStep).join(" ") || result.best_uci || "—"}</code>
-                      {result.winpct_after_best != null && (
-                        <span> · {result.winpct_after_best.toFixed(0)}% win</span>
-                      )}
+                      {result.classification === "BEST" || result.classification === "EQUIVALENT"
+                        ? "Winning line: "
+                        : "Best: "}
+                      <code>
+                        {uciLineToSan(card.fen, card.best_line.slice(0, bestStep)) ||
+                          result.best_uci ||
+                          "—"}
+                      </code>
                     </p>
+                    {result.line_scores?.[bestStep - 1] && (
+                      <p className="engine-score">
+                        Engine <strong>{formatEngineScore(result.line_scores[bestStep - 1])}</strong>
+                        {result.line_scores[bestStep - 1].winpct != null && (
+                          <span className="engine-score-win">
+                            {" "}
+                            · {result.line_scores[bestStep - 1].winpct!.toFixed(0)}% win
+                          </span>
+                        )}
+                      </p>
+                    )}
                     <div className="actions">
                       <button
                         type="button"
                         className="ghost"
                         disabled={bestStep <= 1}
+                        aria-label="Back"
                         onClick={() => setBestStep((s) => Math.max(1, s - 1))}
                       >
-                        Prev ply
+                        ← Back
                       </button>
                       <button
                         type="button"
                         className="ghost"
                         disabled={bestStep >= card.best_line.length}
+                        aria-label="Forward"
                         onClick={() => setBestStep((s) => Math.min(card.best_line.length, s + 1))}
                       >
-                        Next ply
+                        Forward →
                       </button>
                     </div>
                   </>

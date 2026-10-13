@@ -2,11 +2,11 @@ import { NavLink, useLocation } from "react-router-dom";
 
 const LINKS = [
   { to: "/", label: "Browse", end: true },
+  { to: "/cards/decks", label: "Decks", end: false },
   { to: "/cards/review", label: "Review", end: false },
-  { to: "/cards/improve", label: "Improve", end: false },
+  { to: "/cards/practice", label: "Practice", end: false },
   { to: "/cards/upload", label: "Add games", end: false },
   { to: "/cards/create", label: "Create card", end: false },
-  { to: "/cards/decks", label: "Decks", end: false },
   { to: "/cards/stats", label: "Stats", end: false },
 ];
 

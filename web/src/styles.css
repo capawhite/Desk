@@ -63,31 +63,46 @@ a {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem 1.25rem;
+  gap: 0.85rem 1.5rem;
   max-width: 1440px;
   margin: 0 auto;
-  padding: 0.9rem 1.25rem 0;
+  padding: 1rem 1.25rem 0.35rem;
+  border-bottom: 1px solid var(--line-soft);
 }
 
 .site-brand {
-  font-size: 0.78rem;
+  font-size: 0.85rem;
+  font-weight: 700;
 }
 
 .site-nav-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem 0.95rem;
+  align-items: center;
+  gap: 0.25rem 0.35rem;
   margin-left: auto;
 }
 
 .site-link {
-  color: var(--muted);
-  font-size: 0.95rem;
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  padding: 0.4rem 0.7rem;
+  border-radius: 8px;
+  opacity: 0.88;
 }
 
-.site-link.is-active,
 .site-link:hover {
   color: var(--accent);
+  opacity: 1;
+  background: rgba(165, 233, 246, 0.08);
+}
+
+.site-link.is-active {
+  color: var(--accent-ink);
+  opacity: 1;
+  background: var(--accent);
 }
 
 .browse-head {
@@ -799,6 +814,23 @@ h1 {
   margin: 0 0 0.45rem;
   font-family: var(--font-display);
   font-size: 1.15rem;
+}
+
+.engine-score {
+  margin: 0.35rem 0 0.75rem;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.engine-score strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+}
+
+.engine-score-win {
+  color: var(--muted);
+  font-size: 0.92rem;
 }
 
 .grade-actions button {

@@ -20,6 +20,13 @@ class EvaluateIn(BaseModel):
     annotation_text: Optional[str] = None
 
 
+class LineStepOut(BaseModel):
+    uci: str
+    score_cp: Optional[int] = None
+    score_mate: Optional[int] = None
+    winpct: Optional[float] = None
+
+
 class EvaluateOut(BaseModel):
     classification: Classification
     uci: str
@@ -33,6 +40,7 @@ class EvaluateOut(BaseModel):
     due_at: Optional[str]
     preferred_mode: str
     repeated_mistake_count: int
+    line_scores: list[LineStepOut] = Field(default_factory=list)
 
 
 @router.post("/evaluate", response_model=EvaluateOut)
@@ -65,4 +73,13 @@ def evaluate_move(body: EvaluateIn, request: Request, db: Annotated[Session, Dep
         due_at=c.due_at.isoformat() if c.due_at else None,
         preferred_mode=c.preferred_mode,
         repeated_mistake_count=c.repeated_mistake_count or 0,
+        line_scores=[
+            LineStepOut(
+                uci=step.uci,
+                score_cp=step.score_cp,
+                score_mate=step.score_mate,
+                winpct=step.winpct,
+            )
+            for step in result.line_scores
+        ],
     )

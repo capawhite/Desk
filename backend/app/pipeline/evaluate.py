@@ -1,11 +1,11 @@
-"""Classify a player's Improve-mode attempt against the card."""
+"""Classify a player's Practice-mode attempt against the card."""
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
-from typing import Optional
+from typing import List, Optional
 
 import chess
 from sqlalchemy.orm import Session
@@ -24,6 +24,14 @@ class Classification(str, Enum):
 
 
 @dataclass
+class LineStepScore:
+    uci: str
+    score_cp: Optional[int]
+    score_mate: Optional[int]
+    winpct: Optional[float]
+
+
+@dataclass
 class EvaluateResult:
     classification: Classification
     uci: str
@@ -33,6 +41,49 @@ class EvaluateResult:
     winpct_after_best: Optional[float]
     from_cache: bool
     engine: bool
+    line_scores: List[LineStepScore] = field(default_factory=list)
+
+
+def score_best_line(card: Card, db: Optional[Session] = None) -> List[LineStepScore]:
+    """Engine score after each move of the best line, from the card player's POV."""
+    line = json.loads(card.best_line_json or "[]")
+    if not line:
+        return []
+    try:
+        board = chess.Board(card.fen)
+    except ValueError:
+        return []
+    player = board.turn
+    scores: List[LineStepScore] = []
+    for uci in line:
+        try:
+            move = chess.Move.from_uci(uci)
+        except ValueError:
+            scores.append(LineStepScore(uci=uci, score_cp=None, score_mate=None, winpct=None))
+            continue
+        if move not in board.legal_moves:
+            scores.append(LineStepScore(uci=uci, score_cp=None, score_mate=None, winpct=None))
+            break
+        board.push(move)
+        try:
+            # Short search: enough for a display eval while stepping the line.
+            analysis = analyze_fen(board.fen(), db, multipv=1, movetime_ms=120)
+            top = analysis.lines[0] if analysis.lines else None
+        except EngineError:
+            scores.append(LineStepScore(uci=uci, score_cp=None, score_mate=None, winpct=None))
+            continue
+        if top is None:
+            scores.append(LineStepScore(uci=uci, score_cp=None, score_mate=None, winpct=None))
+            continue
+        if board.turn == player:
+            cp, mate = top.score_cp, top.score_mate
+            winpct = score_to_winpct(cp, mate)
+        else:
+            cp = -top.score_cp if top.score_cp is not None else None
+            mate = -top.score_mate if top.score_mate is not None else None
+            winpct = 100.0 - score_to_winpct(top.score_cp, top.score_mate)
+        scores.append(LineStepScore(uci=uci, score_cp=cp, score_mate=mate, winpct=winpct))
+    return scores
 
 
 def classify_move(card: Card, uci: str, db: Optional[Session] = None) -> EvaluateResult:
@@ -50,18 +101,10 @@ def classify_move(card: Card, uci: str, db: Optional[Session] = None) -> Evaluat
     best_uci = best_line[0] if best_line else None
     played_uci = played_line[0] if played_line else None
 
-    if played_uci and uci == played_uci.lower():
-        return EvaluateResult(
-            classification=Classification.REPEATED_MISTAKE,
-            uci=uci,
-            best_uci=best_uci,
-            played_uci=played_uci,
-            winpct_after_attempt=card.winpct_after_played,
-            winpct_after_best=card.winpct_after_best,
-            from_cache=False,
-            engine=False,
-        )
+    # Unit tests call without a DB; skip the line eval there so they stay offline-fast.
+    line_scores = score_best_line(card, db) if db is not None else []
 
+    # Best first: when the game move was also best (excellent/brilliant), that play is success.
     if best_uci and uci == best_uci.lower():
         return EvaluateResult(
             classification=Classification.BEST,
@@ -72,6 +115,20 @@ def classify_move(card: Card, uci: str, db: Optional[Session] = None) -> Evaluat
             winpct_after_best=card.winpct_after_best,
             from_cache=False,
             engine=False,
+            line_scores=line_scores,
+        )
+
+    if played_uci and uci == played_uci.lower():
+        return EvaluateResult(
+            classification=Classification.REPEATED_MISTAKE,
+            uci=uci,
+            best_uci=best_uci,
+            played_uci=played_uci,
+            winpct_after_attempt=card.winpct_after_played,
+            winpct_after_best=card.winpct_after_best,
+            from_cache=False,
+            engine=False,
+            line_scores=line_scores,
         )
 
     winpct_best = card.winpct_after_best
@@ -104,6 +161,7 @@ def classify_move(card: Card, uci: str, db: Optional[Session] = None) -> Evaluat
             winpct_after_best=winpct_best,
             from_cache=False,
             engine=False,
+            line_scores=line_scores,
         )
 
     if winpct_best is None and best_uci:
@@ -132,4 +190,5 @@ def classify_move(card: Card, uci: str, db: Optional[Session] = None) -> Evaluat
         winpct_after_best=winpct_best,
         from_cache=from_cache,
         engine=engine,
+        line_scores=line_scores,
     )

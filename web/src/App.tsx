@@ -1,4 +1,4 @@
-import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { HashRouter, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { BoardStudio } from "./components/BoardStudio";
 import { SiteNav } from "./components/SiteNav";
 import { BrowserPage } from "./pages/BrowserPage";
@@ -9,6 +9,12 @@ import { ImproveStudyPage } from "./pages/ImproveStudyPage";
 import { ReviewStudyPage } from "./pages/ReviewStudyPage";
 import { StatsPage } from "./pages/StatsPage";
 import { UploadPage } from "./pages/UploadPage";
+
+function PracticeRedirect() {
+  const [params] = useSearchParams();
+  const q = params.toString();
+  return <Navigate to={q ? `/cards/practice?${q}` : "/cards/practice"} replace />;
+}
 
 export function App() {
   return (
@@ -26,7 +32,8 @@ export function App() {
         <Route path="/cards/stats" element={<StatsPage />} />
         <Route path="/cards/review" element={<ReviewStudyPage />} />
         <Route path="/cards/view/:cardId" element={<ReviewStudyPage />} />
-        <Route path="/cards/improve" element={<ImproveStudyPage />} />
+        <Route path="/cards/practice" element={<ImproveStudyPage />} />
+        <Route path="/cards/improve" element={<PracticeRedirect />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </HashRouter>

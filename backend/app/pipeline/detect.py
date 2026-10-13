@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import Deque, List, Optional, Tuple
 
 import chess
 
@@ -247,12 +248,122 @@ def build_moment(
     )
 
 
+# Later cards within this many plies can still count as the same combo.
+_COMBO_PLY_GAP = 8
+
+
+def _same_side_position(a: chess.Board, b: chess.Board) -> bool:
+    return a.board_fen() == b.board_fen() and a.turn == b.turn
+
+
+def _walk_reaches(fen: str, line: List[str], target_fen: str) -> bool:
+    if not line:
+        return False
+    try:
+        board = chess.Board(fen)
+        target = chess.Board(target_fen)
+    except ValueError:
+        return False
+    for uci in line:
+        try:
+            move = chess.Move.from_uci(uci)
+        except ValueError:
+            return False
+        if move not in board.legal_moves:
+            return False
+        board.push(move)
+        if _same_side_position(board, target):
+            return True
+    return False
+
+
+def is_best_line_continuation(earlier: KeyMoment, later: KeyMoment) -> bool:
+    """True when later's position appears while playing earlier's best line."""
+    if later.ply <= earlier.ply:
+        return False
+    return _walk_reaches(earlier.fen, earlier.best_line, later.fen)
+
+
+def _reachable_with_shared_moves(earlier: KeyMoment, later: KeyMoment) -> bool:
+    """True when later is a short walk from earlier using either card's key moves.
+
+    Catches the same attack when the game followed a side branch of the best line.
+    """
+    gap = later.ply - earlier.ply
+    if gap <= 0 or gap > _COMBO_PLY_GAP:
+        return False
+    pool = set(earlier.best_line) | set(later.best_line) | set(earlier.played_line) | set(later.played_line)
+    if not pool:
+        return False
+    try:
+        start = chess.Board(earlier.fen)
+        target = chess.Board(later.fen)
+    except ValueError:
+        return False
+    queue: Deque[Tuple[chess.Board, int]] = deque([(start, 0)])
+    seen = {start.fen()}
+    while queue:
+        board, depth = queue.popleft()
+        if depth >= gap:
+            continue
+        for uci in pool:
+            try:
+                move = chess.Move.from_uci(uci)
+            except ValueError:
+                continue
+            if move not in board.legal_moves:
+                continue
+            nxt = board.copy(stack=False)
+            nxt.push(move)
+            if _same_side_position(nxt, target) and depth + 1 == gap:
+                return True
+            key = nxt.fen()
+            if depth + 1 < gap and key not in seen:
+                seen.add(key)
+                queue.append((nxt, depth + 1))
+    return False
+
+
+def is_same_combination(earlier: KeyMoment, later: KeyMoment) -> bool:
+    """Later card is a step of the same tactic / mate combo as earlier."""
+    if later.ply <= earlier.ply:
+        return False
+    if is_best_line_continuation(earlier, later):
+        return True
+    if _walk_reaches(earlier.fen, earlier.played_line, later.fen):
+        return True
+    # Played move then rest of best line (when the game move differed from best).
+    if (
+        earlier.played_line
+        and earlier.best_line
+        and earlier.played_line[0] != earlier.best_line[0]
+        and _walk_reaches(earlier.fen, [earlier.played_line[0], *earlier.best_line[1:]], later.fen)
+    ):
+        return True
+    return _reachable_with_shared_moves(earlier, later)
+
+
+def drop_best_line_continuations(moments: List[KeyMoment]) -> List[KeyMoment]:
+    """Keep the start of a combo; drop later cards from the same combination.
+
+    Stops mate-in-3 puzzles from also becoming mate-in-2 and mate-in-1 cards,
+    and drops near-ply steps of the same attack.
+    """
+    kept: List[KeyMoment] = []
+    for moment in sorted(moments, key=lambda m: (m.ply, m.move_number)):
+        if any(is_same_combination(prior, moment) for prior in kept):
+            continue
+        kept.append(moment)
+    return kept
+
+
 def pick_top_moments(moments: List[KeyMoment], cap: int = 3) -> List[KeyMoment]:
     """Keep the biggest error cards, then a few standout positive ones.
 
     Brilliant finds are all kept. Excellent is capped at two. A single good
     card is added only when the game has no excellent or brilliant moment.
     """
+    moments = drop_best_line_continuations(moments)
     errors = [m for m in moments if m.severity not in _POSITIVE]
     positives = [m for m in moments if m.severity in _POSITIVE]
     ranked_errors = sorted(errors, key=lambda m: (m.winpct_loss, m.findability), reverse=True)

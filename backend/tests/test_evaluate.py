@@ -33,6 +33,20 @@ def test_classify_best():
     assert r.classification == Classification.BEST
 
 
+def test_classify_best_when_played_was_best():
+    """Excellent cards store the same UCI in played and best — that play is still BEST."""
+    r = classify_move(
+        _card(
+            played_line_json=json.dumps(["b2b4"]),
+            best_line_json=json.dumps(["b2b4"]),
+            winpct_after_played=63.0,
+            winpct_after_best=63.0,
+        ),
+        "b2b4",
+    )
+    assert r.classification == Classification.BEST
+
+
 def test_classify_illegal_raises():
     try:
         classify_move(_card(), "a2a8")
