@@ -5,7 +5,9 @@ import { BrowserPage } from "./pages/BrowserPage";
 import { CreateCardPage } from "./pages/CreateCardPage";
 import { DecksPage } from "./pages/DecksPage";
 import { EditCardPage } from "./pages/EditCardPage";
+import { HomePage } from "./pages/HomePage";
 import { ImproveStudyPage } from "./pages/ImproveStudyPage";
+import { PuzzlesPage } from "./pages/PuzzlesPage";
 import { ReviewStudyPage } from "./pages/ReviewStudyPage";
 import { StatsPage } from "./pages/StatsPage";
 import { UploadPage } from "./pages/UploadPage";
@@ -22,8 +24,9 @@ export function App() {
       <SiteNav />
       <BoardStudio />
       <Routes>
-        <Route path="/" element={<BrowserPage />} />
-        <Route path="/cards" element={<Navigate to="/" replace />} />
+        <Route path="/" element={<HomePage />} />
+        <Route path="/puzzles" element={<PuzzlesPage />} />
+        <Route path="/cards" element={<Navigate to="/cards/browse" replace />} />
         <Route path="/cards/upload" element={<UploadPage />} />
         <Route path="/cards/browse" element={<BrowserPage />} />
         <Route path="/cards/create" element={<CreateCardPage />} />
