@@ -9,7 +9,8 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app import catalog
+from app import catalog, store
+from app.config import MAX_IMPORTS_PER_DAY, MAX_PERSONAL_CARDS
 from app.db import get_db
 from app.engine.stockfish import engine_available
 from app.lichess import LichessError, fetch_recent_games
@@ -67,9 +68,24 @@ def _job_out(job: Job) -> JobOut:
     )
 
 
+def _assert_can_import(session_id: str) -> None:
+    if store.imports_today(session_id) >= MAX_IMPORTS_PER_DAY:
+        raise HTTPException(
+            429,
+            f"Import limit reached ({MAX_IMPORTS_PER_DAY} per day for this browser). Try again tomorrow.",
+        )
+    if store.personal_card_count(session_id) >= MAX_PERSONAL_CARDS:
+        raise HTTPException(
+            429,
+            f"Card library is full ({MAX_PERSONAL_CARDS} personal cards). Delete some before importing again.",
+        )
+
+
 def _new_job(db: Session, username: str, pgn: str, session_id: str) -> Job:
+    _assert_can_import(session_id)
     job = Job(
         id=f"job_{uuid4().hex[:16]}",
+        user_id=store.user_key(session_id),
         username=username.strip(),
         pgn_text=pgn,
         status="queued",

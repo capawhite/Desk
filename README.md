@@ -63,7 +63,7 @@ Username for samples: **DemoPlayer**. Files live in [`sample_data/`](./sample_da
 | Decks | JSON export/import (`grc-deck-v1`) |
 | Stats | Due counts, severity, weak tags, repeated mistakes |
 
-Win% uses the Lichess formula (`k = 0.00368208`). Default cards: mistake+ only, max 3/game.
+Win% uses the Lichess formula (`k = 0.00368208`). Defaults: mistake+ only, **up to 10 cards/game**, Lichess import **last 30 games**. Personal cards are stored per browser session cookie (`grc_session`) and persist in the database. Caps: **400** personal cards/session, **3** imports/day/session (env-overridable).
 
 ## Tests
 
@@ -100,6 +100,15 @@ Covers win% conversion, key-moment detection, Improve classification (best/repea
 **M6** — Create/edit, Decks JSON round-trip, Stats.
 
 </details>
+
+## Persist on Render
+
+Without durable storage, container restarts wipe SQLite. Prefer:
+
+1. A Render Postgres instance, set `DATABASE_URL` on the web service, or
+2. A persistent disk at `/var/data` and `DATABASE_URL=sqlite:////var/data/grc.db`.
+
+Testers in different browsers (or cities) get separate libraries via the `grc_session` cookie — not by IP.
 
 ## Layout
 

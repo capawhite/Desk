@@ -31,6 +31,14 @@ export function SiteNav() {
             {link.label}
           </NavLink>
         ))}
+        <a
+          className="site-link"
+          href="https://relaxed.onrender.com/"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Puzzles
+        </a>
       </div>
     </nav>
   );

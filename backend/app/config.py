@@ -2,7 +2,9 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA_DIR = ROOT / "data"
+# Prefer Render persistent disk when present, else repo data/.
+_DEFAULT_DATA = Path("/var/data") if Path("/var/data").is_dir() else (ROOT / "data")
+DATA_DIR = Path(os.getenv("DATA_DIR", str(_DEFAULT_DATA)))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 HOST = os.getenv("HOST", "127.0.0.1")
@@ -12,7 +14,10 @@ STOCKFISH_PATH = os.getenv("STOCKFISH_PATH", "stockfish")
 # Demo default: half-second per position (PLAN.md)
 ENGINE_MOVETIME_MS = int(os.getenv("ENGINE_MOVETIME_MS", "500"))
 ENGINE_MULTIPV = int(os.getenv("ENGINE_MULTIPV", "3"))
-CARDS_PER_GAME = int(os.getenv("CARDS_PER_GAME", "3"))
+CARDS_PER_GAME = int(os.getenv("CARDS_PER_GAME", "10"))
+MAX_LICHESS_GAMES = int(os.getenv("MAX_LICHESS_GAMES", "30"))
+MAX_PERSONAL_CARDS = int(os.getenv("MAX_PERSONAL_CARDS", "400"))
+MAX_IMPORTS_PER_DAY = int(os.getenv("MAX_IMPORTS_PER_DAY", "3"))
 MIN_CARD_SEVERITY = os.getenv("MIN_CARD_SEVERITY", "mistake")  # inaccuracy|mistake|blunder
 MIN_WINPCT_BEFORE = float(os.getenv("MIN_WINPCT_BEFORE", "10"))
 MAX_WINPCT_AFTER_PLAYED = float(os.getenv("MAX_WINPCT_AFTER_PLAYED", "90"))

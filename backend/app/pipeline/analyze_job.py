@@ -13,6 +13,7 @@ import chess
 from app import catalog
 from app.config import (
     CARDS_PER_GAME,
+    MAX_PERSONAL_CARDS,
     MAX_WINPCT_AFTER_PLAYED,
     MIN_CARD_SEVERITY,
     MIN_FINDABILITY,
@@ -23,6 +24,7 @@ from app.engine.stockfish import EngineError, analyze_fen, engine_available
 from app.models import Card, Deck, Job
 from app.pipeline.detect import KeyMoment, build_moment, pick_top_moments
 from app.pipeline.ingest import PlayerGame, parse_pgn_for_player
+from app import store
 from app.tagging import get_tagger
 
 
@@ -40,6 +42,7 @@ def _ensure_inbox(db, user_id: str = "local") -> Deck:
 def _persist_card(
     db,
     *,
+    user_id: str,
     deck_id: str,
     job_id: str,
     game: PlayerGame,
@@ -49,7 +52,7 @@ def _persist_card(
 ) -> Card:
     card = Card(
         id=f"card_{uuid4().hex[:14]}",
-        user_id="local",
+        user_id=user_id,
         deck_id=deck_id,
         source="auto",
         job_id=job_id,
@@ -198,20 +201,37 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
         job.progress = 0.9
         db.commit()
 
-        deck_id = catalog.inbox_deck(session_id).id if session_id else _ensure_inbox(db).id
+        if session_id:
+            owner = store.user_key(session_id)
+            deck_id = catalog.inbox_deck(session_id).id
+            already = store.personal_card_count(session_id)
+        else:
+            owner = "local"
+            deck_id = _ensure_inbox(db, owner).id
+            already = 0
+        room = max(0, MAX_PERSONAL_CARDS - already)
         cards_created = 0
         card_summaries = []
+        capped = False
         for gidx, moments in moments_by_game.items():
+            if cards_created >= room:
+                capped = True
+                break
             game = games_by_index[gidx]
             for moment in pick_top_moments(moments, CARDS_PER_GAME):
+                if cards_created >= room:
+                    capped = True
+                    break
                 tags = tagger.tag(moment.fen, moment.best_line, moment)
                 card = _persist_card(
                     db,
+                    user_id=owner,
                     deck_id=deck_id,
                     job_id=job_id,
                     game=game,
                     moment=moment,
                     tags=tags,
+                    # Session path persists via catalog.remember (own DB session).
                     save=session_id is None,
                 )
                 if session_id:
@@ -238,6 +258,7 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
         job.message = (
             f"Done — {cards_created} card(s) from {len(work)} positions"
             + (f", {cache_hits} cache hits" if cache_hits else "")
+            + (" (card limit reached)" if capped else "")
         )
         job.finished_at = datetime.now(timezone.utc)
         job.result_json = json.dumps(
@@ -258,6 +279,7 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
                 "cache_hits": cache_hits,
                 "engine": True,
                 "cards_created": cards_created,
+                "card_limit_reached": capped,
                 "cards": card_summaries,
             }
         )

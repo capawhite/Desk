@@ -23,14 +23,14 @@ class _Body:
         return False
 
 
-def test_fetch_requests_twenty_newest_standard_games():
+def test_fetch_requests_thirty_newest_standard_games():
     pgn = b'[Event "Rated Blitz"]\n[White "Ada"]\n[Black "Bob"]\n\n1. e4 e5 *\n'
     with patch("app.lichess.urllib.request.urlopen", return_value=_Body(pgn)) as opened:
         text = fetch_recent_games("Ada")
     assert "1. e4 e5" in text
     request = opened.call_args.args[0]
     assert request.full_url.startswith("https://lichess.org/api/games/user/Ada?")
-    assert "max=20" in request.full_url
+    assert "max=30" in request.full_url
     assert "sort=dateDesc" in request.full_url
     assert "perfType=ultraBullet" in request.full_url
     assert request.get_header("Accept") == "application/x-chess-pgn"

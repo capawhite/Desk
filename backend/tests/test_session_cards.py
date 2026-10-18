@@ -5,6 +5,8 @@ from starlette.requests import Request
 from app.api.cards import CardCreateIn, CardPatchIn, create_card, delete_card, get_card, list_cards, patch_card
 from app.api.study import list_due
 from app.catalog import clear_sessions
+from app.db import init_db
+from app.store import delete_session_data
 
 FEN = "8/8/8/8/8/8/8/4K2k w - - 0 1"
 
@@ -16,9 +18,14 @@ def _request(session_id: str) -> Request:
 
 
 def test_demo_cards_are_shared_and_created_cards_stay_in_the_session():
+    init_db()
     clear_sessions()
-    alice = _request("a" * 32)
-    bob = _request("b" * 32)
+    alice_sid = "a" * 32
+    bob_sid = "b" * 32
+    delete_session_data(alice_sid)
+    delete_session_data(bob_sid)
+    alice = _request(alice_sid)
+    bob = _request(bob_sid)
 
     alice_cards = list_cards(alice)
     bob_cards = list_cards(bob)
@@ -50,7 +57,7 @@ def test_demo_cards_are_shared_and_created_cards_stay_in_the_session():
     assert note.annotation_text == "only alice"
     assert get_card(demo_ids[1], bob).annotation_text is None
 
-    due_ids = [card.id for card in list_due(alice).data]
+    due_ids = [card.id for card in list_due(alice, limit=2000).data]
     assert demo_ids[1] in due_ids
     assert demo_id not in due_ids
     assert created.id in due_ids

@@ -1,9 +1,8 @@
-"""Shared demo deck plus cards that exist only for one browser session.
+"""Shared demo deck plus per-browser personal cards.
 
-The demo deck is loaded from seed/demo_cards.json and is the same for every
-visitor. Cards a visitor creates, imports, or analyzes are kept in memory and
-keyed by the session cookie, so they disappear when that browser session ends
-and are never visible to anyone else.
+Demo cards load from seed JSON and are the same for every visitor.
+Personal cards (imports, creates, edits) are keyed by the session cookie and
+persisted in the database under user_id = s:{session_id}.
 """
 
 from __future__ import annotations
@@ -20,6 +19,7 @@ from uuid import uuid4
 from fastapi import Request
 from sqlalchemy import DateTime
 
+from app import store
 from app.models import Card, Deck
 
 COOKIE = "grc_session"
@@ -40,6 +40,7 @@ class _Bucket:
     cards: Dict[str, Card] = field(default_factory=dict)
     hidden: set[str] = field(default_factory=set)
     decks: Dict[str, Deck] = field(default_factory=dict)
+    hydrated: bool = False
 
 
 _sessions: Dict[str, _Bucket] = {}
@@ -113,18 +114,35 @@ def clear_sessions() -> None:
         _sessions.clear()
 
 
+def _hydrate(bucket: _Bucket, session_id: str) -> None:
+    if bucket.hydrated:
+        return
+    for deck in store.load_decks(session_id):
+        bucket.decks[deck.id] = deck
+    for card in store.load_cards(session_id):
+        bucket.cards[card.id] = card
+    bucket.hydrated = True
+
+
 def _bucket(session_id: str) -> _Bucket:
     _load()
     bucket = _sessions.get(session_id)
     if bucket is None:
         bucket = _Bucket()
         _sessions[session_id] = bucket
+    _hydrate(bucket, session_id)
     return bucket
 
 
 def demo_count() -> int:
     _load()
     return len(_demos)
+
+
+def personal_count(session_id: str) -> int:
+    with _lock:
+        bucket = _bucket(session_id)
+        return sum(1 for card_id in bucket.cards if card_id not in _demo_ids)
 
 
 def visible_cards(session_id: str) -> List[Card]:
@@ -175,7 +193,19 @@ def remember(session_id: str, card: Card) -> Card:
         bucket = _bucket(session_id)
         bucket.cards[card.id] = card
         bucket.hidden.discard(card.id)
-        return card
+    if card.id not in _demo_ids:
+        store.upsert_card(session_id, card)
+    return card
+
+
+def persist(session_id: str, card: Card) -> Card:
+    """Write a personal card to durable storage. Demo clones stay memory-only."""
+    with _lock:
+        bucket = _bucket(session_id)
+        bucket.cards[card.id] = card
+    if card.id not in _demo_ids:
+        store.upsert_card(session_id, card)
+    return card
 
 
 def delete_card(session_id: str, card_id: str) -> bool:
@@ -188,7 +218,10 @@ def delete_card(session_id: str, card_id: str) -> bool:
             bucket.hidden.add(card_id)
             bucket.cards.pop(card_id, None)
             return True
-        return bucket.cards.pop(card_id, None) is not None
+        removed = bucket.cards.pop(card_id, None) is not None
+    if removed:
+        store.delete_personal_card(session_id, card_id)
+    return removed
 
 
 def inbox_deck(session_id: str) -> Deck:
@@ -199,12 +232,13 @@ def inbox_deck(session_id: str) -> Deck:
                 return deck
         deck = Deck(
             id=f"deck_{uuid4().hex[:12]}",
-            user_id="local",
+            user_id=store.user_key(session_id),
             name="Inbox",
             created_at=datetime.now(timezone.utc),
         )
         bucket.decks[deck.id] = deck
-        return deck
+    store.upsert_deck(session_id, deck)
+    return deck
 
 
 def deck_named(session_id: str, name: str) -> Deck:
@@ -216,12 +250,13 @@ def deck_named(session_id: str, name: str) -> Deck:
                 return deck
         deck = Deck(
             id=f"deck_{uuid4().hex[:12]}",
-            user_id="local",
+            user_id=store.user_key(session_id),
             name=cleaned,
             created_at=datetime.now(timezone.utc),
         )
         bucket.decks[deck.id] = deck
-        return deck
+    store.upsert_deck(session_id, deck)
+    return deck
 
 
 def list_decks(session_id: str) -> List[Deck]:

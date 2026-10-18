@@ -9,10 +9,12 @@ import urllib.request
 
 import chess.pgn
 
+from app.config import MAX_LICHESS_GAMES
+
 # Newest finished standard games only. Variants are skipped by ingest, so they
-# should not use up the 20-game window.
+# should not use up the import window.
 STANDARD_PERF = "ultraBullet,bullet,blitz,rapid,classical,correspondence"
-MAX_GAMES = 20
+MAX_GAMES = MAX_LICHESS_GAMES
 MAX_BYTES = 2_000_000
 USER_AGENT = "GameReviewCards/0.7 (local study flashcards)"
 
@@ -48,7 +50,7 @@ def _take_games(pgn_text: str, count: int) -> str:
 
 
 def fetch_recent_games(username: str, max_games: int = MAX_GAMES) -> str:
-    """Return PGN text for the newest standard games (at most 20)."""
+    """Return PGN text for the newest standard games (at most MAX_GAMES)."""
     name = _validate_username(username)
     count = max(1, min(int(max_games), MAX_GAMES))
     query = urllib.parse.urlencode(

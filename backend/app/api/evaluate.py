@@ -45,7 +45,8 @@ class EvaluateOut(BaseModel):
 
 @router.post("/evaluate", response_model=EvaluateOut)
 def evaluate_move(body: EvaluateIn, request: Request, db: Annotated[Session, Depends(get_db)]):
-    c = catalog.mutable_card(catalog.session_id_from(request), body.card_id)
+    sid = catalog.session_id_from(request)
+    c = catalog.mutable_card(sid, body.card_id)
     if not c:
         raise HTTPException(404, "Card not found")
     try:
@@ -59,6 +60,8 @@ def evaluate_move(body: EvaluateIn, request: Request, db: Annotated[Session, Dep
     if body.annotation_text is not None:
         text = body.annotation_text.strip()
         c.annotation_text = text or None
+
+    catalog.persist(sid, c)
 
     return EvaluateOut(
         classification=result.classification,

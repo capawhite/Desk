@@ -10,6 +10,8 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from app import catalog
+from app.config import MAX_PERSONAL_CARDS
+from app import store
 from app.models import Card
 
 router = APIRouter(prefix="/v1/cards", tags=["cards"])
@@ -177,13 +179,18 @@ def create_card(body: CardCreateIn, request: Request):
     if body.preferred_mode not in ("review", "improve"):
         raise HTTPException(400, "preferred_mode must be review|improve")
     sid = catalog.session_id_from(request)
+    if store.personal_card_count(sid) >= MAX_PERSONAL_CARDS:
+        raise HTTPException(
+            429,
+            f"Card library is full ({MAX_PERSONAL_CARDS} personal cards). Delete some first.",
+        )
     if body.deck_name:
         deck = catalog.deck_named(sid, body.deck_name)
     else:
         deck = catalog.inbox_deck(sid)
     card = Card(
         id=f"card_{uuid4().hex[:14]}",
-        user_id="local",
+        user_id=store.user_key(sid),
         deck_id=deck.id,
         source="manual",
         fen=board.fen(),
@@ -244,6 +251,7 @@ def patch_card(card_id: str, body: CardPatchIn, request: Request):
         c.black = body.black or None
     if body.move_number is not None:
         c.move_number = body.move_number
+    catalog.persist(catalog.session_id_from(request), c)
     return _card_out(c)
 
 

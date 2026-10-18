@@ -79,13 +79,15 @@ def list_due(
 
 @router.post("/{card_id}/grade", response_model=GradeOut)
 def grade_card(card_id: str, body: GradeIn, request: Request):
-    c = catalog.mutable_card(catalog.session_id_from(request), card_id)
+    sid = catalog.session_id_from(request)
+    c = catalog.mutable_card(sid, card_id)
     if not c:
         raise HTTPException(404, "Card not found")
     if body.annotation_text is not None:
         text = body.annotation_text.strip()
         c.annotation_text = text or None
     apply_grade(c, body.grade)
+    catalog.persist(sid, c)
     return GradeOut(
         card=_card_out(c),
         grade=body.grade,
@@ -99,9 +101,11 @@ def grade_card(card_id: str, body: GradeIn, request: Request):
 
 @router.patch("/{card_id}/annotation", response_model=CardOut)
 def patch_annotation(card_id: str, body: AnnotationIn, request: Request):
-    c = catalog.mutable_card(catalog.session_id_from(request), card_id)
+    sid = catalog.session_id_from(request)
+    c = catalog.mutable_card(sid, card_id)
     if not c:
         raise HTTPException(404, "Card not found")
     text = (body.annotation_text or "").strip()
     c.annotation_text = text or None
+    catalog.persist(sid, c)
     return _card_out(c)

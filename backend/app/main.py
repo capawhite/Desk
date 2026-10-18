@@ -7,6 +7,12 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import catalog
+from app.config import (
+    CARDS_PER_GAME,
+    MAX_IMPORTS_PER_DAY,
+    MAX_LICHESS_GAMES,
+    MAX_PERSONAL_CARDS,
+)
 
 from app.api.cards import router as cards_router
 from app.api.decks import router as decks_router
@@ -78,6 +84,12 @@ def health():
         "status": "ok",
         "service": "game-review-cards",
         "engine_available": engine_available(),
+        "limits": {
+            "lichess_games": MAX_LICHESS_GAMES,
+            "cards_per_game": CARDS_PER_GAME,
+            "personal_cards": MAX_PERSONAL_CARDS,
+            "imports_per_day": MAX_IMPORTS_PER_DAY,
+        },
     }
 
 
@@ -85,7 +97,13 @@ def health():
 def meta():
     return {
         "name": "Game Review Cards",
-        "version": "0.7.0",
-        "milestone": "M7",
+        "version": "0.8.0",
+        "milestone": "M8",
         "engine_available": engine_available(),
+        "limits": {
+            "lichess_games": MAX_LICHESS_GAMES,
+            "cards_per_game": CARDS_PER_GAME,
+            "personal_cards": MAX_PERSONAL_CARDS,
+            "imports_per_day": MAX_IMPORTS_PER_DAY,
+        },
     }
