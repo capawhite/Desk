@@ -5,8 +5,19 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import DATABASE_URL
 
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
-engine = create_engine(DATABASE_URL, connect_args=connect_args)
+
+def _engine_url(url: str) -> str:
+    """Render hands out postgres(ql):// URLs; use psycopg2 (in requirements)."""
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg2://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg2://" + url[len("postgresql://") :]
+    return url
+
+
+_ENGINE_URL = _engine_url(DATABASE_URL)
+connect_args = {"check_same_thread": False} if _ENGINE_URL.startswith("sqlite") else {}
+engine = create_engine(_ENGINE_URL, connect_args=connect_args)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
@@ -23,7 +34,7 @@ def get_db() -> Generator[Session, None, None]:
 
 
 def _migrate_sqlite() -> None:
-    if not DATABASE_URL.startswith("sqlite"):
+    if not _ENGINE_URL.startswith("sqlite"):
         return
     alters = [
         ("fsrs_state", "INTEGER DEFAULT 0"),
