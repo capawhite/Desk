@@ -18,6 +18,8 @@ CARDS_PER_GAME = int(os.getenv("CARDS_PER_GAME", "10"))
 MAX_LICHESS_GAMES = int(os.getenv("MAX_LICHESS_GAMES", "30"))
 MAX_PERSONAL_CARDS = int(os.getenv("MAX_PERSONAL_CARDS", "400"))
 MAX_IMPORTS_PER_DAY = int(os.getenv("MAX_IMPORTS_PER_DAY", "3"))
+# Match Lichess download cap; reject oversized paste/upload PGNs.
+MAX_PGN_BYTES = int(os.getenv("MAX_PGN_BYTES", "2000000"))
 MIN_CARD_SEVERITY = os.getenv("MIN_CARD_SEVERITY", "mistake")  # inaccuracy|mistake|blunder
 MIN_WINPCT_BEFORE = float(os.getenv("MIN_WINPCT_BEFORE", "10"))
 MAX_WINPCT_AFTER_PLAYED = float(os.getenv("MAX_WINPCT_AFTER_PLAYED", "90"))

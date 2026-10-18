@@ -20,10 +20,18 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export type ServiceLimits = {
+  lichess_games?: number;
+  cards_per_game?: number;
+  personal_cards?: number;
+  imports_per_day?: number;
+};
+
 export async function getHealth(): Promise<{
   status: string;
   service?: string;
   engine_available?: boolean;
+  limits?: ServiceLimits;
 }> {
   return api("/health");
 }
@@ -33,6 +41,7 @@ export async function getMeta(): Promise<{
   version: string;
   milestone: string;
   engine_available?: boolean;
+  limits?: ServiceLimits;
 }> {
   return api("/v1/meta");
 }

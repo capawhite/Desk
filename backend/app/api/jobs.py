@@ -10,10 +10,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app import catalog, store
-from app.config import MAX_IMPORTS_PER_DAY, MAX_PERSONAL_CARDS
+from app.config import MAX_PGN_BYTES
 from app.db import get_db
 from app.engine.stockfish import engine_available
 from app.lichess import LichessError, fetch_recent_games
+from app.limits import assert_can_import
 from app.models import Job
 from app.pipeline.analyze_job import run_analyze_job
 
@@ -68,21 +69,24 @@ def _job_out(job: Job) -> JobOut:
     )
 
 
-def _assert_can_import(session_id: str) -> None:
-    if store.imports_today(session_id) >= MAX_IMPORTS_PER_DAY:
+def _assert_pgn_size(pgn: str) -> None:
+    size = len(pgn.encode("utf-8"))
+    if size > MAX_PGN_BYTES:
         raise HTTPException(
-            429,
-            f"Import limit reached ({MAX_IMPORTS_PER_DAY} per day for this browser). Try again tomorrow.",
+            413,
+            f"PGN is too large ({size} bytes). Maximum is {MAX_PGN_BYTES} bytes.",
         )
-    if store.personal_card_count(session_id) >= MAX_PERSONAL_CARDS:
-        raise HTTPException(
-            429,
-            f"Card library is full ({MAX_PERSONAL_CARDS} personal cards). Delete some before importing again.",
-        )
+
+
+def _owned_job(db: Session, job_id: str, session_id: str) -> Job:
+    job = db.get(Job, job_id)
+    if not job or job.user_id != store.user_key(session_id):
+        raise HTTPException(404, "Job not found")
+    return job
 
 
 def _new_job(db: Session, username: str, pgn: str, session_id: str) -> Job:
-    _assert_can_import(session_id)
+    assert_can_import(session_id)
     job = Job(
         id=f"job_{uuid4().hex[:16]}",
         user_id=store.user_key(session_id),
@@ -107,6 +111,7 @@ async def create_job_json(
 ):
     if not body.pgn.strip():
         raise HTTPException(422, "PGN is empty")
+    _assert_pgn_size(body.pgn)
     return _job_out(_new_job(db, body.username, body.pgn, catalog.session_id_from(request)))
 
 
@@ -118,6 +123,11 @@ async def create_job_upload(
     file: UploadFile = File(...),
 ):
     raw = await file.read()
+    if len(raw) > MAX_PGN_BYTES:
+        raise HTTPException(
+            413,
+            f"PGN is too large ({len(raw)} bytes). Maximum is {MAX_PGN_BYTES} bytes.",
+        )
     try:
         pgn = raw.decode("utf-8")
     except UnicodeDecodeError as exc:
@@ -141,14 +151,20 @@ def import_lichess(
 
 
 @router.get("/{job_id}", response_model=JobOut)
-def get_job(job_id: str, db: Annotated[Session, Depends(get_db)]):
-    job = db.get(Job, job_id)
-    if not job:
-        raise HTTPException(404, "Job not found")
-    return _job_out(job)
+def get_job(job_id: str, request: Request, db: Annotated[Session, Depends(get_db)]):
+    sid = catalog.session_id_from(request)
+    return _job_out(_owned_job(db, job_id, sid))
 
 
 @router.get("")
-def list_jobs(db: Annotated[Session, Depends(get_db)], limit: int = 20):
-    rows = db.query(Job).order_by(Job.created_at.desc()).limit(min(limit, 100)).all()
+def list_jobs(request: Request, db: Annotated[Session, Depends(get_db)], limit: int = 20):
+    sid = catalog.session_id_from(request)
+    uid = store.user_key(sid)
+    rows = (
+        db.query(Job)
+        .filter(Job.user_id == uid)
+        .order_by(Job.created_at.desc())
+        .limit(min(limit, 100))
+        .all()
+    )
     return {"data": [_job_out(j) for j in rows], "engine_available": engine_available()}

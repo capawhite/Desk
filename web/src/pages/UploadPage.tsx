@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { createJobJson, createJobUpload, getJob, importLichess, type AnalyzeJob } from "../lib/api";
+import {
+  createJobJson,
+  createJobUpload,
+  getHealth,
+  getJob,
+  importLichess,
+  type AnalyzeJob,
+} from "../lib/api";
+
+const DEFAULT_LICHESS_GAMES = 30;
 
 export function UploadPage() {
   const [username, setUsername] = useState("");
@@ -9,7 +18,19 @@ export function UploadPage() {
   const [job, setJob] = useState<AnalyzeJob | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"lichess" | "pgn" | null>(null);
+  const [lichessGames, setLichessGames] = useState(DEFAULT_LICHESS_GAMES);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    void getHealth()
+      .then((h) => {
+        const n = h.limits?.lichess_games;
+        if (typeof n === "number" && n > 0) setLichessGames(n);
+      })
+      .catch(() => {
+        /* keep default */
+      });
+  }, []);
 
   useEffect(() => {
     if (!job || job.status === "completed" || job.status === "failed") return;
@@ -83,8 +104,8 @@ export function UploadPage() {
           <p className="brand">Game Review Cards</p>
           <h1>Add games</h1>
           <p className="lede">
-            Import your 20 latest Lichess games, or paste a PGN. We analyze only the moves you played.
-            Cards from this import last until you close the browser.
+            Import your {lichessGames} latest Lichess games, or paste a PGN. We analyze only the moves
+            you played. Cards from this import stay with this browser (saved on the server).
           </p>
         </div>
       </header>
@@ -103,7 +124,7 @@ export function UploadPage() {
 
         <div className="actions">
           <button type="button" disabled={busy !== null} onClick={() => void onLichess()}>
-            {busy === "lichess" ? "Importing…" : "Import 20 latest Lichess games"}
+            {busy === "lichess" ? "Importing…" : `Import ${lichessGames} latest Lichess games`}
           </button>
         </div>
         <p className="hint">

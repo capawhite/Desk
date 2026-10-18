@@ -9,9 +9,12 @@ import chess
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from app import catalog
+from app import catalog, store
 from app.api.cards import CardOut, _card_out
-from app.models import Card
+from app.config import MAX_PERSONAL_CARDS
+from app.db import SessionLocal
+from app.limits import assert_can_import
+from app.models import Card, Job
 
 router = APIRouter(prefix="/v1/decks", tags=["decks"])
 
@@ -104,6 +107,26 @@ def export_deck(deck_id: str, request: Request):
     )
 
 
+def _record_deck_import(session_id: str, deck_name: str, imported: int) -> None:
+    """Count toward daily import quota (same Job table as analyze imports)."""
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as db:
+        db.add(
+            Job(
+                id=f"job_{uuid4().hex[:16]}",
+                user_id=store.user_key(session_id),
+                username="deck-import",
+                status="done",
+                progress=1.0,
+                message=f"Imported {imported} cards into {deck_name}",
+                pgn_text="",
+                created_at=now,
+                finished_at=now,
+            )
+        )
+        db.commit()
+
+
 @router.post("/import", response_model=DeckImportOut)
 def import_deck(body: DeckImportIn, request: Request):
     if body.format and body.format != DECK_FORMAT:
@@ -113,11 +136,16 @@ def import_deck(body: DeckImportIn, request: Request):
         name = body.deck.get("name")
     name = name or "Imported"
     sid = catalog.session_id_from(request)
+    assert_can_import(sid)
+    room = max(0, MAX_PERSONAL_CARDS - store.personal_card_count(sid))
     deck = catalog.deck_named(sid, name)
     imported = 0
     skipped = 0
     created: List[Card] = []
     for raw in body.cards:
+        if imported >= room:
+            skipped += 1
+            continue
         fen = (raw.get("fen") or "").strip()
         if not fen:
             skipped += 1
@@ -157,6 +185,9 @@ def import_deck(body: DeckImportIn, request: Request):
         catalog.remember(sid, card)
         created.append(card)
         imported += 1
+    if imported > 0 or skipped > 0 or body.cards:
+        # Always consume one daily import slot when the gate passed (even empty import).
+        _record_deck_import(sid, deck.name, imported)
     return DeckImportOut(
         deck_id=deck.id,
         deck_name=deck.name,

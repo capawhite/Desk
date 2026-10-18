@@ -77,6 +77,7 @@ export function cardToPuzzle(card: Card): RelaxedPuzzle | null {
   const best = (card.best_line ?? []).filter((u) => u && u.length >= 4);
   if (!best.length) return null;
 
+  const originalFen = card.fen;
   let fen = card.fen;
   let line = best;
   let wasFlipped = false;
@@ -99,7 +100,7 @@ export function cardToPuzzle(card: Card): RelaxedPuzzle | null {
   return {
     id: `grc-${card.id}`,
     start_fen: fen,
-    original_fen: fen,
+    original_fen: originalFen,
     was_flipped: wasFlipped,
     goal: inferGoal(card.tags ?? []),
     themes: card.tags ?? [],

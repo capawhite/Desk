@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
-import traceback
+import logging
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 from uuid import uuid4
+
+logger = logging.getLogger(__name__)
 
 import chess
 
@@ -285,10 +287,11 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
         )
         db.commit()
     except Exception:
+        logger.exception("Analyze job %s failed", job_id)
         job = db.get(Job, job_id)
         if job:
             job.status = "failed"
-            job.error = traceback.format_exc(limit=6)
+            job.error = "Analysis failed. Try again or use a smaller PGN."
             job.message = "Job failed"
             job.finished_at = datetime.now(timezone.utc)
             db.commit()
