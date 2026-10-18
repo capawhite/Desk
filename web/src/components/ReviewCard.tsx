@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { ChessBoard } from "./ChessBoard";
 import { FlashCard } from "./FlashCard";
 import { patchCard, type Card } from "../lib/api";
+import { cardToPuzzle, encodePuzzlePayload, PUZZLE_HANDOFF_KEY } from "../lib/puzzle/cardToPuzzle";
 import { fenAfterUci, uciLineToSan, uciToArrow } from "../lib/uci";
 
 type Side = "front" | "back";
@@ -17,16 +19,30 @@ type Props = {
 };
 
 export function ReviewCard({ card, boardWidth, onNext }: Props) {
+  const navigate = useNavigate();
   const [side, setSide] = useState<Side>("front");
   const [reveal, setReveal] = useState<Reveal | null>(null);
   const [ply, setPly] = useState(0);
   const [annotation, setAnnotation] = useState(card.annotation_text ?? "");
+  const [handoffError, setHandoffError] = useState<string | null>(null);
+
+  function practiceInRelaxed() {
+    setHandoffError(null);
+    const puzzle = cardToPuzzle(card);
+    if (!puzzle) {
+      setHandoffError("This card has no best line to practice.");
+      return;
+    }
+    sessionStorage.setItem(PUZZLE_HANDOFF_KEY, encodePuzzlePayload(puzzle));
+    navigate("/puzzles");
+  }
 
   useEffect(() => {
     setSide("front");
     setReveal(null);
     setPly(0);
     setAnnotation(card.annotation_text ?? "");
+    setHandoffError(null);
   }, [card.id, card.annotation_text]);
 
   const orientation = card.side_to_move === "b" ? "black" : "white";
@@ -183,7 +199,17 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
               Next card
             </button>
           )}
+          <button
+            type="button"
+            className="ghost"
+            onClick={practiceInRelaxed}
+            disabled={!card.best_line?.length}
+            title={card.best_line?.length ? "Solve this position in Puzzles" : "Needs a best line"}
+          >
+            Practice in Relaxed
+          </button>
         </div>
+        {handoffError && <p className="error">{handoffError}</p>}
       </div>
     </>
   );
