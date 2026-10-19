@@ -79,8 +79,8 @@ export function EditCardPage() {
     <div className="page">
       <header className="topbar">
         <div>
-          <Link className="back" to="/">
-            ← Browse
+          <Link className="back" to="/cards/browse">
+            ← Library
           </Link>
           <p className="brand">Game Review Cards</p>
           <h1>Edit card</h1>

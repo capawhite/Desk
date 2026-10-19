@@ -192,7 +192,7 @@ export function ImproveStudyPage() {
   if (loading) {
     return (
       <div className="page">
-        <p className="hint">Loading Practice cards…</p>
+        <p className="hint">Loading find-the-move cards…</p>
       </div>
     );
   }
@@ -201,11 +201,11 @@ export function ImproveStudyPage() {
     <div className="page study-page">
       <header className="topbar">
         <div>
-          <Link className="back" to="/">
-            ← Browse
+          <Link className="back" to="/cards/browse">
+            ← Library
           </Link>
           <p className="brand">Game Review Cards</p>
-          <h1>{deckTitle ? `Practice · ${deckTitle}` : "Practice"}</h1>
+          <h1>{deckTitle ? `Find the move · ${deckTitle}` : "Find the move"}</h1>
           <p className="lede">Play the best move in the position.</p>
         </div>
       </header>

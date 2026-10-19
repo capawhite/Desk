@@ -98,14 +98,21 @@ export function UploadPage() {
     <div className="page">
       <header className="topbar">
         <div>
-          <Link className="back" to="/">
-            ← Browse
+          <Link className="back" to="/cards/browse">
+            ← Library
           </Link>
           <p className="brand">Game Review Cards</p>
           <h1>Add games</h1>
           <p className="lede">
             Import your {lichessGames} latest Lichess games, or paste a PGN. We analyze only the moves
             you played. Cards from this import stay with this browser (saved on the server).
+          </p>
+          <p className="page-more">
+            <Link to="/cards/create">Create card</Link>
+            <span aria-hidden="true"> · </span>
+            <Link to="/cards/decks">Decks</Link>
+            <span aria-hidden="true"> · </span>
+            <Link to="/cards/stats">Stats</Link>
           </p>
         </div>
       </header>

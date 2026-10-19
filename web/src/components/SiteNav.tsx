@@ -1,41 +1,61 @@
 import { NavLink, useLocation } from "react-router-dom";
 
-const LINKS = [
-  { to: "/", label: "Home", end: true },
-  { to: "/cards/browse", label: "Browse", end: true },
-  { to: "/cards/decks", label: "Decks", end: false },
+const GAMES_TOOLS = [
   { to: "/cards/review", label: "Review", end: false },
-  { to: "/cards/practice", label: "Practice", end: false },
-  { to: "/cards/upload", label: "Add games", end: false },
-  { to: "/cards/create", label: "Create card", end: false },
-  { to: "/cards/stats", label: "Stats", end: false },
-  { to: "/puzzles", label: "Puzzles", end: true },
+  { to: "/cards/practice", label: "Find move", end: false },
+  { to: "/cards/browse", label: "Library", end: true },
+  { to: "/cards/upload", label: "Add", end: false },
 ];
 
 export function SiteNav() {
   const { pathname } = useLocation();
+  const inGames = pathname.startsWith("/cards");
+  const inPuzzles = pathname === "/puzzles" || pathname.startsWith("/puzzles/");
+
   return (
     <nav className="site-nav">
-      <NavLink to="/" className="brand site-brand" end>
-        Game Review Cards
-      </NavLink>
-      <div className="site-nav-links">
-        {LINKS.map((link) => (
+      <div className="site-nav-main">
+        <NavLink to="/" className="brand site-brand" end>
+          Game Review Cards
+        </NavLink>
+        <div className="site-mode-links" role="navigation" aria-label="Modes">
           <NavLink
-            key={link.to}
-            to={link.to}
-            end={link.end}
-            className={({ isActive }) => {
-              const onBrowse =
-                link.to === "/cards/browse" &&
-                (pathname === "/cards/browse" || pathname === "/cards");
-              return `site-link${isActive || onBrowse ? " is-active" : ""}`;
-            }}
+            to="/cards/browse"
+            className={() => `site-mode${inGames ? " is-active" : ""}`}
           >
-            {link.label}
+            Games
           </NavLink>
-        ))}
+          <NavLink
+            to="/puzzles"
+            end
+            className={() => `site-mode${inPuzzles ? " is-active" : ""}`}
+          >
+            Puzzles
+          </NavLink>
+        </div>
       </div>
+      {inGames && (
+        <div className="site-tool-links" role="navigation" aria-label="Games tools">
+          {GAMES_TOOLS.map((link) => (
+            <NavLink
+              key={link.to}
+              to={link.to}
+              end={link.end}
+              className={({ isActive }) => {
+                const onLibrary =
+                  link.to === "/cards/browse" &&
+                  (pathname === "/cards/browse" ||
+                    pathname === "/cards" ||
+                    pathname.startsWith("/cards/view/") ||
+                    pathname.startsWith("/cards/edit/"));
+                return `site-tool${isActive || onLibrary ? " is-active" : ""}`;
+              }}
+            >
+              {link.label}
+            </NavLink>
+          ))}
+        </div>
+      )}
     </nav>
   );
 }

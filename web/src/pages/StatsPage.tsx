@@ -27,7 +27,7 @@ export function StatsPage() {
       <header className="topbar">
         <div>
           <Link className="back" to="/">
-            ← Browse
+            ← Home
           </Link>
           <p className="brand">Game Review Cards</p>
           <h1>Stats</h1>

@@ -40,7 +40,7 @@ export function DecksPage() {
       <header className="topbar">
         <div>
           <Link className="back" to="/">
-            ← Browse
+            ← Home
           </Link>
           <p className="brand">Game Review Cards</p>
           <h1>Practice decks</h1>
@@ -76,7 +76,7 @@ export function DecksPage() {
                   Review
                 </Link>
                 <Link className="button-link ghost-link" to={`/cards/practice?tag=${encodeURIComponent(deck.tag)}`}>
-                  Practice
+                  Find move
                 </Link>
               </div>
             </li>
