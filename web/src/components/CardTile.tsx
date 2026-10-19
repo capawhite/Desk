@@ -3,7 +3,7 @@ import { BoardThumb } from "./BoardThumb";
 import { uciLineToSan, uciToArrow, uciToSan } from "../lib/uci";
 
 const PLAYED_ARROW = "rgba(255, 143, 122, 0.95)";
-const BEST_ARROW = "rgba(165, 233, 246, 0.95)";
+const BEST_ARROW = "rgba(212, 168, 92, 0.95)";
 const PHASE = new Set([
   "brilliant",
   "excellent",

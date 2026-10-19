@@ -53,7 +53,7 @@ export function uciLineToSan(fen: string, uciMoves: string[]): string {
   }
 }
 
-export function uciToArrow(uci: string, color = "rgba(165, 233, 246, 0.85)"): [string, string, string] | null {
+export function uciToArrow(uci: string, color = "rgba(212, 168, 92, 0.85)"): [string, string, string] | null {
   const sq = lastMoveSquares(uci);
   if (!sq) return null;
   return [sq.from, sq.to, color];

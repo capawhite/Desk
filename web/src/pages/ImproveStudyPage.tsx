@@ -92,7 +92,7 @@ export function ImproveStudyPage() {
   const arrows = useMemo(() => {
     if (!card || phase !== "result") return undefined;
     if (showBest && bestStep > 0) {
-      const a = uciToArrow(card.best_line[bestStep - 1], "rgba(165, 233, 246, 0.9)");
+      const a = uciToArrow(card.best_line[bestStep - 1], "rgba(212, 168, 92, 0.9)");
       return a ? [a] : undefined;
     }
     if (attemptUci) {

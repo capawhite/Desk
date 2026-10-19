@@ -10,7 +10,7 @@ type Side = "front" | "back";
 type Reveal = "played" | "best";
 
 const PLAYED_ARROW = "rgba(255, 143, 122, 0.95)";
-const BEST_ARROW = "rgba(165, 233, 246, 0.95)";
+const BEST_ARROW = "rgba(212, 168, 92, 0.95)";
 
 type Props = {
   card: Card;

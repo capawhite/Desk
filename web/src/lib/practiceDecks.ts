@@ -21,7 +21,7 @@ export const PRACTICE_DECKS: PracticeDeck[] = [
     title: "Middlegame",
     tease: "Plans, pressure, and piece play.",
     tag: "middlegame",
-    accent: "#a5e9f6",
+    accent: "#d4a85c",
   },
   {
     id: "endgame",

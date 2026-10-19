@@ -27,13 +27,18 @@ export function HomePage() {
       <header className="dash-hero">
         <p className="brand">Game Review Cards</p>
         <h1>Train today</h1>
-        <p className="home-lead">
-          Study key moments from your games, or solve puzzles — pick a mode and start.
-        </p>
+        <p className="home-lead">Your games and puzzles — one desk, two ways to get sharper.</p>
       </header>
 
       <div className="dash-grid">
         <section className="dash-tile">
+          <div className="dash-visual" aria-hidden="true">
+            <div className="dash-card-stack">
+              <span />
+              <span />
+              <span />
+            </div>
+          </div>
           <p className="dash-kicker">Games</p>
           <h2>Flashcards from your games</h2>
           <p className="dash-summary">
@@ -44,20 +49,20 @@ export function HomePage() {
                   {total > 0 ? (
                     <>
                       {" "}
-                      · <strong>{total}</strong> cards in your library
+                      · <strong>{total}</strong> in your library
                     </>
                   ) : null}
                 </>
               ) : (
                 <>
-                  Morphy demo library ready
+                  Morphy demo ready
                   {total > 0 ? (
                     <>
                       {" "}
                       · <strong>{total}</strong> cards
                     </>
                   ) : null}
-                  . Import games when you want personal cards.
+                  . Import when you want personal moments.
                 </>
               )
             ) : (
@@ -85,10 +90,13 @@ export function HomePage() {
         </section>
 
         <section className="dash-tile">
+          <div className="dash-visual" aria-hidden="true">
+            <div className="dash-board-grid" />
+          </div>
           <p className="dash-kicker">Puzzles</p>
           <h2>Solve with Relaxed</h2>
           <p className="dash-summary">
-            Discovery and Strict puzzles — not flashcards. Train tactics in a clean solve loop.
+            <strong>15</strong> tactics ready · Discovery or Strict — a clean solve loop, not flashcards.
           </p>
           <div className="dash-actions">
             <Link className="home-cta home-cta-primary" to="/puzzles">
