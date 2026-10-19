@@ -15,8 +15,8 @@ export function SiteNav() {
   return (
     <nav className="site-nav">
       <div className="site-nav-main">
-        <NavLink to="/" className="brand site-brand" end>
-          Game Review Cards
+        <NavLink to="/" className="brand site-brand" end aria-label="Desk home">
+          Desk
         </NavLink>
         <div className="site-mode-links" role="navigation" aria-label="Modes">
           <NavLink

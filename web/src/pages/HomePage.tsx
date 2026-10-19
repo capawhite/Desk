@@ -2,8 +2,13 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getStats, type Stats } from "../lib/api";
 
+const RELAXED_BASE = (
+  import.meta.env.VITE_RELAXED_URL ?? "http://127.0.0.1:5175"
+).replace(/\/$/, "");
+
 export function HomePage() {
   const [stats, setStats] = useState<Stats | null>(null);
+  const [puzzleCount, setPuzzleCount] = useState<number | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -13,6 +18,16 @@ export function HomePage() {
       })
       .catch(() => {
         if (live) setStats(null);
+      });
+    fetch(`${RELAXED_BASE}/health`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { puzzle_count?: number } | null) => {
+        if (!live) return;
+        const n = body?.puzzle_count;
+        setPuzzleCount(typeof n === "number" && n > 0 ? n : null);
+      })
+      .catch(() => {
+        if (live) setPuzzleCount(null);
       });
     return () => {
       live = false;
@@ -25,7 +40,6 @@ export function HomePage() {
   return (
     <div className="page dash-page">
       <header className="dash-hero">
-        <p className="brand">Game Review Cards</p>
         <h1>Train today</h1>
         <p className="home-lead">Your games and puzzles — one desk, two ways to get sharper.</p>
       </header>
@@ -73,20 +87,10 @@ export function HomePage() {
             <Link className="home-cta home-cta-primary" to="/cards/review">
               {due > 0 ? "Review due" : "Start review"}
             </Link>
-            <Link className="home-cta" to="/cards/upload">
-              Add games
-            </Link>
             <Link className="home-cta" to="/cards/browse">
               Open library
             </Link>
           </div>
-          <p className="dash-more">
-            <Link to="/cards/decks">Decks</Link>
-            <span aria-hidden="true"> · </span>
-            <Link to="/cards/create">Create card</Link>
-            <span aria-hidden="true"> · </span>
-            <Link to="/cards/stats">Stats</Link>
-          </p>
         </section>
 
         <section className="dash-tile">
@@ -94,9 +98,16 @@ export function HomePage() {
             <div className="dash-board-grid" />
           </div>
           <p className="dash-kicker">Puzzles</p>
-          <h2>Solve with Relaxed</h2>
+          <h2>Solve tactics</h2>
           <p className="dash-summary">
-            <strong>15</strong> tactics ready · Discovery or Strict — a clean solve loop, not flashcards.
+            {puzzleCount != null ? (
+              <>
+                <strong>{puzzleCount}</strong> tactics ready
+              </>
+            ) : (
+              <>Tactics ready</>
+            )}{" "}
+            · Discovery or Strict — Morphy moments as a solve loop.
           </p>
           <div className="dash-actions">
             <Link className="home-cta home-cta-primary" to="/puzzles">
