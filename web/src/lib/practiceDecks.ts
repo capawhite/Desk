@@ -75,5 +75,56 @@ export const PRACTICE_DECKS: PracticeDeck[] = [
 ];
 
 export function practiceDeckTitle(tag: string): string {
-  return PRACTICE_DECKS.find((deck) => deck.tag === tag)?.title ?? tag;
+  const known = PRACTICE_DECKS.find((deck) => deck.tag === tag)?.title;
+  if (known) return known;
+  const spaced = tag.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ");
+  return spaced.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** Tactical / pattern tags for Desk “Train …” chips (not phases or quality grades). */
+export const TRAINABLE_TAGS = new Set<string>([
+  "hangingPiece",
+  "fork",
+  "pin",
+  "sacrifice",
+  "exposedKing",
+  "mateIn1",
+  "mateIn2",
+  "mateIn3",
+  "discoveredAttack",
+  "backRankMate",
+  "skewer",
+  "trappedPiece",
+  "advancedPawn",
+  "attraction",
+  "deflection",
+  "interference",
+  "xRayAttack",
+]);
+
+export type TrainTheme = { tag: string; title: string; count: number };
+
+/** Pick top trainable themes by count (from puzzle meta or card stats). */
+export function pickTrainThemes(
+  counts: Record<string, number> | Array<{ tag: string; cards: number }>,
+  limit = 2,
+): TrainTheme[] {
+  const map = new Map<string, number>();
+  if (Array.isArray(counts)) {
+    for (const row of counts) {
+      if (TRAINABLE_TAGS.has(row.tag) && row.cards > 0) map.set(row.tag, row.cards);
+    }
+  } else {
+    for (const [tag, n] of Object.entries(counts)) {
+      if (TRAINABLE_TAGS.has(tag) && n > 0) map.set(tag, n);
+    }
+  }
+  return [...map.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([tag, count]) => ({
+      tag,
+      title: practiceDeckTitle(tag),
+      count,
+    }));
 }

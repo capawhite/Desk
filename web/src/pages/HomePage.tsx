@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getStats, type Stats } from "../lib/api";
+import { pickTrainThemes, type TrainTheme } from "../lib/practiceDecks";
 
 const RELAXED_BASE = (
   import.meta.env.VITE_RELAXED_URL ?? "http://127.0.0.1:5175"
@@ -9,6 +10,7 @@ const RELAXED_BASE = (
 export function HomePage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [puzzleCount, setPuzzleCount] = useState<number | null>(null);
+  const [themeCounts, setThemeCounts] = useState<Record<string, number> | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -29,6 +31,15 @@ export function HomePage() {
       .catch(() => {
         if (live) setPuzzleCount(null);
       });
+    fetch(`${RELAXED_BASE}/v1/meta`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { theme_counts?: Record<string, number> } | null) => {
+        if (!live) return;
+        setThemeCounts(body?.theme_counts && typeof body.theme_counts === "object" ? body.theme_counts : null);
+      })
+      .catch(() => {
+        if (live) setThemeCounts(null);
+      });
     return () => {
       live = false;
     };
@@ -37,11 +48,65 @@ export function HomePage() {
   const due = stats?.due_review ?? 0;
   const total = stats?.total_cards ?? 0;
 
+  const trainThemes: TrainTheme[] = useMemo(() => {
+    if (themeCounts && Object.keys(themeCounts).length > 0) {
+      return pickTrainThemes(themeCounts, 2);
+    }
+    // Prefer full by_tag (weak_tags is only a shortlist and may omit trainable patterns).
+    if (stats?.by_tag?.length) {
+      return pickTrainThemes(
+        stats.by_tag.map((row) => ({ tag: row.tag, cards: row.cards })),
+        2,
+      );
+    }
+    if (stats?.weak_tags?.length) {
+      return pickTrainThemes(
+        stats.weak_tags.map((row) => ({ tag: row.tag, cards: row.cards })),
+        2,
+      );
+    }
+    return [];
+  }, [stats, themeCounts]);
+
   return (
     <div className="page dash-page">
       <header className="dash-hero">
         <h1>Train today</h1>
         <p className="home-lead">Your games and puzzles — one desk, two ways to get sharper.</p>
+        <div className="today-strip" aria-label="Today">
+          <Link
+            className={`today-chip${due > 0 ? " today-chip-primary" : ""}`}
+            to="/cards/review"
+          >
+            {due > 0 ? (
+              <>
+                Review due <strong>{due}</strong>
+              </>
+            ) : (
+              <>Start review</>
+            )}
+          </Link>
+          {trainThemes.map((theme) => (
+            <Link
+              key={theme.tag}
+              className="today-chip"
+              to={`/puzzles?theme=${encodeURIComponent(theme.tag)}`}
+            >
+              Train {theme.title} <strong>{theme.count}</strong>
+            </Link>
+          ))}
+          {trainThemes.length === 0 && (
+            <Link className="today-chip" to="/puzzles">
+              Solve puzzles
+              {puzzleCount != null ? (
+                <>
+                  {" "}
+                  <strong>{puzzleCount}</strong>
+                </>
+              ) : null}
+            </Link>
+          )}
+        </div>
       </header>
 
       <div className="dash-grid">
@@ -107,12 +172,20 @@ export function HomePage() {
             ) : (
               <>Tactics ready</>
             )}{" "}
-            · Discovery or Strict — Morphy moments as a solve loop.
+            · Pick a weak pattern above, or open the full set.
           </p>
           <div className="dash-actions">
             <Link className="home-cta home-cta-primary" to="/puzzles">
               Solve puzzles
             </Link>
+            {trainThemes[0] ? (
+              <Link
+                className="home-cta"
+                to={`/puzzles?theme=${encodeURIComponent(trainThemes[0].tag)}`}
+              >
+                {trainThemes[0].title}
+              </Link>
+            ) : null}
           </div>
         </section>
       </div>
