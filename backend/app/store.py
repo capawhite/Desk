@@ -128,9 +128,22 @@ def _copy_card(card: Card, uid: str) -> Card:
     return Card(**data)
 
 
+_NONNULL_INT_DEFAULTS = {
+    "successful_reviews": 0,
+    "repeated_mistake_count": 0,
+    "reps": 0,
+    "lapses": 0,
+    "fsrs_state": 0,
+}
+
+
 def _copy_into(dest: Card, src: Card, uid: str) -> None:
     for col in Card.__table__.columns:
         if col.name == "id":
             continue
-        setattr(dest, col.name, getattr(src, col.name))
+        val = getattr(src, col.name)
+        if val is None and col.name in _NONNULL_INT_DEFAULTS:
+            existing = getattr(dest, col.name, None)
+            val = existing if existing is not None else _NONNULL_INT_DEFAULTS[col.name]
+        setattr(dest, col.name, val)
     dest.user_id = uid

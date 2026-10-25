@@ -1,30 +1,90 @@
 import { useEffect, useMemo } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import {
+  advanceProgress,
+  readProgress,
+  resolveTopic,
+  sequenceMatchesTopic,
+} from "../lib/curriculum/progress";
+import { SAMPLE_PATH } from "../lib/curriculum/samplePath";
 import { PUZZLE_HANDOFF_KEY } from "../lib/puzzle/cardToPuzzle";
 
 const RELAXED_BASE =
   (import.meta.env.VITE_RELAXED_URL ?? "https://relaxed.onrender.com").replace(/\/$/, "");
 
-function buildSrc(theme: string | null, handoff: string | null): string {
+function relaxedOrigin(): string {
+  try {
+    return new URL(RELAXED_BASE).origin;
+  } catch {
+    return "";
+  }
+}
+
+function isSequenceCompleteMessage(data: unknown): data is { source: string; type: string; seq: string } {
+  if (!data || typeof data !== "object") return false;
+  const row = data as Record<string, unknown>;
+  return row.source === "relaxed" && row.type === "sequenceComplete" && typeof row.seq === "string";
+}
+
+function buildSrc(opts: {
+  theme: string | null;
+  seq: string | null;
+  puzzle: string | null;
+  handoff: string | null;
+}): string {
   const params = new URLSearchParams({ embed: "1", ui: "ink" });
-  // Always send theme so Solve can clear a sticky localStorage filter when absent.
-  params.set("theme", theme ?? "");
+  const seq = opts.seq?.trim() || "";
+  const puzzle = opts.puzzle?.trim() || "";
+  if (seq) {
+    params.set("seq", seq);
+    params.set("mode", "strict");
+  } else if (puzzle) {
+    params.set("puzzle", puzzle);
+    params.set("mode", "strict");
+  } else {
+    // Always send theme so Solve can clear a sticky localStorage filter when absent.
+    params.set("theme", opts.theme ?? "");
+  }
   const query = `${RELAXED_BASE}/?${params.toString()}`;
-  if (handoff) return `${query}#p=${handoff}`;
+  if (opts.handoff) return `${query}#p=${opts.handoff}`;
   return query;
 }
 
 export function PuzzlesPage() {
   const [search] = useSearchParams();
+  const navigate = useNavigate();
   const theme = search.get("theme");
+  const seq = search.get("seq");
+  const puzzle = search.get("puzzle");
   const src = useMemo(() => {
     const handoff = sessionStorage.getItem(PUZZLE_HANDOFF_KEY);
-    return buildSrc(theme, handoff);
-  }, [theme]);
+    return buildSrc({ theme, seq, puzzle, handoff });
+  }, [theme, seq, puzzle]);
 
   useEffect(() => {
     sessionStorage.removeItem(PUZZLE_HANDOFF_KEY);
   }, [src]);
+
+  useEffect(() => {
+    const expectedOrigin = relaxedOrigin();
+    function onMessage(event: MessageEvent) {
+      if (expectedOrigin && event.origin !== expectedOrigin) return;
+      if (!isSequenceCompleteMessage(event.data)) return;
+      const guided = resolveTopic(SAMPLE_PATH, readProgress());
+      if (guided.isComplete) {
+        navigate("/", { replace: true });
+        return;
+      }
+      if (!sequenceMatchesTopic(event.data.seq, guided.topic)) {
+        navigate("/", { replace: true });
+        return;
+      }
+      advanceProgress(SAMPLE_PATH);
+      navigate("/", { replace: true });
+    }
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [navigate]);
 
   return (
     <div className="puzzles-embed">

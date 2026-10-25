@@ -1,16 +1,32 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { ChessBoard } from "../components/ChessBoard";
 import { getStats, type Stats } from "../lib/api";
-import { pickTrainThemes, type TrainTheme } from "../lib/practiceDecks";
+import {
+  advanceProgress,
+  isTopicOpened,
+  markTopicOpened,
+  readProgress,
+  resolveTopic,
+  restartProgress,
+  topicHref,
+} from "../lib/curriculum/progress";
+import { SAMPLE_PATH } from "../lib/curriculum/samplePath";
+import { sessionMetaForTopic } from "../lib/curriculum/sessionMeta";
+import type { CurriculumTopic } from "../lib/curriculum/types";
 
 const RELAXED_BASE = (
   import.meta.env.VITE_RELAXED_URL ?? "http://127.0.0.1:5175"
 ).replace(/\/$/, "");
 
+function continueLabel(topic: CurriculumTopic): string {
+  return `Continue — ${topic.title}`;
+}
+
 export function HomePage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [puzzleCount, setPuzzleCount] = useState<number | null>(null);
-  const [themeCounts, setThemeCounts] = useState<Record<string, number> | null>(null);
+  const [pathTick, setPathTick] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -31,164 +47,193 @@ export function HomePage() {
       .catch(() => {
         if (live) setPuzzleCount(null);
       });
-    fetch(`${RELAXED_BASE}/v1/meta`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((body: { theme_counts?: Record<string, number> } | null) => {
-        if (!live) return;
-        setThemeCounts(body?.theme_counts && typeof body.theme_counts === "object" ? body.theme_counts : null);
-      })
-      .catch(() => {
-        if (live) setThemeCounts(null);
-      });
     return () => {
       live = false;
     };
   }, []);
 
   const due = stats?.due_review ?? 0;
-  const total = stats?.total_cards ?? 0;
+  const dueImprove = stats?.due_improve ?? 0;
 
-  const trainThemes: TrainTheme[] = useMemo(() => {
-    if (themeCounts && Object.keys(themeCounts).length > 0) {
-      return pickTrainThemes(themeCounts, 2);
-    }
-    // Prefer full by_tag (weak_tags is only a shortlist and may omit trainable patterns).
-    if (stats?.by_tag?.length) {
-      return pickTrainThemes(
-        stats.by_tag.map((row) => ({ tag: row.tag, cards: row.cards })),
-        2,
-      );
-    }
-    if (stats?.weak_tags?.length) {
-      return pickTrainThemes(
-        stats.weak_tags.map((row) => ({ tag: row.tag, cards: row.cards })),
-        2,
-      );
-    }
-    return [];
-  }, [stats, themeCounts]);
+  const guided = useMemo(() => {
+    void pathTick;
+    return resolveTopic(SAMPLE_PATH, readProgress());
+  }, [pathTick]);
+
+  const session = useMemo(
+    () => (guided.isComplete ? null : sessionMetaForTopic(guided.topic)),
+    [guided],
+  );
+
+  const stepNum = guided.isComplete ? SAMPLE_PATH.topics.length : guided.index + 1;
+  const stepTotal = SAMPLE_PATH.topics.length;
+  const progressPct = Math.round((guided.doneIds.size / stepTotal) * 100);
+
+  const drillIsSequence = !guided.isComplete && guided.topic.action.type === "sequence";
+  const canMarkDone =
+    !guided.isComplete && !drillIsSequence && isTopicOpened(guided.topic.id);
 
   return (
     <div className="page dash-page">
       <header className="dash-hero">
-        <h1>Train today</h1>
-        <p className="home-lead">Your games and puzzles — one desk, two ways to get sharper.</p>
-        <div className="today-strip" aria-label="Today">
-          <Link
-            className={`today-chip${due > 0 ? " today-chip-primary" : ""}`}
-            to="/cards/review"
-          >
-            {due > 0 ? (
-              <>
-                Review due <strong>{due}</strong>
-              </>
-            ) : (
-              <>Start review</>
-            )}
-          </Link>
-          {trainThemes.map((theme) => (
-            <Link
-              key={theme.tag}
-              className="today-chip"
-              to={`/puzzles?theme=${encodeURIComponent(theme.tag)}`}
-            >
-              Train {theme.title} <strong>{theme.count}</strong>
-            </Link>
-          ))}
-          {trainThemes.length === 0 && (
-            <Link className="today-chip" to="/puzzles">
-              Solve puzzles
-              {puzzleCount != null ? (
-                <>
-                  {" "}
-                  <strong>{puzzleCount}</strong>
-                </>
-              ) : null}
-            </Link>
-          )}
-        </div>
+        <h1>Your path</h1>
+        <p className="home-lead">Today’s lesson first. Jump elsewhere only if you want extras.</p>
       </header>
 
-      <div className="dash-grid">
-        <section className="dash-tile">
-          <div className="dash-visual" aria-hidden="true">
-            <div className="dash-card-stack">
-              <span />
-              <span />
-              <span />
-            </div>
-          </div>
-          <p className="dash-kicker">Games</p>
-          <h2>Flashcards from your games</h2>
-          <p className="dash-summary">
-            {stats ? (
-              due > 0 ? (
-                <>
-                  <strong>{due}</strong> due to review
-                  {total > 0 ? (
-                    <>
-                      {" "}
-                      · <strong>{total}</strong> in your library
-                    </>
-                  ) : null}
-                </>
-              ) : (
-                <>
-                  Morphy demo ready
-                  {total > 0 ? (
-                    <>
-                      {" "}
-                      · <strong>{total}</strong> cards
-                    </>
-                  ) : null}
-                  . Import when you want personal moments.
-                </>
-              )
-            ) : (
-              <>Loading your library…</>
-            )}
+      <section className="session-strip" aria-label="Today’s lesson">
+        <div className="session-copy">
+          <p className="guided-kicker">Guided path · {SAMPLE_PATH.title}</p>
+          <p className="guided-step">
+            {guided.isComplete ? "Path complete" : `Step ${stepNum} of ${stepTotal}`}
           </p>
-          <div className="dash-actions">
-            <Link className="home-cta home-cta-primary" to="/cards/review">
-              {due > 0 ? "Review due" : "Start review"}
-            </Link>
-            <Link className="home-cta" to="/cards/browse">
-              Open library
-            </Link>
+          <div
+            className="session-progress"
+            role="progressbar"
+            aria-valuenow={guided.doneIds.size}
+            aria-valuemin={0}
+            aria-valuemax={stepTotal}
+            aria-label="Path progress"
+          >
+            <span style={{ width: `${guided.isComplete ? 100 : progressPct}%` }} />
           </div>
-        </section>
 
-        <section className="dash-tile">
-          <div className="dash-visual" aria-hidden="true">
-            <div className="dash-board-grid" />
-          </div>
-          <p className="dash-kicker">Puzzles</p>
-          <h2>Solve tactics</h2>
-          <p className="dash-summary">
-            {puzzleCount != null ? (
-              <>
-                <strong>{puzzleCount}</strong> tactics ready
-              </>
-            ) : (
-              <>Tactics ready</>
-            )}{" "}
-            · Pick a weak pattern above, or open the full set.
-          </p>
-          <div className="dash-actions">
-            <Link className="home-cta home-cta-primary" to="/puzzles">
-              Solve puzzles
-            </Link>
-            {trainThemes[0] ? (
-              <Link
-                className="home-cta"
-                to={`/puzzles?theme=${encodeURIComponent(trainThemes[0].tag)}`}
-              >
-                {trainThemes[0].title}
-              </Link>
-            ) : null}
-          </div>
-        </section>
-      </div>
+          {guided.isComplete ? (
+            <>
+              <h2 className="guided-title">Nice work</h2>
+              <p className="guided-why">
+                You finished this path. Restart for another pass, or jump to optional practice below.
+              </p>
+              <div className="guided-actions">
+                <button
+                  type="button"
+                  className="home-cta home-cta-primary"
+                  onClick={() => {
+                    restartProgress(SAMPLE_PATH);
+                    setPathTick((n) => n + 1);
+                  }}
+                >
+                  Restart path
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="guided-chapter">{guided.topic.chapter}</p>
+              <h2 className="guided-title">{guided.topic.title}</h2>
+              <p className="guided-why">{guided.topic.why}</p>
+              {session && (
+                <p className="session-meta">
+                  ~{session.minutes} min · {session.detail}
+                </p>
+              )}
+              <div className="guided-actions">
+                <Link
+                  className="home-cta home-cta-primary"
+                  to={topicHref(guided.topic.action)}
+                  onClick={() => {
+                    markTopicOpened(guided.topic.id);
+                    setPathTick((n) => n + 1);
+                  }}
+                >
+                  {continueLabel(guided.topic)}
+                </Link>
+                {!drillIsSequence && (
+                  <button
+                    type="button"
+                    className="home-cta"
+                    disabled={!canMarkDone}
+                    title={
+                      canMarkDone
+                        ? undefined
+                        : "Open the drill first, then mark this step done"
+                    }
+                    onClick={() => {
+                      if (!canMarkDone) return;
+                      advanceProgress(SAMPLE_PATH);
+                      setPathTick((n) => n + 1);
+                    }}
+                  >
+                    Mark step done
+                  </button>
+                )}
+              </div>
+              <p className="guided-hint">
+                {drillIsSequence
+                  ? "You’ll play a short set of puzzles. When you finish, the next lesson unlocks here."
+                  : canMarkDone
+                    ? "Back from the drill? Mark this step done to unlock the next one."
+                    : "Open the drill, then come back and mark the step done."}
+              </p>
+              <details className="guided-details">
+                <summary>Show full path</summary>
+                <ol className="guided-checklist" aria-label="Path topics">
+                  {SAMPLE_PATH.topics.map((topic, i) => {
+                    const done = guided.doneIds.has(topic.id);
+                    const current = i === guided.index;
+                    return (
+                      <li
+                        key={topic.id}
+                        className={done ? "is-done" : current ? "is-current" : "is-upcoming"}
+                      >
+                        <span className="guided-check-mark" aria-hidden="true">
+                          {done ? "✓" : current ? "●" : "○"}
+                        </span>
+                        <span className="guided-check-label">{topic.title}</span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </details>
+            </>
+          )}
+        </div>
+
+        <div className="session-preview" aria-hidden={session?.previewFen ? undefined : true}>
+          {session?.previewFen ? (
+            <>
+              <ChessBoard fen={session.previewFen} boardWidth={220} arePiecesDraggable={false} />
+              <p className="session-preview-caption">First position in this set</p>
+            </>
+          ) : (
+            <div className="session-preview-empty">
+              <p className="session-preview-kicker">This step</p>
+              <p>
+                {guided.isComplete
+                  ? "Path complete"
+                  : guided.topic.action.type === "review"
+                    ? "Card review — flip, then rate how well you remembered."
+                    : guided.topic.action.type === "practice"
+                      ? "Find the move on positions from your games."
+                      : "Open the drill to begin."}
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="jump-row" aria-label="Or jump to">
+        <p className="jump-kicker">Or jump to</p>
+        <div className="jump-grid">
+          <Link className="jump-card" to="/cards/review">
+            <span className="jump-card-title">Review cards</span>
+            <span className="jump-card-meta">
+              {due > 0 ? `${due} waiting` : "Spaced cards from your games"}
+            </span>
+          </Link>
+          <Link className="jump-card" to="/cards/practice">
+            <span className="jump-card-title">Find the move</span>
+            <span className="jump-card-meta">
+              {dueImprove > 0 ? `${dueImprove} ready` : "Play the move yourself"}
+            </span>
+          </Link>
+          <Link className="jump-card" to="/puzzles">
+            <span className="jump-card-title">Free puzzles</span>
+            <span className="jump-card-meta">
+              {puzzleCount != null ? `${puzzleCount} tactics` : "Browse by theme"}
+            </span>
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }

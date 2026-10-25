@@ -1,6 +1,7 @@
 import { Chess } from "chess.js";
 import type { Card } from "../api";
 import { flipFen, flipUci } from "./flip";
+import { isPuzzleWorthy } from "./puzzleFilter";
 
 export type RelaxedGoal = "mate" | "win_material" | "win" | "draw";
 
@@ -76,6 +77,7 @@ function inferGoal(tags: string[]): RelaxedGoal {
 export function cardToPuzzle(card: Card): RelaxedPuzzle | null {
   const best = (card.best_line ?? []).filter((u) => u && u.length >= 4);
   if (!best.length) return null;
+  if (!isPuzzleWorthy(card)) return null;
 
   const originalFen = card.fen;
   let fen = card.fen;

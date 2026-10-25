@@ -73,18 +73,19 @@ export function ReviewStudyPage() {
     );
   }
 
-  const backTo = "/cards/browse";
-
   return (
     <div className="page study-page">
       <header className="topbar">
         <div>
-          <Link className="back" to={backTo}>
-            ← Library
+          <Link className="back" to="/">
+            ← Desk
           </Link>
-          <p className="brand">Game Review Cards</p>
+          <p className="brand">Games · Review</p>
           <h1>{cardId ? "Card" : deckTitle ? `Review · ${deckTitle}` : "Review"}</h1>
-          <p className="lede">Click the card to flip it. My move and Best move show the move on the board.</p>
+          <p className="lede">
+            Flip the card, check the answer, then rate how well you remembered (Missed / Partly / Got it). That
+            schedules when this card comes back.
+          </p>
         </div>
       </header>
 
@@ -97,7 +98,7 @@ export function ReviewStudyPage() {
             {cardId
               ? "That card is no longer available."
               : finished
-                ? "Go through them again whenever you want. The same cards stay in the pile."
+                ? "Graded cards are scheduled for later. Come back when they're due again."
                 : tag
                   ? `No cards in this deck right now. Pick another deck, or browse the full pile.`
                   : "No review cards are waiting right now. Add games, or come back when some are due."}

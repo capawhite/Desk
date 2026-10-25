@@ -99,7 +99,7 @@ def analyze_fen(
         lines.append(
             PvLine(
                 rank=i + 1,
-                uci=[m.uci() for m in pv[:8]],
+                uci=[m.uci() for m in pv[:16]],
                 score_cp=cp,
                 score_mate=mate,
             )

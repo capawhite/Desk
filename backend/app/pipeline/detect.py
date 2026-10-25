@@ -12,7 +12,11 @@ from app.engine.stockfish import FenAnalysis, PvLine
 from app.pipeline.winpct import score_to_winpct, severity_from_loss
 
 # Second line must trail by this many win% points to count as a real choice.
-CLEAR_CHOICE_GAP = 6.0
+# Was 6 (far looser than Lichess puzzler's ~0.7 win_chances gap); 12 cuts
+# ambiguous "excellents" while still allowing study finds.
+CLEAR_CHOICE_GAP = 12.0
+# Keep enough PV plies for mate-in-3 / short combinations (engine may return more).
+MAX_BEST_LINE_PLIES = 12
 # Already winning outright: a sacrifice here is not brilliant.
 BRILLIANT_MAX_BEFORE = 90.0
 # After a sound sacrifice the position should still be playable.
@@ -213,16 +217,20 @@ def build_moment(
         # A move that leaves you winning is still worth a positive card.
         if w_played > max_after_played:
             return None
-        # Only drop low-findability inaccuracies; keep mistakes/blunders for study.
-        if find_s < min_findability and sev == "inaccuracy":
+        # Drop low-findability inaccuracies and soft mistakes (ambiguous / hanging
+        # freebies). Keep blunders for study even when several moves look bad.
+        if find_s < min_findability and sev in ("inaccuracy", "mistake"):
             return None
 
     move_number = ply // 2 + 1
     side = "w" if board.turn == chess.WHITE else "b"
-    best_line = best.uci[:6]
-    # Truncate early on mate in PV scores
-    if best.score_mate is not None and abs(best.score_mate) <= 3:
-        best_line = best.uci[: max(1, abs(best.score_mate) * 2)]
+    # Keep enough PV for multi-move tactics / mate-in-N (engine may return more).
+    best_line = best.uci[:MAX_BEST_LINE_PLIES]
+    if best.score_mate is not None and best.score_mate > 0:
+        need = max(2, abs(best.score_mate) * 2)
+        best_line = best.uci[: min(MAX_BEST_LINE_PLIES, need)]
+    elif best.score_mate is not None and abs(best.score_mate) <= 5:
+        best_line = best.uci[: min(MAX_BEST_LINE_PLIES, max(6, abs(best.score_mate) * 2))]
 
     return KeyMoment(
         fen=board.fen(),

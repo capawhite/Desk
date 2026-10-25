@@ -77,8 +77,11 @@ def get_stats(request: Request):
         due_at = _as_utc(c.due_at)
         due = due_at is None or due_at <= now
         if due:
-            due_review += 1
-            due_improve += 1
+            preferred = c.preferred_mode or "review"
+            if preferred == "review":
+                due_review += 1
+            elif preferred == "improve":
+                due_improve += 1
         tags = json.loads(c.tags_json or "[]")
         rep = c.repeated_mistake_count or 0
         total_rep_events += rep

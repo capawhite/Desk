@@ -13,6 +13,9 @@ from app.scheduler import Grade, apply_grade
 
 router = APIRouter(prefix="/v1/study", tags=["study"])
 
+# Consecutive Got it grades in Review before the card prefers Improve (PLAN default).
+REVIEW_GRADUATE_AFTER = 2
+
 
 class GradeIn(BaseModel):
     grade: Grade
@@ -71,6 +74,11 @@ def list_due(
             continue
         if tag and tag not in json.loads(card.tags_json or "[]"):
             continue
+        preferred = card.preferred_mode or "review"
+        if mode == "review" and preferred != "review":
+            continue
+        if mode == "improve" and preferred != "improve":
+            continue
         rows.append(card)
     rows.sort(key=lambda card: (_due_at(card), card.created_at or _due_at(card)))
     data = [_card_out(c) for c in rows[:limit]]
@@ -87,6 +95,18 @@ def grade_card(card_id: str, body: GradeIn, request: Request):
         text = body.annotation_text.strip()
         c.annotation_text = text or None
     apply_grade(c, body.grade)
+    preferred = c.preferred_mode or "review"
+    if body.grade == Grade.got_it:
+        c.successful_reviews = int(c.successful_reviews or 0) + 1
+        if preferred == "review" and c.successful_reviews >= REVIEW_GRADUATE_AFTER:
+            c.preferred_mode = "improve"
+    else:
+        c.successful_reviews = 0
+    # Older in-memory cards may lack NOT NULL int defaults; coerce before upsert.
+    c.successful_reviews = int(c.successful_reviews or 0)
+    c.repeated_mistake_count = int(c.repeated_mistake_count or 0)
+    c.reps = int(c.reps or 0)
+    c.lapses = int(c.lapses or 0)
     catalog.persist(sid, c)
     return GradeOut(
         card=_card_out(c),

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChessBoard } from "./ChessBoard";
 import { FlashCard } from "./FlashCard";
-import { patchCard, type Card } from "../lib/api";
+import { gradeCard, patchCard, type Card, type Grade } from "../lib/api";
 import { cardToPuzzle, encodePuzzlePayload, PUZZLE_HANDOFF_KEY } from "../lib/puzzle/cardToPuzzle";
 import { fenAfterUci, uciLineToSan, uciToArrow } from "../lib/uci";
 
@@ -11,6 +11,12 @@ type Reveal = "played" | "best";
 
 const PLAYED_ARROW = "rgba(255, 143, 122, 0.95)";
 const BEST_ARROW = "rgba(212, 168, 92, 0.95)";
+
+const GRADE_BUTTONS: Array<{ grade: Grade; label: string; className: string }> = [
+  { grade: "missed", label: "Missed", className: "grade-missed" },
+  { grade: "partly", label: "Partly", className: "grade-partly" },
+  { grade: "got_it", label: "Got it", className: "grade-got" },
+];
 
 type Props = {
   card: Card;
@@ -25,12 +31,19 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
   const [ply, setPly] = useState(0);
   const [annotation, setAnnotation] = useState(card.annotation_text ?? "");
   const [handoffError, setHandoffError] = useState<string | null>(null);
+  const [grading, setGrading] = useState(false);
+  const [gradeError, setGradeError] = useState<string | null>(null);
 
   function practiceInRelaxed() {
     setHandoffError(null);
     const puzzle = cardToPuzzle(card);
     if (!puzzle) {
-      setHandoffError("This card has no best line to practice.");
+      const hasLine = (card.best_line ?? []).some((u) => u && u.length >= 4);
+      setHandoffError(
+        hasLine
+          ? "This card is better as a flashcard — not a forced multi-move tactic."
+          : "This card has no best line to practice.",
+      );
       return;
     }
     sessionStorage.setItem(PUZZLE_HANDOFF_KEY, encodePuzzlePayload(puzzle));
@@ -43,7 +56,24 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
     setPly(0);
     setAnnotation(card.annotation_text ?? "");
     setHandoffError(null);
+    setGradeError(null);
+    setGrading(false);
   }, [card.id, card.annotation_text]);
+
+  async function submitGrade(grade: Grade) {
+    if (grading) return;
+    setGrading(true);
+    setGradeError(null);
+    try {
+      const note = annotation.trim();
+      await gradeCard(card.id, grade, note || undefined);
+      onNext?.();
+    } catch (e) {
+      setGradeError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setGrading(false);
+    }
+  }
 
   const orientation = card.side_to_move === "b" ? "black" : "white";
   const line = reveal === "played" ? card.played_line : reveal === "best" ? card.best_line : [];
@@ -190,25 +220,40 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
             Best move
           </button>
         </div>
+        <div className="grade-actions" role="group" aria-label="How well did you remember?">
+          {GRADE_BUTTONS.map((btn) => (
+            <button
+              key={btn.grade}
+              type="button"
+              className={btn.className}
+              disabled={grading}
+              onClick={() => void submitGrade(btn.grade)}
+            >
+              {btn.label}
+            </button>
+          ))}
+        </div>
         <div className="actions">
           <button type="button" className="ghost" onClick={() => setSide((current) => (current === "front" ? "back" : "front"))}>
             {side === "front" ? "Flip card" : "Flip to front"}
           </button>
           {onNext && (
-            <button type="button" onClick={onNext}>
-              Next card
+            <button type="button" className="ghost" disabled={grading} onClick={onNext}>
+              Skip
             </button>
           )}
           <button
             type="button"
             className="ghost"
             onClick={practiceInRelaxed}
-            disabled={!card.best_line?.length}
+            disabled={!card.best_line?.length || grading}
             title={card.best_line?.length ? "Solve this position in Puzzles" : "Needs a best line"}
           >
             Practice in Relaxed
           </button>
         </div>
+        {grading && <p className="hint grade-note">Saving…</p>}
+        {gradeError && <p className="error">{gradeError}</p>}
         {handoffError && <p className="error">{handoffError}</p>}
       </div>
     </>
