@@ -12,6 +12,7 @@ venv/
 node_modules/
 web/dist/
 web/node_modules/
+web/public/videos/*.mp4
 .DS_Store
 reference/
 *.log

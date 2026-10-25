@@ -1,0 +1,52 @@
+# Lesson board extractor (offline)
+
+Samples a lesson MP4, OCRs the on-screen digital board with [2d-chess-ocr](https://github.com/AndrewSpano/2d-chess-ocr) YOLO weights, and writes a draft `Lesson` JSON of **timed FEN snapshots** for the Desk Interactive Lesson Player.
+
+This is **not** a single game / PGN. Masterclass videos rewind and show variations; the player loads the latest `position` at video time `t`.
+
+## Setup
+
+```bash
+cd GameReviewCards
+source .venv/bin/activate
+pip install ultralytics opencv-python-headless python-chess huggingface_hub
+```
+
+Download the model once:
+
+```bash
+python - <<'PY'
+from huggingface_hub import hf_hub_download
+from pathlib import Path
+dest = Path("tools/lesson_extract/models")
+dest.mkdir(parents=True, exist_ok=True)
+path = hf_hub_download(
+    repo_id="AndrewSpano/2d-chess-ocr",
+    filename="yolo26m-finetuned.pt",
+    local_dir=dest,
+)
+print(path)
+PY
+```
+
+`vendor/chess_ocr_detection.py` is vendored from that project (FEN assembly).
+
+## Run
+
+```bash
+python tools/lesson_extract/extract_board.py \
+  --video web/public/videos/demo-lesson.mp4 \
+  --out tools/lesson_extract/out/lesson-illescas-001.json \
+  --start 750 --end 2400 --interval 1.0 \
+  --stable 2
+```
+
+Output events are `type: "position"` with `fen` and optional `lastMove` (UCI) when two consecutive snapshots differ by exactly one legal ply (arrow highlight only).
+
+## Wire into Desk
+
+Regenerate `web/src/lib/lesson/illescasLesson.ts` from the JSON (or copy events by hand) and keep the lesson registered in `getLesson()`.
+
+## Manual check
+
+Open `#/lessons/lesson-illescas-001`, scrub through the extracted window, and confirm the interactive board tracks the on-screen position through takebacks/variations (modulo OCR errors).

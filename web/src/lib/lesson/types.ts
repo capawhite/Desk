@@ -1,0 +1,61 @@
+/** Interactive video lesson — Desk-owned static content for M1. */
+
+export type BoardOrientation = "white" | "black";
+
+export type MoveEvent = {
+  id: string;
+  time: number;
+  type: "move";
+  move: string; // UCI
+};
+
+/**
+ * Absolute board snapshot at a video time (authoritative for variation-heavy lessons).
+ * Optional lastMove is highlight-only when consecutive snaps differ by one legal ply.
+ */
+export type PositionEvent = {
+  id: string;
+  time: number;
+  type: "position";
+  fen: string; // piece placement + side to move preferred; placement-only accepted
+  lastMove?: string; // UCI
+};
+
+export type ExerciseEvent = {
+  id: string;
+  time: number;
+  type: "exercise";
+  prompt: string;
+  solution: string; // UCI
+  explanation: string;
+  allowRetry?: boolean;
+};
+
+export type LessonEvent = MoveEvent | PositionEvent | ExerciseEvent;
+
+export type Lesson = {
+  id: string;
+  title: string;
+  description: string;
+  /** Path under public/, e.g. /videos/demo-lesson.mp4 — may be missing locally. */
+  videoUrl: string;
+  /** Synthetic scrubber length when the video file is absent (seconds). */
+  durationHintSec: number;
+  initialFen: string;
+  orientation: BoardOrientation;
+  events: LessonEvent[];
+};
+
+export type DemoPosition = {
+  fen: string;
+  /** UCI of the last demonstration move at or before `time`, if any. */
+  lastMoveUci: string | null;
+  /** Move events applied (time ascending). */
+  appliedMoves: string[];
+};
+
+export type AttemptResult = {
+  ok: boolean;
+  uci: string;
+  fenAfter: string | null;
+};

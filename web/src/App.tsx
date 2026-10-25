@@ -7,6 +7,7 @@ import { DecksPage } from "./pages/DecksPage";
 import { EditCardPage } from "./pages/EditCardPage";
 import { HomePage } from "./pages/HomePage";
 import { ImproveStudyPage } from "./pages/ImproveStudyPage";
+import { LessonPlayerPage } from "./pages/LessonPlayerPage";
 import { PuzzlesPage } from "./pages/PuzzlesPage";
 import { ReviewStudyPage } from "./pages/ReviewStudyPage";
 import { StatsPage } from "./pages/StatsPage";
@@ -26,6 +27,8 @@ export function App() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/puzzles" element={<PuzzlesPage />} />
+        <Route path="/lessons/:lessonId" element={<LessonPlayerPage />} />
+        <Route path="/lessons" element={<Navigate to="/lessons/lesson-illescas-001" replace />} />
         <Route path="/cards" element={<Navigate to="/cards/browse" replace />} />
         <Route path="/cards/upload" element={<UploadPage />} />
         <Route path="/cards/browse" element={<BrowserPage />} />

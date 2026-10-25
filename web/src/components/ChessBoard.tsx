@@ -14,6 +14,7 @@ type Props = {
   customArrows?: [string, string, string?][];
   animationDuration?: number;
   arePiecesDraggable?: boolean;
+  isDraggablePiece?: (args: { piece: string; sourceSquare: string }) => boolean;
   onPieceDrop?: (sourceSquare: string, targetSquare: string, piece: string) => boolean;
 };
 
@@ -26,6 +27,7 @@ export function ChessBoard({
   customArrows,
   animationDuration = 200,
   arePiecesDraggable = false,
+  isDraggablePiece,
   onPieceDrop,
 }: Props) {
   const arrows = useMemo(() => (customArrows ?? []) as Arrow[], [customArrows]);
@@ -35,6 +37,7 @@ export function ChessBoard({
       <ReactChessboard
         position={fen}
         arePiecesDraggable={arePiecesDraggable}
+        {...(isDraggablePiece ? { isDraggablePiece } : {})}
         onPieceDrop={onPieceDrop}
         boardWidth={boardWidth}
         boardOrientation={boardOrientation}

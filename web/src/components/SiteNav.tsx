@@ -5,11 +5,12 @@ const GAMES_TOOLS = [
   { to: "/cards/practice", label: "Find move", end: false },
   { to: "/cards/browse", label: "Library", end: true },
   { to: "/cards/upload", label: "Add", end: false },
+  { to: "/lessons/lesson-illescas-001", label: "Lessons", end: false },
 ];
 
 export function SiteNav() {
   const { pathname } = useLocation();
-  const inGames = pathname.startsWith("/cards");
+  const inGames = pathname.startsWith("/cards") || pathname.startsWith("/lessons");
   const inPuzzles = pathname === "/puzzles" || pathname.startsWith("/puzzles/");
 
   return (
