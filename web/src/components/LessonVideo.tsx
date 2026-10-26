@@ -109,7 +109,7 @@ export const LessonVideo = forwardRef<LessonVideoHandle, Props>(function LessonV
       <div className="lesson-video lesson-video-placeholder">
         <p className="lesson-video-placeholder-title">No lesson video file yet</p>
         <p className="lesson-video-placeholder-body">
-          Add an MP4 at <code>web/public/videos/demo-lesson.mp4</code> (served as <code>{src}</code>).
+          Add an MP4 under <code>web/public</code> (served as <code>{src}</code>).
           Until then, use the scrubber below to test board sync.
         </p>
         <label className="lesson-scrubber">
