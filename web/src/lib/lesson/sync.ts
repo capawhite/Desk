@@ -53,14 +53,16 @@ function loadFen(game: Chess, fen: string): boolean {
  * Demonstration board at video time `timeSec`.
  * If the lesson has any `position` events, sync is snapshot-primary (latest FEN ≤ t).
  * Otherwise fall back to applying `move` events in order (synthetic demos / exercises).
+ * `lesson.syncDelaySec` delays board updates relative to video clock (board after video).
  */
 export function demoPositionAt(lesson: Lesson, timeSec: number): DemoPosition {
+  const t = timeSec - (lesson.syncDelaySec ?? 0);
   const hasPositions = lesson.events.some((e) => e.type === "position");
   if (hasPositions) {
     const game = new Chess(lesson.initialFen);
     let last: string | null = null;
     for (const ev of sortedEvents(lesson.events)) {
-      if (ev.time > timeSec) break;
+      if (ev.time > t) break;
       if (ev.type !== "position") continue;
       if (!loadFen(game, ev.fen)) continue;
       last = ev.lastMove ?? null;
@@ -72,7 +74,7 @@ export function demoPositionAt(lesson: Lesson, timeSec: number): DemoPosition {
   const applied: string[] = [];
   let last: string | null = null;
   for (const ev of sortedEvents(lesson.events)) {
-    if (ev.time > timeSec) break;
+    if (ev.time > t) break;
     if (ev.type !== "move") continue;
     if (!applyUci(game, ev.move)) continue;
     applied.push(ev.move);

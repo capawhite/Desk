@@ -7,6 +7,8 @@ export const ILLESCAS_LESSON: Lesson = {
   description: "Board follows timed FEN snapshots from the on-screen digital board (variations OK). 10-minute clip (original 15:00–25:00). Offline OCR draft — review recommended.",
   videoUrl: "/videos/miguel_illescas_15_to_25_minutes.mp4",
   durationHintSec: 604,
+  /** Clip remap / OCR stamps lead the on-screen move by ~2s. */
+  syncDelaySec: 2,
   initialFen: "rnbqkb1r/pppp1ppp/4pn2/8/2P5/5N2/PP1PPPPP/RNBQKB1R w KQkq - 0 1",
   orientation: "white",
   events: [

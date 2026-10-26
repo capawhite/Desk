@@ -139,6 +139,7 @@ def extract(
   last_committed: str | None = None  # placement
   pending_key: str | None = None
   pending_hits = 0
+  pending_first_t: float | None = None  # first sample time of current pending streak
   last_fen_seen: str | None = None
   event_n = 0
 
@@ -181,6 +182,7 @@ def extract(
     if read is None:
       pending_key = None
       pending_hits = 0
+      pending_first_t = None
       if i % 30 == 0:
         print(f"  … t={t:.0f}s no board", flush=True)
       continue
@@ -191,6 +193,7 @@ def extract(
     if last_committed is not None and placement == last_committed:
       pending_key = None
       pending_hits = 0
+      pending_first_t = None
       continue
 
     if pending_key == placement:
@@ -198,13 +201,18 @@ def extract(
     else:
       pending_key = placement
       pending_hits = 1
+      pending_first_t = t
 
     if pending_hits < stable_needed:
       continue
 
-    commit(t, placement, board_conf)
+    # Stamp first detection of this streak (when on-screen board changed), not the
+    # confirming sample — runtime syncDelaySec can then add a small board lag.
+    stamp_t = pending_first_t if pending_first_t is not None else t
+    commit(stamp_t, placement, board_conf)
     pending_key = None
     pending_hits = 0
+    pending_first_t = None
 
   cap.release()
 

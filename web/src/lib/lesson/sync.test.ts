@@ -68,6 +68,26 @@ describe("demoPositionAt", () => {
     expect(afterWipe.lastMoveUci).toBeNull();
     expect(afterWipe.appliedMoves).toEqual([]);
   });
+
+  it("applies syncDelaySec so board lags video (event at 15 appears at video 17)", () => {
+    const delayed: Lesson = {
+      ...SAMPLE_LESSON,
+      id: "fen-delay",
+      syncDelaySec: 2,
+      events: [
+        {
+          id: "p1",
+          time: 15,
+          type: "position",
+          fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1",
+          lastMove: "e2e4",
+        },
+      ],
+    };
+    expect(demoPositionAt(delayed, 15).lastMoveUci).toBeNull();
+    expect(demoPositionAt(delayed, 16.9).lastMoveUci).toBeNull();
+    expect(demoPositionAt(delayed, 17).lastMoveUci).toBe("e2e4");
+  });
 });
 
 describe("exercises", () => {

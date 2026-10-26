@@ -41,6 +41,11 @@ export type Lesson = {
   videoUrl: string;
   /** Synthetic scrubber length when the video file is absent (seconds). */
   durationHintSec: number;
+  /**
+   * Seconds to wait after a stamped event before updating the demo board.
+   * Positive = board lags video (fixes early OCR / clip-remap stamps).
+   */
+  syncDelaySec?: number;
   initialFen: string;
   orientation: BoardOrientation;
   events: LessonEvent[];
