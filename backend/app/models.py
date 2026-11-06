@@ -107,3 +107,39 @@ class Card(Base):
     fsrs_card_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     last_review_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     repeated_mistake_count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class CorrespondenceGame(Base):
+    __tablename__ = "correspondence_games"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    white_name: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    black_name: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    white_token_hash: Mapped[str] = mapped_column(String(64))
+    black_token_hash: Mapped[str] = mapped_column(String(64))
+    invite_token_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    invite_claimed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    creator_seat: Mapped[str] = mapped_column(String(1))  # w | b
+    start_fen: Mapped[str] = mapped_column(Text, default="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
+    fen: Mapped[str] = mapped_column(Text)
+    pgn: Mapped[str] = mapped_column(Text, default="")
+    ply: Mapped[int] = mapped_column(Integer, default=0)
+    version: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(32), default="waiting_opponent")
+    result: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class CorrespondenceMove(Base):
+    __tablename__ = "correspondence_moves"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    game_id: Mapped[str] = mapped_column(String(40), index=True)
+    ply: Mapped[int] = mapped_column(Integer)
+    uci: Mapped[str] = mapped_column(String(8))
+    san: Mapped[str] = mapped_column(String(16))
+    fen_after: Mapped[str] = mapped_column(Text)
+    from_sq: Mapped[str] = mapped_column(String(2))
+    to_sq: Mapped[str] = mapped_column(String(2))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)

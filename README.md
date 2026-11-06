@@ -38,7 +38,43 @@ npm --prefix web run dev
 
 Open **http://localhost:5174/**
 
-Optional env: see [`.env.example`](./.env.example). Vite proxies `/v1` and `/health` to the API.
+Optional env: see [`.env.example`](./.env.example). Vite proxies `/v1`, `/health`, and `/play` to the API.
+
+### Play with a Friend (WhatsApp correspondence)
+
+1. Open **Play** in the nav (or `/#/play/new`).
+2. Choose color, optional names → **Start game** → **Challenge Friend on WhatsApp**.
+3. Friend opens the invite link, accepts, and plays on their turn.
+4. After each move, **Send Move via WhatsApp** shares a unique `/play/g/{id}/m/{ply}` URL with an Open Graph board image.
+
+Set `PUBLIC_BASE_URL` to your public origin (no trailing slash) so invite/move/OG image links are absolute. **WhatsApp will not generate link previews for localhost** — use a tunnel (e.g. ngrok/cloudflared) or a deployed host and point `PUBLIC_BASE_URL` at it.
+
+**Two-phone manual test**
+
+1. Phone A: create game → share invite via WhatsApp to Phone B.
+2. Phone B: open invite → accept → confirm same starting position.
+3. Whichever side moves first: play a legal move → send move link via WhatsApp.
+4. Confirm the preview image (when on a public URL) and that the other phone opens the **latest** position.
+5. Leave both apps, reopen days later via an old move link — preview stays historical; play view is current.
+6. Double-tap send / retry move must not duplicate plies.
+
+**Known limits:** WhatsApp previews are not guaranteed; `wa.me` only opens the composer (user must tap Send); possession of a private seat cookie/token controls that seat (no accounts); study/puzzle features are unchanged.
+
+### Article lessons (PDF)
+
+Open **http://localhost:5174/#/lessons** and choose **Caro-Kann Advance**. Click a move in the text to put it on the board; **Play vs computer** and **Analyze** work on that position (same board as the Illescas video lesson).
+
+Rebuild from a local PDF (kept out of git):
+
+```bash
+python tools/lesson_extract/extract_pdf.py \
+  --pdf /path/to/CaroKannAvance.pdf \
+  --out web/src/lib/lesson/caroAvanceLesson.json
+```
+
+Clases 1–3 are the polished interactive slice; later clases are included as drafts.
+
+**Listen** on an article lesson uses OpenAI TTS when `OPENAI_API_KEY` is set in the backend env (see [`.env.example`](./.env.example)); otherwise it falls back to the browser’s Spanish voice. Restart uvicorn after setting the key.
 
 ## Seed sample data
 
@@ -56,6 +92,8 @@ Username for samples: **DemoPlayer**. Files live in [`sample_data/`](./sample_da
 
 | Area | Features |
 | --- | --- |
+| Play | Correspondence vs a friend; WhatsApp share links + board OG thumbnails |
+| Lessons | Video (Illescas) and article/PDF (Caro-Kann Advance) with a shared play/analyze board |
 | Upload | PGN + username → background Stockfish MultiPV → key-moment cards |
 | Review | Centered flip flashcard; self-grade Missed / Partly / Got it (FSRS) |
 | Improve | Drag a move → `BEST` / `EQUIVALENT` / `REPEATED_MISTAKE` / `NEW_MOVE` |
@@ -72,7 +110,7 @@ source .venv/bin/activate
 cd backend && pytest
 ```
 
-Covers win% conversion, key-moment detection, Improve classification (best/repeated), PGN ingest (variants/username), and tagging.
+Covers win% conversion, key-moment detection, Improve classification (best/repeated), PGN ingest (variants/username), tagging, and correspondence play (claim, turns, versioning, board PNG/OG).
 
 ## Verify M7
 

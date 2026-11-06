@@ -26,3 +26,14 @@ MAX_WINPCT_AFTER_PLAYED = float(os.getenv("MAX_WINPCT_AFTER_PLAYED", "90"))
 # Raised so soft hanging-piece "mistakes" without a clear only-move are dropped.
 MIN_FINDABILITY = float(os.getenv("MIN_FINDABILITY", "0.22"))
 EQUIVALENT_WINPCT_DELTA = float(os.getenv("EQUIVALENT_WINPCT_DELTA", "3"))
+# Absolute origin for WhatsApp OG / invite / move share URLs (no trailing slash).
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1:8100").rstrip("/")
+
+# Article-lesson voice (OpenAI TTS). Empty key → /v1/tts returns 503; UI falls back to browser speech.
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
+OPENAI_TTS_MODEL = os.getenv("OPENAI_TTS_MODEL", "gpt-4o-mini-tts").strip() or "gpt-4o-mini-tts"
+OPENAI_TTS_VOICE = os.getenv("OPENAI_TTS_VOICE", "cedar").strip() or "cedar"
+OPENAI_TTS_INSTRUCTIONS = os.getenv(
+    "OPENAI_TTS_INSTRUCTIONS",
+    "Speak clear Castilian Spanish for a chess lesson. Pronounce moves naturally; keep a calm teaching pace.",
+).strip()

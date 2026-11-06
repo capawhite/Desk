@@ -1,4 +1,27 @@
-# Lesson board extractor (offline)
+# Lesson extractors (offline)
+
+## PDF / article lessons
+
+Turn an EDAMI-style annotated PDF into an `ArticleLesson` JSON (chapters, clickable Spanish SAN, FEN per ply).
+
+```bash
+source .venv/bin/activate
+python tools/lesson_extract/extract_pdf.py \
+  --pdf /path/to/CaroKannAvance.pdf \
+  --out web/src/lib/lesson/caroAvanceLesson.json
+```
+
+macOS PDFKit dumps text (works on copy-restricted files). Diagram OCR is optional; legal SAN is the source of truth for FEN. Clases 1–3 are treated as polished; later clases are flagged `draft`.
+
+Parser tests:
+
+```bash
+cd tools/lesson_extract && python -m pytest test_parse_annotated.py -q
+```
+
+Keep source PDFs out of git (same as lesson videos).
+
+## Video board extractor
 
 Samples a lesson MP4, OCRs the on-screen digital board with [2d-chess-ocr](https://github.com/AndrewSpano/2d-chess-ocr) YOLO weights, and writes a draft `Lesson` JSON of **timed FEN snapshots** for the Desk Interactive Lesson Player.
 

@@ -214,6 +214,10 @@ export function HomePage() {
       <section className="jump-row" aria-label="Or jump to">
         <p className="jump-kicker">Or jump to</p>
         <div className="jump-grid">
+          <Link className="jump-card" to="/play/new">
+            <span className="jump-card-title">Play with a Friend</span>
+            <span className="jump-card-meta">Correspondence chess over WhatsApp</span>
+          </Link>
           <Link className="jump-card" to="/cards/review">
             <span className="jump-card-title">Review cards</span>
             <span className="jump-card-meta">

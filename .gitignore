@@ -16,6 +16,7 @@ web/public/videos/*.mp4
 !web/public/videos/miguel_illescas_15_to_25_minutes.mp4
 .DS_Store
 reference/
+tools/lesson_extract/out/
 *.log
 .coverage
 htmlcov/

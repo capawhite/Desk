@@ -18,8 +18,10 @@ from app.api.cards import router as cards_router
 from app.api.decks import router as decks_router
 from app.api.evaluate import router as evaluate_router
 from app.api.jobs import router as jobs_router
+from app.api.play import router as play_router
 from app.api.stats import router as stats_router
 from app.api.study import router as study_router
+from app.api.tts import router as tts_router
 from app.db import init_db
 from app.engine.stockfish import engine_available
 from app.tagging.backfill import backfill_motif_tags
@@ -64,6 +66,8 @@ app.include_router(study_router)
 app.include_router(evaluate_router)
 app.include_router(decks_router)
 app.include_router(stats_router)
+app.include_router(play_router)
+app.include_router(tts_router)
 
 _DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
 if (_DIST / "assets").is_dir():

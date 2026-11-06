@@ -1,16 +1,19 @@
 import { NavLink, useLocation } from "react-router-dom";
 
 const GAMES_TOOLS = [
+  { to: "/play/new", label: "Play friend", end: false },
   { to: "/cards/review", label: "Review", end: false },
   { to: "/cards/practice", label: "Find move", end: false },
   { to: "/cards/browse", label: "Library", end: true },
   { to: "/cards/upload", label: "Add", end: false },
-  { to: "/lessons/lesson-illescas-001", label: "Lessons", end: false },
+  { to: "/lessons", label: "Lessons", end: false },
 ];
 
 export function SiteNav() {
   const { pathname } = useLocation();
-  const inGames = pathname.startsWith("/cards") || pathname.startsWith("/lessons");
+  const inPlay = pathname.startsWith("/play");
+  const inGames =
+    pathname.startsWith("/cards") || pathname.startsWith("/lessons") || inPlay;
   const inPuzzles = pathname === "/puzzles" || pathname.startsWith("/puzzles/");
 
   return (
@@ -21,8 +24,14 @@ export function SiteNav() {
         </NavLink>
         <div className="site-mode-links" role="navigation" aria-label="Modes">
           <NavLink
+            to="/play/new"
+            className={() => `site-mode${inPlay ? " is-active" : ""}`}
+          >
+            Play
+          </NavLink>
+          <NavLink
             to="/cards/browse"
-            className={() => `site-mode${inGames ? " is-active" : ""}`}
+            className={() => `site-mode${inGames && !inPlay ? " is-active" : ""}`}
           >
             Games
           </NavLink>

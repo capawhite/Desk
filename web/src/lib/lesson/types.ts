@@ -64,3 +64,71 @@ export type AttemptResult = {
   uci: string;
   fenAfter: string | null;
 };
+
+/** Clickable ply in an article lesson (PGN tree node with stored FEN). */
+export type ArticleMoveNode = {
+  id: string;
+  san: string;
+  uci: string;
+  fenAfter: string;
+  parentId: string | null;
+  children: string[];
+  comment?: string;
+  ply: number;
+};
+
+export type ArticleInline =
+  | { type: "text"; text: string }
+  | { type: "move"; nodeId: string }
+  | { type: "result"; text: string };
+
+export type ArticleProseBlock = {
+  type: "prose";
+  id: string;
+  inlines: ArticleInline[];
+};
+
+export type ArticleGameBlock = {
+  type: "game";
+  id: string;
+  white: string;
+  black: string;
+  event?: string;
+  result?: string;
+  startFen: string;
+  nodes: Record<string, ArticleMoveNode>;
+  mainline: string[];
+  body: ArticleInline[];
+  needsReview?: boolean;
+};
+
+export type ArticlePositionBlock = {
+  type: "position";
+  id: string;
+  fen: string;
+  caption?: string;
+  lastMoveUci?: string;
+  nodes?: Record<string, ArticleMoveNode>;
+  mainline?: string[];
+  body?: ArticleInline[];
+  needsReview?: boolean;
+};
+
+export type ArticleBlock = ArticleProseBlock | ArticleGameBlock | ArticlePositionBlock;
+
+export type ArticleChapter = {
+  id: string;
+  number: number;
+  title: string;
+  blocks: ArticleBlock[];
+  draft?: boolean;
+};
+
+export type ArticleLesson = {
+  id: string;
+  title: string;
+  description: string;
+  orientation: BoardOrientation;
+  initialFen: string;
+  chapters: ArticleChapter[];
+};
