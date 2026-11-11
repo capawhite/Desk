@@ -22,3 +22,7 @@ tools/lesson_extract/out/
 *.log
 .coverage
 htmlcov/
+# Local cook / import scratch (regenerate via scripts/)
+data/chess_com_games_*.pgn
+data/morphy_cook_checkpoint.json
+data/morphy_cooked_puzzles.json

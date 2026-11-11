@@ -49,7 +49,7 @@ export function CreateCardPage() {
           <Link className="back" to="/cards/browse">
             ← Library
           </Link>
-          <p className="brand">Game Review Cards</p>
+          <p className="brand">Desk</p>
           <h1>Create card</h1>
           <p className="lede">
             Manually add a position with the move you played and the best line. It lasts until you close

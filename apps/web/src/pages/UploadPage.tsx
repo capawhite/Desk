@@ -101,7 +101,7 @@ export function UploadPage() {
           <Link className="back" to="/cards/browse">
             ← Library
           </Link>
-          <p className="brand">Game Review Cards</p>
+          <p className="brand">Desk</p>
           <h1>Add games</h1>
           <p className="lede">
             Import your {lichessGames} latest Lichess games, or paste a PGN. We analyze only the moves

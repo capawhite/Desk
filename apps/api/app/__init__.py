@@ -1,1 +1,1 @@
-"""Game Review Cards backend."""
+"""Desk API."""

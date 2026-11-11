@@ -204,7 +204,7 @@ export function ImproveStudyPage() {
           <Link className="back" to="/cards/browse">
             ← Library
           </Link>
-          <p className="brand">Game Review Cards</p>
+          <p className="brand">Desk</p>
           <h1>{deckTitle ? `Find the move · ${deckTitle}` : "Find the move"}</h1>
           <p className="lede">Play the best move in the position.</p>
         </div>

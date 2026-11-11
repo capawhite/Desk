@@ -29,7 +29,7 @@ export function StatsPage() {
           <Link className="back" to="/">
             ← Home
           </Link>
-          <p className="brand">Game Review Cards</p>
+          <p className="brand">Desk</p>
           <h1>Stats</h1>
           <p className="lede">Due counts, tags, and repeated mistakes.</p>
         </div>

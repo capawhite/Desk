@@ -42,7 +42,7 @@ export function DecksPage() {
           <Link className="back" to="/">
             ← Home
           </Link>
-          <p className="brand">Game Review Cards</p>
+          <p className="brand">Desk</p>
           <h1>Practice decks</h1>
           <p className="lede">Pick a theme. Review the ideas, or play the best move.</p>
         </div>
