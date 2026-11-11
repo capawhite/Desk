@@ -1,0 +1,24 @@
+[
+  {
+    "id": "black-back-rank",
+    "start_fen": "4r1k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1",
+    "goal": "mate",
+    "rating": 600,
+    "themes": ["mate", "backRankMate"],
+    "tree": [
+      {
+        "uci": "e8e1",
+        "san": "Re1#",
+        "is_solution": true,
+        "comment": "Black mates on the back rank.",
+        "children": []
+      }
+    ],
+    "original_fen": "4r1k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1",
+    "was_flipped": false,
+    "source": {
+      "name": "fixture",
+      "id": "black-back-rank"
+    }
+  }
+]

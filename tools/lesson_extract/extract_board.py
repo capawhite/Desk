@@ -7,7 +7,7 @@ Masterclass videos rewind / wipe / show variations — so we never force a PGN.
 Optional `lastMove` is set only when two consecutive snapshots differ by exactly
 one legal UCI (for board arrows).
 
-Requires (GameReviewCards .venv):
+Requires (Desk .venv):
   pip install ultralytics opencv-python-headless python-chess
 
 Model (once):

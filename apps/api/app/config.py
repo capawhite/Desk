@@ -1,0 +1,39 @@
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]  # apps/api/app -> repo root
+# Prefer Render persistent disk when present, else repo data/.
+_DEFAULT_DATA = Path("/var/data") if Path("/var/data").is_dir() else (ROOT / "data")
+DATA_DIR = Path(os.getenv("DATA_DIR", str(_DEFAULT_DATA)))
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+HOST = os.getenv("HOST", "127.0.0.1")
+PORT = int(os.getenv("PORT", "8100"))
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{DATA_DIR / 'grc.db'}")
+STOCKFISH_PATH = os.getenv("STOCKFISH_PATH", "stockfish")
+# Longer searches cut false one-movers / wrong PVs (was 500ms demo default).
+ENGINE_MOVETIME_MS = int(os.getenv("ENGINE_MOVETIME_MS", "1500"))
+ENGINE_MULTIPV = int(os.getenv("ENGINE_MULTIPV", "3"))
+CARDS_PER_GAME = int(os.getenv("CARDS_PER_GAME", "8"))
+MAX_LICHESS_GAMES = int(os.getenv("MAX_LICHESS_GAMES", "30"))
+MAX_PERSONAL_CARDS = int(os.getenv("MAX_PERSONAL_CARDS", "400"))
+MAX_IMPORTS_PER_DAY = int(os.getenv("MAX_IMPORTS_PER_DAY", "3"))
+# Match Lichess download cap; reject oversized paste/upload PGNs.
+MAX_PGN_BYTES = int(os.getenv("MAX_PGN_BYTES", "2000000"))
+MIN_CARD_SEVERITY = os.getenv("MIN_CARD_SEVERITY", "mistake")  # inaccuracy|mistake|blunder
+MIN_WINPCT_BEFORE = float(os.getenv("MIN_WINPCT_BEFORE", "10"))
+MAX_WINPCT_AFTER_PLAYED = float(os.getenv("MAX_WINPCT_AFTER_PLAYED", "90"))
+# Raised so soft hanging-piece "mistakes" without a clear only-move are dropped.
+MIN_FINDABILITY = float(os.getenv("MIN_FINDABILITY", "0.22"))
+EQUIVALENT_WINPCT_DELTA = float(os.getenv("EQUIVALENT_WINPCT_DELTA", "3"))
+# Absolute origin for WhatsApp OG / invite / move share URLs (no trailing slash).
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1:8100").rstrip("/")
+
+# Article-lesson voice (OpenAI TTS). Empty key → /v1/tts returns 503; UI falls back to browser speech.
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
+OPENAI_TTS_MODEL = os.getenv("OPENAI_TTS_MODEL", "gpt-4o-mini-tts").strip() or "gpt-4o-mini-tts"
+OPENAI_TTS_VOICE = os.getenv("OPENAI_TTS_VOICE", "cedar").strip() or "cedar"
+OPENAI_TTS_INSTRUCTIONS = os.getenv(
+    "OPENAI_TTS_INSTRUCTIONS",
+    "Speak clear Castilian Spanish for a chess lesson. Pronounce moves naturally; keep a calm teaching pace.",
+).strip()

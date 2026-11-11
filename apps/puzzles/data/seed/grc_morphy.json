@@ -1,0 +1,1038 @@
+[
+  {
+    "id": "grc-cook_001",
+    "start_fen": "rnbk1bBr/pp6/2p4p/2qp4/5pQP/2N5/PPPP2P1/R1BKR3 w - - 0 14",
+    "original_fen": "rnbk1bBr/pp6/2p4p/2qp4/5pQP/2N5/PPPP2P1/R1BKR3 w - - 0 14",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1600,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g3_p26",
+      "event": "New Orleans",
+      "white": "Morphy, Paul",
+      "black": "Rousseau, Eugene"
+    },
+    "tree": [
+      {
+        "uci": "e1e8",
+        "san": "Re8+",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "d8e8",
+            "san": "Kxe8",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "g4c8",
+                "san": "Qxc8+",
+                "is_solution": true,
+                "children": [
+                  {
+                    "uci": "e8e7",
+                    "san": "Ke7",
+                    "is_solution": true,
+                    "children": [
+                      {
+                        "uci": "c3d5",
+                        "san": "Nxd5+",
+                        "is_solution": true,
+                        "children": [
+                          {
+                            "uci": "c5d5",
+                            "san": "Qxd5",
+                            "is_solution": true,
+                            "children": [
+                              {
+                                "uci": "g8d5",
+                                "san": "Bxd5",
+                                "is_solution": true,
+                                "children": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_002",
+    "start_fen": "r1bn1q1r/pp2kp2/1b1N1p1p/1p2p3/1P2P3/2PQ4/P4PPP/RN3RK1 w - - 0 16",
+    "original_fen": "r1bn1q1r/pp2kp2/1b1N1p1p/1p2p3/1P2P3/2PQ4/P4PPP/RN3RK1 w - - 0 16",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1280,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g29_p30",
+      "event": "New Orleans",
+      "white": "Morphy, Paul",
+      "black": "Morphy, Ernest"
+    },
+    "tree": [
+      {
+        "uci": "d6c8",
+        "san": "Nxc8+",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "a8c8",
+            "san": "Rxc8",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "f1d1",
+                "san": "Rd1",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_003",
+    "start_fen": "rn3rk1/pp3p1p/2pqbB2/3B3Q/1P6/8/P1P2bPP/R3R1K1 w - - 0 17",
+    "original_fen": "rn3rk1/pp3p1p/2pqbB2/3B3Q/1P6/8/P1P2bPP/R3R1K1 w - - 0 17",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1280,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g56_p32",
+      "event": "Birmingham sim",
+      "white": "Morphy, Paul",
+      "black": "Freeman, J."
+    },
+    "tree": [
+      {
+        "uci": "g1h1",
+        "san": "Kh1",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "d6f4",
+            "san": "Qf4",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "e1e6",
+                "san": "Rxe6",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_004",
+    "start_fen": "5rk1/p1r5/1p2p1pp/4Ppq1/3PQ1Pn/3B1P2/PP2NK1P/6R1 w - f6 0 30",
+    "original_fen": "5rk1/p1r5/1p2p1pp/4Ppq1/3PQ1Pn/3B1P2/PP2NK1P/6R1 w - f6 0 30",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1280,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g60_p58",
+      "event": "London",
+      "white": "Morphy, Paul",
+      "black": "John, Walter"
+    },
+    "tree": [
+      {
+        "uci": "g4f5",
+        "san": "gxf5",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "g5f5",
+            "san": "Qxf5",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "e4f5",
+                "san": "Qxf5",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_005",
+    "start_fen": "r4k2/ppp1bnrp/q7/3B1P1Q/1P2p3/2P1B3/P1P3PP/5RK1 w - - 1 25",
+    "original_fen": "r4k2/ppp1bnrp/q7/3B1P1Q/1P2p3/2P1B3/P1P3PP/5RK1 w - - 1 25",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1280,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g76_p48",
+      "event": "London m1",
+      "white": "Morphy, Paul",
+      "black": "Barnes, Thomas Wilson"
+    },
+    "tree": [
+      {
+        "uci": "f5f6",
+        "san": "f6",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "e7f6",
+            "san": "Bxf6",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "b4b5",
+                "san": "b5",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_006",
+    "start_fen": "3r2k1/ppp1qpp1/8/4b2b/2N1P2P/1BP1Q3/PK6/7R w - - 0 28",
+    "original_fen": "3r2k1/ppp1qpp1/8/4b2b/2N1P2P/1BP1Q3/PK6/7R w - - 0 28",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1280,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g78_p54",
+      "event": "London m1",
+      "white": "Morphy, Paul",
+      "black": "Barnes, Thomas Wilson"
+    },
+    "tree": [
+      {
+        "uci": "e3g5",
+        "san": "Qg5",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "e7g5",
+            "san": "Qxg5",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "h4g5",
+                "san": "hxg5",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_007",
+    "start_fen": "7r/p6r/1pb1k2B/2p1n1p1/4P3/4K3/PPPRB3/3R4 w - - 0 38",
+    "original_fen": "7r/p6r/1pb1k2B/2p1n1p1/4P3/4K3/PPPRB3/3R4 w - - 0 38",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1360,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g82_p74",
+      "event": "London m3",
+      "white": "Boden, Samuel Standige",
+      "black": "Morphy, Paul"
+    },
+    "tree": [
+      {
+        "uci": "d2d6",
+        "san": "Rd6+",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "e6e7",
+            "san": "Ke7",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "h6g5",
+                "san": "Bxg5+",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_008",
+    "start_fen": "r3r1k1/pp1q1ppp/8/2bpn2b/4nN2/1B1p2NP/PPPQ1PP1/R1B2RK1 w - - 2 17",
+    "original_fen": "r1b2rk1/pppq1pp1/1b1P2np/4Nn2/2BPN2B/8/PP1Q1PPP/R3R1K1 b - - 2 17",
+    "was_flipped": true,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1280,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g85_p33",
+      "event": "London m3",
+      "white": "Boden, Samuel Standige",
+      "black": "Morphy, Paul"
+    },
+    "tree": [
+      {
+        "uci": "g3e4",
+        "san": "Nxe4",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "d5e4",
+            "san": "dxe4",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "f4h5",
+                "san": "Nxh5",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_009",
+    "start_fen": "8/1r4pp/Rp1k1p2/PPp5/2p5/5K2/2P3PP/8 w - - 1 38",
+    "original_fen": "8/1r4pp/Rp1k1p2/PPp5/2p5/5K2/2P3PP/8 w - - 1 38",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1280,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g87_p74",
+      "event": "London m3",
+      "white": "Boden, Samuel Standige",
+      "black": "Morphy, Paul"
+    },
+    "tree": [
+      {
+        "uci": "a6b6",
+        "san": "Rxb6+",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "b7b6",
+            "san": "Rxb6",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "a5b6",
+                "san": "axb6",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_010",
+    "start_fen": "6k1/8/3p4/p3p3/P1P1P3/5K2/8/8 w - - 9 51",
+    "original_fen": "8/8/5k2/p1p1p3/P3P3/3P4/8/6K1 b - - 9 51",
+    "was_flipped": true,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1840,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g101_p101",
+      "event": "London m",
+      "white": "Morphy, Paul",
+      "black": "Loewenthal, Johann Jacob"
+    },
+    "tree": [
+      {
+        "uci": "f3g4",
+        "san": "Kg4",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "g8f8",
+            "san": "Kf8",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "g4f5",
+                "san": "Kf5",
+                "is_solution": true,
+                "children": [
+                  {
+                    "uci": "f8f7",
+                    "san": "Kf7",
+                    "is_solution": true,
+                    "children": [
+                      {
+                        "uci": "c4c5",
+                        "san": "c5",
+                        "is_solution": true,
+                        "children": [
+                          {
+                            "uci": "d6c5",
+                            "san": "dxc5",
+                            "is_solution": true,
+                            "children": [
+                              {
+                                "uci": "f5e5",
+                                "san": "Kxe5",
+                                "is_solution": true,
+                                "children": [
+                                  {
+                                    "uci": "c5c4",
+                                    "san": "c4",
+                                    "is_solution": true,
+                                    "children": [
+                                      {
+                                        "uci": "e5d4",
+                                        "san": "Kd4",
+                                        "is_solution": true,
+                                        "children": [
+                                          {
+                                            "uci": "f7f6",
+                                            "san": "Kf6",
+                                            "is_solution": true,
+                                            "children": [
+                                              {
+                                                "uci": "d4c4",
+                                                "san": "Kxc4",
+                                                "is_solution": true,
+                                                "children": []
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_011",
+    "start_fen": "r1bq3r/ppp4p/1b2k1p1/n2n4/2BP2P1/B1P2Q2/P4P1P/RN4K1 w - - 0 16",
+    "original_fen": "r1bq3r/ppp4p/1b2k1p1/n2n4/2BP2P1/B1P2Q2/P4P1P/RN4K1 w - - 0 16",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1520,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g108_p30",
+      "event": "New Orleans sim",
+      "white": "Morphy, Paul",
+      "black": "Forde, A."
+    },
+    "tree": [
+      {
+        "uci": "f3e4",
+        "san": "Qe4+",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "e6f7",
+            "san": "Kf7",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "c4d5",
+                "san": "Bxd5+",
+                "is_solution": true,
+                "children": [
+                  {
+                    "uci": "f7g7",
+                    "san": "Kg7",
+                    "is_solution": true,
+                    "children": [
+                      {
+                        "uci": "a3e7",
+                        "san": "Be7",
+                        "is_solution": true,
+                        "children": [
+                          {
+                            "uci": "d8d5",
+                            "san": "Qxd5",
+                            "is_solution": true,
+                            "children": [
+                              {
+                                "uci": "e4d5",
+                                "san": "Qxd5",
+                                "is_solution": true,
+                                "children": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_012",
+    "start_fen": "rnbqk2r/pppp1ppp/8/2b1P3/6Q1/2P5/PP3nPP/RNB1KBNR w KQkq - 0 6",
+    "original_fen": "rnbqk2r/pppp1ppp/8/2b1P3/6Q1/2P5/PP3nPP/RNB1KBNR w KQkq - 0 6",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1520,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g122_p10",
+      "event": "Paris it",
+      "white": "Morphy, Paul",
+      "black": "Bottin, A."
+    },
+    "tree": [
+      {
+        "uci": "g4g7",
+        "san": "Qxg7",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "h8f8",
+            "san": "Rf8",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "c1g5",
+                "san": "Bg5",
+                "is_solution": true,
+                "children": [
+                  {
+                    "uci": "c5e7",
+                    "san": "Be7",
+                    "is_solution": true,
+                    "children": [
+                      {
+                        "uci": "g5e7",
+                        "san": "Bxe7",
+                        "is_solution": true,
+                        "children": [
+                          {
+                            "uci": "d8e7",
+                            "san": "Qxe7",
+                            "is_solution": true,
+                            "children": [
+                              {
+                                "uci": "e1f2",
+                                "san": "Kxf2",
+                                "is_solution": true,
+                                "children": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_013",
+    "start_fen": "1r5k/2R3pp/Pb6/3Bp3/4Pp2/3P1r2/1p6/1K5R w - - 6 44",
+    "original_fen": "1k5r/1P6/3p1R2/4pP2/3bP3/pB6/2r3PP/1R5K b - - 6 44",
+    "was_flipped": true,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1280,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g139_p87",
+      "event": "Paris m2",
+      "white": "De Riviere, Jules Arnous",
+      "black": "Morphy, Paul"
+    },
+    "tree": [
+      {
+        "uci": "c7b7",
+        "san": "Rb7",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "b8b7",
+            "san": "Rxb7",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "a6b7",
+                "san": "axb7",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_014",
+    "start_fen": "3r1kr1/1p3p1p/p3bq2/1p1pR1p1/3P4/2N1R3/PP3PPP/3Q2K1 w - - 4 20",
+    "original_fen": "3r1kr1/1p3p1p/p3bq2/1p1pR1p1/3P4/2N1R3/PP3PPP/3Q2K1 w - - 4 20",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1280,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g153_p38",
+      "event": "Paris m1",
+      "white": "Morphy, Paul",
+      "black": "Anderssen, Adolf"
+    },
+    "tree": [
+      {
+        "uci": "e5e6",
+        "san": "Rxe6",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "f7e6",
+            "san": "fxe6",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "e3f3",
+                "san": "Rf3",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_015",
+    "start_fen": "8/4bk2/7R/2p1BK1p/1p1p4/1P1P2P1/2r5/8 w - - 0 53",
+    "original_fen": "8/2R5/1p1p2p1/1P1P4/2P1bk1P/7r/4BK2/8 b - - 0 53",
+    "was_flipped": true,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1360,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g156_p105",
+      "event": "Paris m3",
+      "white": "Harrwitz, Daniel",
+      "black": "Morphy, Paul"
+    },
+    "tree": [
+      {
+        "uci": "h6h7",
+        "san": "Rh7+",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "f7e8",
+            "san": "Ke8",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "f5e6",
+                "san": "Ke6",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_016",
+    "start_fen": "8/5k2/6pp/3R1p2/5P2/4pNP1/r2BK1nP/8 w - - 2 41",
+    "original_fen": "8/5k2/6pp/3R1p2/5P2/4pNP1/r2BK1nP/8 w - - 2 41",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1280,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g163_p80",
+      "event": "Paris m1",
+      "white": "Anderssen, Adolf",
+      "black": "Morphy, Paul"
+    },
+    "tree": [
+      {
+        "uci": "d5a5",
+        "san": "Ra5",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "a2b2",
+            "san": "Rb2",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "f3e5",
+                "san": "Ne5+",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_017",
+    "start_fen": "r1bkr3/pp5p/n2p1b2/7Q/8/N2P4/PPPK2P1/R4B1n w - - 6 20",
+    "original_fen": "r1bkr3/pp5p/n2p1b2/7Q/8/N2P4/PPPK2P1/R4B1n w - - 6 20",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1280,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g167_p38",
+      "event": "Paris m1",
+      "white": "Morphy, Paul",
+      "black": "Anderssen, Adolf"
+    },
+    "tree": [
+      {
+        "uci": "a1e1",
+        "san": "Re1",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "e8e1",
+            "san": "Rxe1",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "d2e1",
+                "san": "Kxe1",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_018",
+    "start_fen": "r1b1r1k1/ppp2ppp/5q2/b2P4/2B1P3/8/P2N1PPP/R2Q1R1K w - - 2 16",
+    "original_fen": "r1b1r1k1/ppp2ppp/5q2/b2P4/2B1P3/8/P2N1PPP/R2Q1R1K w - - 2 16",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1280,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g178_p30",
+      "event": "Paris m1",
+      "white": "Morphy, Paul",
+      "black": "Mongredien, Augustus"
+    },
+    "tree": [
+      {
+        "uci": "d1a4",
+        "san": "Qa4",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "c7c6",
+            "san": "c6",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "a4a5",
+                "san": "Qxa5",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_019",
+    "start_fen": "r1b2r2/ppp2ppk/1n5p/2pq1P2/3p2N1/7P/PPP3P1/R1BQ1RK1 w - - 2 17",
+    "original_fen": "r1bq1rk1/ppp3p1/7p/3P2n1/2PQ1p2/1N5P/PPP2PPK/R1B2R2 b - - 2 17",
+    "was_flipped": true,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1400,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g197_p33",
+      "event": "Paris m2",
+      "white": "De Riviere, Jules Arnous",
+      "black": "Morphy, Paul"
+    },
+    "tree": [
+      {
+        "uci": "g4f6",
+        "san": "Nf6+",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "g7f6",
+            "san": "gxf6",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "d1h5",
+                "san": "Qh5",
+                "is_solution": true,
+                "children": [
+                  {
+                    "uci": "f8h8",
+                    "san": "Rh8",
+                    "is_solution": true,
+                    "children": [
+                      {
+                        "uci": "c1h6",
+                        "san": "Bxh6",
+                        "is_solution": true,
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_020",
+    "start_fen": "r1bqk2r/ppp4p/2p2p2/6B1/3P4/5N2/P4PPP/bN1Q1RK1 w kq - 0 15",
+    "original_fen": "r1bqk2r/ppp4p/2p2p2/6B1/3P4/5N2/P4PPP/bN1Q1RK1 w kq - 0 15",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1280,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g205_p28",
+      "event": "Havana sim",
+      "white": "Morphy, Paul",
+      "black": "Capdevielle, P."
+    },
+    "tree": [
+      {
+        "uci": "f1e1",
+        "san": "Re1+",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "e8f8",
+            "san": "Kf8",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "g5h6",
+                "san": "Bh6+",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grc-cook_021",
+    "start_fen": "r2qk2r/ppp2ppp/2n1bn2/4p3/2Bb4/BQN2N2/P4PPP/R4RK1 w kq - 2 13",
+    "original_fen": "r2qk2r/ppp2ppp/2n1bn2/4p3/2Bb4/BQN2N2/P4PPP/R4RK1 w kq - 2 13",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "cook",
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1280,
+    "source": {
+      "name": "morphy-cook",
+      "id": "g207_p24",
+      "event": "Havana sim",
+      "white": "Morphy, Paul",
+      "black": "Golmayo Zupide, Celso"
+    },
+    "tree": [
+      {
+        "uci": "c4e6",
+        "san": "Bxe6",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "f7e6",
+            "san": "fxe6",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "b3e6",
+                "san": "Qxe6+",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

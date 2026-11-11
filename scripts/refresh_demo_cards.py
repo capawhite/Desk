@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT / "apps" / "api"))
 
 import chess  # noqa: E402
 
@@ -21,7 +21,7 @@ from app.engine.stockfish import EngineError, analyze_fen, engine_available  # n
 from app.pipeline.detect import MAX_BEST_LINE_PLIES, findability_score  # noqa: E402
 from app.pipeline.winpct import score_to_winpct  # noqa: E402
 
-OUT = ROOT / "backend" / "app" / "seed" / "demo_cards.json"
+OUT = ROOT / "apps" / "api" / "app" / "seed" / "demo_cards.json"
 
 
 def _trim_line(uci: list[str], score_mate: int | None) -> list[str]:

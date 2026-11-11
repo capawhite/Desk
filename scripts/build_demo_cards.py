@@ -2,7 +2,7 @@
 """Analyze the sample games once and write the baked demo deck.
 
 The JSON is what every visitor sees. Re-run this only when the sample
-games or the detector change, then commit backend/app/seed/demo_cards.json.
+games or the detector change, then commit apps/api/app/seed/demo_cards.json.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT / "apps" / "api"))
 
 import chess  # noqa: E402
 
@@ -30,7 +30,7 @@ from app.pipeline.ingest import parse_pgn_for_player  # noqa: E402
 from app.tagging import get_tagger  # noqa: E402
 
 SAMPLE_DIR = ROOT / "sample_data"
-OUT = ROOT / "backend" / "app" / "seed" / "demo_cards.json"
+OUT = ROOT / "apps" / "api" / "app" / "seed" / "demo_cards.json"
 # Cards are Morphy's moves only, so the board and the win% are from his side.
 USERNAME = "Morphy, Paul"
 FILES = ("demo_games.pgn",)

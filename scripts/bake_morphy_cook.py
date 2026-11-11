@@ -2,9 +2,9 @@
 """Bake Morphy tactics with the Lichess-style cook (replaces old demo cards/puzzles).
 
 Reads data/Morphy.pgn, cooks forced multi-ply puzzles, writes:
-  - backend/app/seed/demo_cards.json          (slim Review deck from cooked lines)
+  - apps/api/app/seed/demo_cards.json          (slim Review deck from cooked lines)
   - data/morphy_cooked_puzzles.json           (Relaxed-shaped puzzles)
-  - optional --relaxed-out for EDAMI seed
+  - optional --relaxed-out for apps/puzzles seed
 
 Resume-safe via data/morphy_cook_checkpoint.json.
 
@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT / "apps" / "api"))
 
 import chess  # noqa: E402
 import chess.pgn  # noqa: E402
@@ -33,11 +33,9 @@ from app.pipeline.puzzle_cook import CookedPuzzle, find_puzzles_in_game  # noqa:
 
 PGN = ROOT / "data" / "Morphy.pgn"
 CHECKPOINT = ROOT / "data" / "morphy_cook_checkpoint.json"
-CARDS_OUT = ROOT / "backend" / "app" / "seed" / "demo_cards.json"
+CARDS_OUT = ROOT / "apps" / "api" / "app" / "seed" / "demo_cards.json"
 PUZZLES_OUT = ROOT / "data" / "morphy_cooked_puzzles.json"
-DEFAULT_RELAXED = Path(
-    "/Users/macmini/Documents/ICC-DEV/EDAMI Puzzles/data/seed/grc_morphy.json"
-)
+DEFAULT_RELAXED = ROOT / "apps" / "puzzles" / "data" / "seed" / "grc_morphy.json"
 CREATED = datetime.now(timezone.utc)
 DEMO_DECK_ID = "deck_demo"
 

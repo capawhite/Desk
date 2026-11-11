@@ -8,7 +8,7 @@ Turn an EDAMI-style annotated PDF into an `ArticleLesson` JSON (chapters, clicka
 source .venv/bin/activate
 python tools/lesson_extract/extract_pdf.py \
   --pdf /path/to/CaroKannAvance.pdf \
-  --out web/src/lib/lesson/caroAvanceLesson.json
+  --out apps/web/src/lib/lesson/caroAvanceLesson.json
 ```
 
 macOS PDFKit dumps text (works on copy-restricted files). Diagram OCR is optional; legal SAN is the source of truth for FEN. Clases 1–3 are treated as polished; later clases are flagged `draft`.
@@ -30,7 +30,7 @@ This is **not** a single game / PGN. Masterclass videos rewind and show variatio
 ## Setup
 
 ```bash
-cd GameReviewCards
+cd /Users/macmini/Documents/ICC-DEV/Desk
 source .venv/bin/activate
 pip install ultralytics opencv-python-headless python-chess huggingface_hub
 ```

@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PUZZLES = Path("/Users/macmini/Documents/ICC-DEV/EDAMI Puzzles/data/seed/grc_morphy.json")
+PUZZLES = Path(__file__).resolve().parents[1] / "apps" / "puzzles" / "data" / "seed" / "grc_morphy.json"
 SEQ_PATH = ROOT / "web" / "src" / "lib" / "curriculum" / "sequences.ts"
 
 

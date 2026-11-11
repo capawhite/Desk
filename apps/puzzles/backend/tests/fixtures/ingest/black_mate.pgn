@@ -1,0 +1,8 @@
+[Event "Black to solve"]
+[FEN "4r1k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1"]
+[SetUp "1"]
+[Goal "mate"]
+[Themes "mate"]
+[PuzzleId "pgn-black-mate"]
+
+1... Re1#

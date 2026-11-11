@@ -1,0 +1,8 @@
+[Event "Two mates"]
+[FEN "k7/7Q/1K6/8/8/8/8/8 w - - 0 1"]
+[SetUp "1"]
+[Goal "mate"]
+[Themes "mate"]
+[PuzzleId "pgn-two-mates"]
+
+1. Qh8# {One mate.} (1. Qa7# {The other mate.})

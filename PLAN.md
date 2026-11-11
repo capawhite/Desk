@@ -2,7 +2,7 @@
 
 Internal prototype: turn a player's own PGN games into study flashcards (Review + Improve). Evaluate with the team; if it works, re-spec for engineering. Prefer a clean end-to-end demo over completeness.
 
-**Location:** `/Users/macmini/Documents/ICC-DEV/GameReviewCards`
+**Location:** `/Users/macmini/Documents/ICC-DEV/Desk` (git remote may still be `GameReviewCards`)
 
 ---
 
@@ -23,25 +23,18 @@ Auth, real accounts, voice, social/links, mobile app, ICC play backend, payments
 ## Architecture
 
 ```
-GameReviewCards/
+Desk/
   PLAN.md                 ← this file
-  README.md               ← setup/run (from M1+)
+  README.md               ← setup/run
   sample_data/            ← sample PGNs + seed
   reference/              ← gitignored; clone lichess-puzzler here
-  backend/                ← FastAPI + SQLite + Stockfish jobs
-    app/
-      main.py
-      models.py
-      db.py
-      api/                 ← routes: cards, jobs, study, evaluate, decks
-      pipeline/            ← ingest, analyze, detect, build card
-      tagging/             ← Tagger interface (+ Lichess adapt later)
-      scheduler/           ← FSRS or simple intervals
-      engine/              ← Stockfish pool + FEN cache
-  web/                    ← React + Vite + TypeScript
-    src/
-      pages/              ← Cards home, Upload, Browser, Study, Stats…
-      components/         ← ChessBoard, etc.
+  apps/
+    api/                  ← FastAPI + SQLite + Stockfish jobs (+ mounts puzzles)
+    web/                  ← Desk UI (flashcards, lessons, play)
+    puzzles/              ← Relaxed puzzle drills (web + backend package)
+  tools/
+    lesson_extract/       ← PDF / video → lesson JSON
+  scripts/
 ```
 
 **Runtime**
@@ -55,7 +48,7 @@ GameReviewCards/
 | Jobs | In-process asyncio / thread worker | No Redis for prototype |
 | SRS | `fsrs` if installable; else simple `Scheduler` | Behind an interface either way |
 
-**Home:** this app is Game Review Cards only. Post-Game Analysis is a separate folder you open on its own.
+**Home:** Desk = flashcards + lessons + extractors + puzzles. Sibling products (PostGameAnalysis, TurnBasedChess, Puzzle Master, Parego, Horde) stay in their own folders.
 
 ```mermaid
 flowchart LR
@@ -183,9 +176,9 @@ Work **one milestone at a time**. After each: it runs, how to verify, commit, **
 
 ---
 
-## Relation to PostGameAnalysis
+## Relation to sibling products
 
-Post-Game Analysis lives in its own folder and is opened separately. This app does not link to it, and does not share a process, database, or imports with it.
+PostGameAnalysis, TurnBasedChess, QUERYPUZZLES / PMDynamicLevels (Puzzle Master), Parego, and Horde stay as sibling folders under ICC-DEV with their own remotes. Desk does not merge, link, or share a process/database with them.
 
 ---
 

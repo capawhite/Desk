@@ -10,7 +10,7 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "sample_data"
-BACKEND = ROOT / "backend"
+BACKEND = ROOT / "apps" / "api"
 
 
 def list_samples() -> list[Path]:

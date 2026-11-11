@@ -10,10 +10,12 @@ venv/
 *.db
 *.sqlite3
 node_modules/
-web/dist/
-web/node_modules/
-web/public/videos/*.mp4
-!web/public/videos/miguel_illescas_15_to_25_minutes.mp4
+**/dist/
+apps/web/node_modules/
+apps/web/public/videos/*.mp4
+!apps/web/public/videos/miguel_illescas_15_to_25_minutes.mp4
+apps/puzzles/web/node_modules/
+apps/puzzles/.venv/
 .DS_Store
 reference/
 tools/lesson_extract/out/

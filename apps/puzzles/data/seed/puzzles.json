@@ -1,0 +1,454 @@
+[
+  {
+    "id": "back-rank-mate",
+    "start_fen": "6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+    "goal": "mate",
+    "rating": 600,
+    "themes": [
+      "mate",
+      "backRankMate",
+      "mateIn1"
+    ],
+    "tree": [
+      {
+        "uci": "e1e8",
+        "san": "Re8#",
+        "is_solution": true,
+        "children": [],
+        "comment": "Back rank."
+      }
+    ],
+    "original_fen": "6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+    "was_flipped": false,
+    "source": {
+      "name": "relaxed-seed",
+      "id": "back-rank-mate"
+    }
+  },
+  {
+    "id": "queen-mate",
+    "start_fen": "7k/5K2/8/8/8/8/8/6Q1 w - - 0 1",
+    "goal": "mate",
+    "rating": 500,
+    "themes": [
+      "mate",
+      "mateIn1"
+    ],
+    "tree": [
+      {
+        "uci": "g1g8",
+        "san": "Qg8#",
+        "is_solution": true,
+        "children": []
+      },
+      {
+        "uci": "g1g7",
+        "san": "Qg7#",
+        "is_solution": true,
+        "children": []
+      },
+      {
+        "uci": "g1h1",
+        "san": "Qh1#",
+        "is_solution": true,
+        "children": []
+      },
+      {
+        "uci": "g1h2",
+        "san": "Qh2#",
+        "is_solution": true,
+        "children": []
+      }
+    ],
+    "original_fen": "7k/5K2/8/8/8/8/8/6Q1 w - - 0 1",
+    "was_flipped": false,
+    "source": {
+      "name": "relaxed-seed",
+      "id": "queen-mate"
+    }
+  },
+  {
+    "id": "two-rook-mate-2",
+    "start_fen": "2r3k1/5ppp/8/8/8/8/4RPPP/4R1K1 w - - 0 1",
+    "goal": "mate",
+    "rating": 900,
+    "themes": [
+      "mate",
+      "backRankMate",
+      "mateIn2"
+    ],
+    "tree": [
+      {
+        "uci": "e2e8",
+        "san": "Re8+",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "c8e8",
+            "san": "Rxe8",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "e1e8",
+                "san": "Rxe8#",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ],
+        "comment": "Deflect the rook."
+      }
+    ],
+    "original_fen": "2r3k1/5ppp/8/8/8/8/4RPPP/4R1K1 w - - 0 1",
+    "was_flipped": false,
+    "source": {
+      "name": "relaxed-seed",
+      "id": "two-rook-mate-2"
+    }
+  },
+  {
+    "id": "scholars-mate",
+    "start_fen": "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
+    "goal": "mate",
+    "rating": 400,
+    "themes": [
+      "mate",
+      "mateIn1",
+      "kingsideAttack"
+    ],
+    "tree": [
+      {
+        "uci": "h5f7",
+        "san": "Qxf7#",
+        "is_solution": true,
+        "children": []
+      }
+    ],
+    "original_fen": "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
+    "was_flipped": false,
+    "source": {
+      "name": "relaxed-seed",
+      "id": "scholars-mate"
+    }
+  },
+  {
+    "id": "two-mate-branch",
+    "start_fen": "k7/7Q/1K6/8/8/8/8/8 w - - 0 1",
+    "goal": "mate",
+    "rating": 700,
+    "themes": [
+      "mate",
+      "mateIn1"
+    ],
+    "tree": [
+      {
+        "uci": "h7h8",
+        "san": "Qh8#",
+        "is_solution": true,
+        "children": [],
+        "comment": "One mate."
+      },
+      {
+        "uci": "h7a7",
+        "san": "Qa7#",
+        "is_solution": true,
+        "children": [],
+        "comment": "The other mate."
+      }
+    ],
+    "original_fen": "k7/7Q/1K6/8/8/8/8/8 w - - 0 1",
+    "was_flipped": false,
+    "source": {
+      "name": "relaxed-seed",
+      "id": "two-mate-branch"
+    }
+  },
+  {
+    "id": "hanging-queen",
+    "start_fen": "4k3/8/8/3q4/8/8/8/3QK3 w - - 0 1",
+    "goal": "win_material",
+    "rating": 550,
+    "themes": [
+      "hangingPiece",
+      "queen"
+    ],
+    "tree": [
+      {
+        "uci": "d1d5",
+        "san": "Qxd5",
+        "is_solution": true,
+        "children": []
+      }
+    ],
+    "original_fen": "4k3/8/8/3q4/8/8/8/3QK3 w - - 0 1",
+    "was_flipped": false,
+    "source": {
+      "name": "relaxed-seed",
+      "id": "hanging-queen"
+    }
+  },
+  {
+    "id": "hanging-rook",
+    "start_fen": "4k3/8/8/3r4/8/4N3/8/4K3 w - - 0 1",
+    "goal": "win_material",
+    "rating": 650,
+    "themes": [
+      "hangingPiece",
+      "fork"
+    ],
+    "tree": [
+      {
+        "uci": "e3d5",
+        "san": "Nxd5",
+        "is_solution": true,
+        "children": []
+      }
+    ],
+    "original_fen": "4k3/8/8/3r4/8/4N3/8/4K3 w - - 0 1",
+    "was_flipped": false,
+    "source": {
+      "name": "relaxed-seed",
+      "id": "hanging-rook"
+    }
+  },
+  {
+    "id": "lead-in-back-rank",
+    "start_fen": "4r1k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 1 2",
+    "original_fen": "6k1/5ppp/8/8/4r3/8/5PPP/4R1K1 b - - 0 1",
+    "lead_in_move": {
+      "uci": "e4e8",
+      "san": "Re8"
+    },
+    "goal": "mate",
+    "rating": 800,
+    "themes": [
+      "mate",
+      "backRankMate",
+      "mateIn1"
+    ],
+    "tree": [
+      {
+        "uci": "e1e8",
+        "san": "Rxe8#",
+        "is_solution": true,
+        "children": []
+      }
+    ],
+    "was_flipped": false,
+    "source": {
+      "name": "relaxed-seed",
+      "id": "lead-in-back-rank"
+    }
+  },
+  {
+    "id": "knight-mate",
+    "start_fen": "6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1",
+    "goal": "mate",
+    "rating": 850,
+    "themes": [
+      "mate",
+      "mateIn1",
+      "smotheredMate"
+    ],
+    "tree": [
+      {
+        "uci": "g5f7",
+        "san": "Nf7#",
+        "is_solution": true,
+        "children": []
+      }
+    ],
+    "original_fen": "6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1",
+    "was_flipped": false,
+    "source": {
+      "name": "relaxed-seed",
+      "id": "knight-mate"
+    }
+  },
+  {
+    "id": "queen-file-mate",
+    "start_fen": "4k3/1Q6/4K3/8/8/8/8/8 w - - 0 1",
+    "goal": "mate",
+    "rating": 500,
+    "themes": [
+      "mate",
+      "mateIn1"
+    ],
+    "tree": [
+      {
+        "uci": "b7b8",
+        "san": "Qb8#",
+        "is_solution": true,
+        "children": []
+      }
+    ],
+    "original_fen": "4k3/1Q6/4K3/8/8/8/8/8 w - - 0 1",
+    "was_flipped": false,
+    "source": {
+      "name": "relaxed-seed",
+      "id": "queen-file-mate"
+    }
+  },
+  {
+    "id": "pin-bishop",
+    "start_fen": "4k3/8/8/8/8/4b3/8/4Q1K1 w - - 0 1",
+    "goal": "win_material",
+    "rating": 600,
+    "themes": [
+      "hangingPiece",
+      "pin"
+    ],
+    "tree": [
+      {
+        "uci": "e1e3",
+        "san": "Qxe3+",
+        "is_solution": true,
+        "children": []
+      }
+    ],
+    "original_fen": "4k3/8/8/8/8/4b3/8/4Q1K1 w - - 0 1",
+    "was_flipped": false,
+    "source": {
+      "name": "relaxed-seed",
+      "id": "pin-bishop"
+    }
+  },
+  {
+    "id": "promotion-mate",
+    "start_fen": "2k5/P7/2K5/8/8/8/8/8 w - - 0 1",
+    "goal": "mate",
+    "rating": 750,
+    "themes": [
+      "mate",
+      "mateIn1",
+      "promotion"
+    ],
+    "tree": [
+      {
+        "uci": "a7a8q",
+        "san": "a8=Q#",
+        "is_solution": true,
+        "children": []
+      }
+    ],
+    "original_fen": "2k5/P7/2K5/8/8/8/8/8 w - - 0 1",
+    "was_flipped": false,
+    "source": {
+      "name": "relaxed-seed",
+      "id": "promotion-mate"
+    }
+  },
+  {
+    "id": "en-passant",
+    "start_fen": "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",
+    "goal": "win_material",
+    "rating": 900,
+    "themes": [
+      "enPassant",
+      "advancedPawn"
+    ],
+    "tree": [
+      {
+        "uci": "e5d6",
+        "san": "exd6",
+        "is_solution": true,
+        "children": []
+      }
+    ],
+    "original_fen": "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",
+    "was_flipped": false,
+    "source": {
+      "name": "relaxed-seed",
+      "id": "en-passant"
+    }
+  },
+  {
+    "id": "skewer-queen",
+    "start_fen": "q3k3/8/8/8/8/8/8/4K2R w K - 0 1",
+    "goal": "win_material",
+    "rating": 1100,
+    "themes": [
+      "skewer",
+      "rookEndgame"
+    ],
+    "tree": [
+      {
+        "uci": "h1h8",
+        "san": "Rh8+",
+        "is_solution": true,
+        "comment": "Skewer the king and queen.",
+        "children": [
+          {
+            "uci": "e8f7",
+            "san": "Kf7",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "h8a8",
+                "san": "Rxa8",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          },
+          {
+            "uci": "e8e7",
+            "san": "Ke7",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "h8a8",
+                "san": "Rxa8",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          },
+          {
+            "uci": "e8d7",
+            "san": "Kd7",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "h8a8",
+                "san": "Rxa8",
+                "is_solution": true,
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "original_fen": "q3k3/8/8/8/8/8/8/4K2R w K - 0 1",
+    "was_flipped": false,
+    "source": {
+      "name": "relaxed-seed",
+      "id": "skewer-queen"
+    }
+  },
+  {
+    "id": "hanging-knight",
+    "start_fen": "4k3/8/8/8/3n4/8/8/3QK3 w - - 0 1",
+    "goal": "win_material",
+    "rating": 520,
+    "themes": [
+      "hangingPiece"
+    ],
+    "tree": [
+      {
+        "uci": "d1d4",
+        "san": "Qxd4",
+        "is_solution": true,
+        "children": []
+      }
+    ],
+    "original_fen": "4k3/8/8/8/3n4/8/8/3QK3 w - - 0 1",
+    "was_flipped": false,
+    "source": {
+      "name": "relaxed-seed",
+      "id": "hanging-knight"
+    }
+  }
+]
