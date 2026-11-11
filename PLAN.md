@@ -1,8 +1,8 @@
-# Game Review Cards — PLAN.md
+# Desk — PLAN.md
 
-Internal prototype: turn a player's own PGN games into study flashcards (Review + Improve). Evaluate with the team; if it works, re-spec for engineering. Prefer a clean end-to-end demo over completeness.
+Customer-facing training product in one self-contained repo: **puzzles**, **flashcards**, **interactive PDF lessons**, **interactive video lessons**. Git/Render deploy must work from this tree alone — no sibling `ICC-DEV` folders, no separate Relaxed service, no play-with-friend.
 
-**Location:** `/Users/macmini/Documents/ICC-DEV/Desk` (git remote may still be `GameReviewCards`)
+**Location:** `/Users/macmini/Documents/ICC-DEV/Desk`
 
 ---
 
@@ -10,13 +10,14 @@ Internal prototype: turn a player's own PGN games into study flashcards (Review 
 
 - Upload PGN + "my username" → detect key mistakes → create cards.
 - Study cards in **Review** (passive) and **Improve** (active) modes.
-- Annotate, tag, edit, create manually, export/import decks.
+- Interactive PDF and video lessons with a synced board.
+- Same-origin puzzle drills (`apps/puzzles`).
 - Single local user (`user_id = "local"`), no auth.
 - Background Stockfish analysis with UI progress.
 
 ## Non-goals
 
-Auth, real accounts, voice, social/links, mobile app, ICC play backend, payments.
+Auth, real accounts, social/links, mobile app, WhatsApp/play-with-friend, ICC play backend, payments, merging other ICC-DEV products into this repo.
 
 ---
 
@@ -30,8 +31,8 @@ Desk/
   reference/              ← gitignored; clone lichess-puzzler here
   apps/
     api/                  ← FastAPI + SQLite + Stockfish jobs (+ mounts puzzles)
-    web/                  ← Desk UI (flashcards, lessons, play)
-    puzzles/              ← Relaxed puzzle drills (web + backend package)
+    web/                  ← Desk UI (flashcards, lessons)
+    puzzles/              ← Puzzle drills (web + backend package)
   tools/
     lesson_extract/       ← PDF / video → lesson JSON
   scripts/
@@ -48,7 +49,7 @@ Desk/
 | Jobs | In-process asyncio / thread worker | No Redis for prototype |
 | SRS | `fsrs` if installable; else simple `Scheduler` | Behind an interface either way |
 
-**Home:** Desk = flashcards + lessons + extractors + puzzles. Sibling products (PostGameAnalysis, TurnBasedChess, Puzzle Master, Parego, Horde) stay in their own folders.
+**Home:** Desk = puzzles + flashcards + interactive PDF/video lessons. Standalone deploy. Sibling products (PostGameAnalysis, TurnBasedChess, Puzzle Master, Parego, Horde) stay outside this repo and are not runtime dependencies.
 
 ```mermaid
 flowchart LR
@@ -178,7 +179,7 @@ Work **one milestone at a time**. After each: it runs, how to verify, commit, **
 
 ## Relation to sibling products
 
-PostGameAnalysis, TurnBasedChess, QUERYPUZZLES / PMDynamicLevels (Puzzle Master), Parego, and Horde stay as sibling folders under ICC-DEV with their own remotes. Desk does not merge, link, or share a process/database with them.
+PostGameAnalysis, TurnBasedChess, QUERYPUZZLES / PMDynamicLevels (Puzzle Master), Parego, and Horde stay outside Desk with their own remotes. Desk does not merge, link, import, or require them at build or runtime.
 
 ---
 

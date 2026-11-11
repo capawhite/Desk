@@ -8,7 +8,6 @@ export default defineConfig({
     proxy: {
       "/health": "http://127.0.0.1:8100",
       "/v1": "http://127.0.0.1:8100",
-      "/play": "http://127.0.0.1:8100",
       "/puzzles-api": "http://127.0.0.1:8100",
       // Same-origin /puzzles during local dual-vite (puzzles app uses base=/puzzles/).
       "/puzzles": {

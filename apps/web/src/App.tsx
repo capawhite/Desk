@@ -10,8 +10,6 @@ import { ImproveStudyPage } from "./pages/ImproveStudyPage";
 import { ArticleLessonPage } from "./pages/ArticleLessonPage";
 import { LessonPlayerPage } from "./pages/LessonPlayerPage";
 import { LessonsIndexPage } from "./pages/LessonsIndexPage";
-import { PlayCreatePage } from "./pages/PlayCreatePage";
-import { PlayGamePage } from "./pages/PlayGamePage";
 import { PuzzlesPage } from "./pages/PuzzlesPage";
 import { ReviewStudyPage } from "./pages/ReviewStudyPage";
 import { StatsPage } from "./pages/StatsPage";
@@ -30,8 +28,6 @@ export function App() {
       <BoardStudio />
       <Routes>
         <Route path="/" element={<HomePage />} />
-        <Route path="/play/new" element={<PlayCreatePage />} />
-        <Route path="/play/:gameId" element={<PlayGamePage />} />
         <Route path="/puzzles" element={<PuzzlesPage />} />
         <Route path="/lessons" element={<LessonsIndexPage />} />
         <Route path="/lessons/lesson-caro-avance" element={<ArticleLessonPage />} />

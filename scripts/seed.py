@@ -19,7 +19,7 @@ def list_samples() -> list[Path]:
 
 def print_inventory() -> None:
     pgns = list_samples()
-    print("Game Review Cards seed")
+    print("Desk seed")
     print(f"  sample_data: {SAMPLE}")
     print(f"  username hint: DemoPlayer")
     print(f"  pgn files: {len(pgns)}")
@@ -75,7 +75,7 @@ def load_samples(username: str = "DemoPlayer") -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Game Review Cards sample seed")
+    parser = argparse.ArgumentParser(description="Desk sample seed")
     parser.add_argument(
         "--load",
         action="store_true",

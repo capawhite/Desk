@@ -46,25 +46,6 @@ def _migrate_sqlite() -> None:
         for name, decl in alters:
             if name not in cols:
                 conn.execute(text(f"ALTER TABLE cards ADD COLUMN {name} {decl}"))
-        # Correspondence games (added after initial ship).
-        tables = {
-            row[0]
-            for row in conn.execute(
-                text("SELECT name FROM sqlite_master WHERE type='table'")
-            ).fetchall()
-        }
-        if "correspondence_games" in tables:
-            gcols = {
-                row[1]
-                for row in conn.execute(text("PRAGMA table_info(correspondence_games)")).fetchall()
-            }
-            if "start_fen" not in gcols:
-                conn.execute(
-                    text(
-                        "ALTER TABLE correspondence_games ADD COLUMN start_fen TEXT "
-                        "DEFAULT 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'"
-                    )
-                )
 
 
 def init_db() -> None:

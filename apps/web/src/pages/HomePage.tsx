@@ -211,10 +211,6 @@ export function HomePage() {
       <section className="jump-row" aria-label="Or jump to">
         <p className="jump-kicker">Or jump to</p>
         <div className="jump-grid">
-          <Link className="jump-card" to="/play/new">
-            <span className="jump-card-title">Play with a Friend</span>
-            <span className="jump-card-meta">Correspondence chess over WhatsApp</span>
-          </Link>
           <Link className="jump-card" to="/cards/review">
             <span className="jump-card-title">Review cards</span>
             <span className="jump-card-meta">
@@ -227,8 +223,12 @@ export function HomePage() {
               {dueImprove > 0 ? `${dueImprove} ready` : "Play the move yourself"}
             </span>
           </Link>
+          <Link className="jump-card" to="/lessons">
+            <span className="jump-card-title">Lessons</span>
+            <span className="jump-card-meta">PDF and video with interactive board</span>
+          </Link>
           <Link className="jump-card" to="/puzzles">
-            <span className="jump-card-title">Free puzzles</span>
+            <span className="jump-card-title">Puzzles</span>
             <span className="jump-card-meta">
               {puzzleCount != null ? `${puzzleCount} tactics` : "Browse by theme"}
             </span>

@@ -1,4 +1,4 @@
-"""Convert Game Review Cards flashcards into Relaxed seed puzzles.
+"""Convert Desk flashcards into puzzle seed JSON.
 
 Mirrors web cardToPuzzle: FEN + best_line UCI → White-to-move linear tree.
 

@@ -18,7 +18,7 @@ RUN npm --prefix apps/puzzles/web run build
 
 FROM python:3.11-slim-bookworm
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends stockfish git fonts-dejavu-core \
+    && apt-get install -y --no-install-recommends stockfish git \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY apps/api/requirements.txt apps/api/requirements.txt

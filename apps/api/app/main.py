@@ -20,7 +20,6 @@ from app.api.cards import router as cards_router
 from app.api.decks import router as decks_router
 from app.api.evaluate import router as evaluate_router
 from app.api.jobs import router as jobs_router
-from app.api.play import router as play_router
 from app.api.stats import router as stats_router
 from app.api.study import router as study_router
 from app.api.tts import router as tts_router
@@ -85,7 +84,6 @@ app.include_router(study_router)
 app.include_router(evaluate_router)
 app.include_router(decks_router)
 app.include_router(stats_router)
-app.include_router(play_router)
 app.include_router(tts_router)
 if _RELAXED_AVAILABLE and relaxed_puzzles_router is not None:
     # /puzzles-api/v1/puzzles … (router already prefixes /v1)
@@ -107,7 +105,7 @@ def spa_index():
     index = _DIST / "index.html"
     if index.is_file():
         return FileResponse(index)
-    return {"service": "game-review-cards", "ui": "not built"}
+    return {"service": "desk", "ui": "not built"}
 
 
 @app.get("/puzzles")

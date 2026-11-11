@@ -1,6 +1,13 @@
 # Desk
 
-One monorepo for flashcards, lessons, PDF/video extractors, and puzzle drills (Relaxed).
+Customer-facing training app in **one self-contained repo**:
+
+1. **Puzzles** — tactics drills (Relaxed, same-origin `/puzzles`)
+2. **Flashcards** — review / find-the-move from your games
+3. **PDF lessons** — interactive board from annotated PDFs
+4. **Video lessons** — interactive board synced to lesson video
+
+Clone **this repo only**. Deploy does not require other `ICC-DEV` folders or a separate Relaxed service.
 
 Planning notes: [PLAN.md](./PLAN.md).
 
@@ -8,9 +15,9 @@ Planning notes: [PLAN.md](./PLAN.md).
 
 ```
 apps/
-  web/          # Desk UI (flashcards, lessons, play) — Vite :5174
-  api/          # FastAPI (cards, FSRS, TTS, play) + mounts puzzles
-  puzzles/      # Relaxed puzzle app (web + backend package `relaxed`)
+  web/          # Desk UI (flashcards, lessons) — Vite :5174
+  api/          # FastAPI (cards, FSRS, TTS) + mounts puzzles
+  puzzles/      # Puzzle app (web + backend package `relaxed`)
 tools/
   lesson_extract/   # PDF → lesson JSON, video → board FENs
 scripts/            # seed, Morphy cook, demo cards
@@ -40,6 +47,7 @@ cd /Users/macmini/Documents/ICC-DEV/Desk
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r apps/api/requirements.txt
+pip install -r apps/puzzles/backend/requirements.txt
 
 npm --prefix apps/web install
 npm --prefix apps/puzzles/web install
@@ -50,6 +58,7 @@ npm --prefix apps/puzzles/web install
 ```bash
 source .venv/bin/activate
 export ENGINE_MOVETIME_MS=100   # optional, faster demos
+export PYTHONPATH=apps/puzzles/backend:${PYTHONPATH:-}
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8100 --app-dir apps/api
 ```
 
@@ -65,18 +74,15 @@ npm --prefix apps/web run dev
 npm --prefix apps/puzzles/web run dev
 ```
 
-Open **http://127.0.0.1:5174/** — Puzzles nav embeds same-origin `/puzzles`.
+Open **http://127.0.0.1:5174/** — Study + Puzzles; lessons under Study → Lessons.
 
-Optional env: [`.env.example`](./.env.example). Desk Vite proxies `/v1`, `/health`, `/play`, `/puzzles-api`, and `/puzzles`.
+If you use the API origin alone (`http://127.0.0.1:8100/`), build the puzzles UI once so `/puzzles` is not an empty iframe:
 
-### Play with a Friend (WhatsApp correspondence)
+```bash
+npm --prefix apps/puzzles/web run build:desk
+```
 
-1. Open **Play** in the nav (or `/#/play/new`).
-2. Choose color, optional names → **Start game** → **Challenge Friend on WhatsApp**.
-3. Friend opens the invite link, accepts, and plays on their turn.
-4. After each move, **Send Move via WhatsApp** shares a unique `/play/g/{id}/m/{ply}` URL with an Open Graph board image.
-
-Set `PUBLIC_BASE_URL` to your public origin (no trailing slash). WhatsApp will not preview localhost — use a tunnel or deploy.
+Optional env: [`.env.example`](./.env.example). Desk Vite proxies `/v1`, `/health`, `/puzzles-api`, and `/puzzles`. Puzzles default to same-origin `/puzzles` (no external URL).
 
 ### Article lessons (PDF)
 
@@ -94,7 +100,7 @@ python tools/lesson_extract/extract_pdf.py \
 
 ## Morphy / card → puzzle pipeline
 
-One cook path writes Review cards and Relaxed seed in-repo:
+One cook path writes Review cards and puzzle seed in-repo:
 
 ```bash
 ENGINE_MOVETIME_MS=1000 python scripts/bake_morphy_cook.py
@@ -119,19 +125,19 @@ python scripts/seed.py --load   # needs Stockfish
 
 ```bash
 source .venv/bin/activate
+export PYTHONPATH=apps/puzzles/backend:${PYTHONPATH:-}
 cd apps/api && pytest
 ```
 
 ## Render
 
-Single Docker service from repo root (`Dockerfile`): builds `apps/web` + `apps/puzzles` (with `VITE_BASE=/puzzles/`), runs uvicorn from `apps/api`.
+Single Docker service from **this repo root** (`Dockerfile`): builds `apps/web` + `apps/puzzles` (with `VITE_BASE=/puzzles/`), runs uvicorn from `apps/api`. No sibling folders, no separate Relaxed deploy.
 
-Env to set on the service (same as before, plus optional puzzles seed):
+Env to set on the service:
 
 - `DATABASE_URL` / disk at `/var/data`
 - `STOCKFISH_PATH` (image sets `/usr/games/stockfish`)
-- `PUBLIC_BASE_URL`
 - `OPENAI_API_KEY` (TTS)
 - `SEED_PATH` / `SEED_DIR` (defaults in image point at `apps/puzzles/data/seed`)
 
-No separate `VITE_RELAXED_URL` needed — puzzles are same-origin `/puzzles`.
+No `VITE_RELAXED_URL` needed — puzzles are same-origin `/puzzles`.

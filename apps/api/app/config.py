@@ -26,8 +26,6 @@ MAX_WINPCT_AFTER_PLAYED = float(os.getenv("MAX_WINPCT_AFTER_PLAYED", "90"))
 # Raised so soft hanging-piece "mistakes" without a clear only-move are dropped.
 MIN_FINDABILITY = float(os.getenv("MIN_FINDABILITY", "0.22"))
 EQUIVALENT_WINPCT_DELTA = float(os.getenv("EQUIVALENT_WINPCT_DELTA", "3"))
-# Absolute origin for WhatsApp OG / invite / move share URLs (no trailing slash).
-PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1:8100").rstrip("/")
 
 # Article-lesson voice (OpenAI TTS). Empty key → /v1/tts returns 503; UI falls back to browser speech.
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
