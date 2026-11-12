@@ -1,4 +1,3 @@
-import { SEQ } from "../lib/curriculum/sequences";
 import { listLessons } from "../lib/lesson/catalog";
 
 export type LessonMediaType = "pdf" | "video";
@@ -17,11 +16,6 @@ export type LessonCard = {
   href: string;
   startHere?: boolean;
 };
-
-export const DEMO_FEN = SEQ.mateIn1.previewFen;
-
-/** Suggested demo move (mate) from DEMO_FEN — Qh5–f7. */
-export const DEMO_HINT_UCI = "h5f7";
 
 export const SAMPLE_LESSON_HREF = "/lessons/lesson-illescas-001";
 

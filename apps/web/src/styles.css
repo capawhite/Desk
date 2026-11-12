@@ -2605,8 +2605,7 @@ h1 {
   margin-top: 1.25rem;
 }
 
-.home-hero-actions .home-cta,
-.home-demo-actions .home-cta {
+.home-hero-actions .home-cta {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
@@ -2978,48 +2977,150 @@ h1 {
   color: var(--accent);
 }
 
-.home-demo {
+.home-collage {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.85rem;
+  align-items: center;
 }
 
-.home-demo-kicker {
-  margin: 0;
+.home-collage-stack {
+  position: relative;
+  width: min(100%, 320px);
+  height: 280px;
+}
+
+.home-collage-tile {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 148px;
+  padding: 0.55rem 0.55rem 0.45rem;
+  border-radius: 10px;
+  background: var(--card-face);
+  color: var(--card-ink);
+  text-decoration: none;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  min-height: 44px;
+}
+
+.home-collage-tile:hover,
+.home-collage-tile:focus-visible {
+  z-index: 5;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
+}
+
+.home-collage-face {
+  display: block;
+  border-radius: 6px;
+  overflow: hidden;
+  line-height: 0;
+}
+
+.home-collage-face .board-thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.home-collage-label {
   font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--card-muted);
 }
 
-.home-demo-skeleton {
-  border-radius: 8px;
-  background: rgba(244, 240, 232, 0.06);
-  min-height: 280px;
+.home-collage-tile.tile-a {
+  left: 8px;
+  top: 18px;
+  transform: rotate(-8deg);
+  z-index: 1;
 }
 
-.home-demo-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+.home-collage-tile.tile-b {
+  right: 12px;
+  top: 0;
+  transform: rotate(6deg);
+  z-index: 2;
 }
 
-.home-demo-san,
-.home-demo-toast {
+.home-collage-tile.tile-c {
+  left: 28px;
+  bottom: 8px;
+  transform: rotate(4deg);
+  z-index: 3;
+}
+
+.home-collage-tile.tile-d {
+  right: 24px;
+  bottom: 28px;
+  transform: rotate(-3deg);
+  z-index: 4;
+}
+
+.home-collage-tile.tile-a:hover,
+.home-collage-tile.tile-a:focus-visible {
+  transform: rotate(-8deg) translateY(-4px);
+}
+
+.home-collage-tile.tile-b:hover,
+.home-collage-tile.tile-b:focus-visible {
+  transform: rotate(6deg) translateY(-4px);
+}
+
+.home-collage-tile.tile-c:hover,
+.home-collage-tile.tile-c:focus-visible {
+  transform: rotate(4deg) translateY(-4px);
+}
+
+.home-collage-tile.tile-d:hover,
+.home-collage-tile.tile-d:focus-visible {
+  transform: rotate(-3deg) translateY(-4px);
+}
+
+.home-collage-caption {
   margin: 0;
+  text-align: center;
+  color: var(--muted);
   font-size: 0.92rem;
-  color: var(--cream);
+  max-width: 18rem;
 }
 
-.home-demo-click .ghost {
-  min-height: 44px;
+@media (max-width: 1023px) {
+  .home-collage-stack {
+    height: 240px;
+    width: min(100%, 280px);
+  }
+
+  .home-collage-tile {
+    width: 128px;
+    padding: 0.45rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .home-way-card,
   .home-lesson-card,
-  .home-chip {
+  .home-chip,
+  .home-collage-tile {
     transition: none;
+  }
+
+  .home-collage-tile.tile-a,
+  .home-collage-tile.tile-b,
+  .home-collage-tile.tile-c,
+  .home-collage-tile.tile-d,
+  .home-collage-tile.tile-a:hover,
+  .home-collage-tile.tile-b:hover,
+  .home-collage-tile.tile-c:hover,
+  .home-collage-tile.tile-d:hover,
+  .home-collage-tile.tile-a:focus-visible,
+  .home-collage-tile.tile-b:focus-visible,
+  .home-collage-tile.tile-c:focus-visible,
+  .home-collage-tile.tile-d:focus-visible {
+    transform: none;
   }
 }

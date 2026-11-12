@@ -11,10 +11,10 @@ export function LandingPage() {
     <div className="page home-landing">
       <ReturningStrip />
       <Hero />
+      <SamplePath />
       <ThreeWaysIn />
       <Capabilities />
       <LibraryPreview limit={6} />
-      <SamplePath />
       <HomeFooter />
     </div>
   );
