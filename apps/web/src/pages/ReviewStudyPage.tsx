@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ReviewCard } from "../components/ReviewCard";
-import { getCard, listDue, type Card } from "../lib/api";
+import { getCard, listDue, parseStudyLimit, type Card } from "../lib/api";
 import { practiceDeckTitle } from "../lib/practiceDecks";
 
 export function ReviewStudyPage() {
   const { cardId } = useParams();
   const [searchParams] = useSearchParams();
   const tag = searchParams.get("tag")?.trim() || undefined;
+  const limit = parseStudyLimit(searchParams.get("limit"));
   const deckTitle = tag ? practiceDeckTitle(tag) : null;
   const [queue, setQueue] = useState<Card[]>([]);
   const [index, setIndex] = useState(0);
@@ -27,7 +28,7 @@ export function ReviewStudyPage() {
         const card = await getCard(cardId);
         setQueue([card]);
       } else {
-        const res = await listDue({ mode: "review", tag });
+        const res = await listDue({ mode: "review", tag, limit });
         setQueue(res.data);
         if (res.data.length === 0) setDone(true);
       }
@@ -38,7 +39,7 @@ export function ReviewStudyPage() {
     } finally {
       setLoading(false);
     }
-  }, [cardId, tag]);
+  }, [cardId, tag, limit]);
 
   useEffect(() => {
     void load();
@@ -78,13 +79,13 @@ export function ReviewStudyPage() {
       <header className="topbar">
         <div>
           <Link className="back" to="/">
-            ← Desk
+            ← Today
           </Link>
-          <p className="brand">Games · Review</p>
+          <p className="brand">Drill · Review</p>
           <h1>{cardId ? "Card" : deckTitle ? `Review · ${deckTitle}` : "Review"}</h1>
           <p className="lede">
-            Flip the card, check the answer, then rate how well you remembered (Missed / Partly / Got it). That
-            schedules when this card comes back.
+            Flip the card, check the answer, then rate how well you remembered (Missed / Partly /
+            Got it). That schedules when this card comes back.
           </p>
         </div>
       </header>
@@ -98,10 +99,10 @@ export function ReviewStudyPage() {
             {cardId
               ? "That card is no longer available."
               : finished
-                ? "Graded cards are scheduled for later. Come back when they're due again."
+                ? "Graded cards are scheduled for later. Come back to Today when they're due again — or Learn a lesson and save new positions."
                 : tag
-                  ? `No cards in this deck right now. Pick another deck, or browse the full pile.`
-                  : "No review cards are waiting right now. Add games, or come back when some are due."}
+                  ? "No cards in this deck right now. Pick another deck, or open your Library."
+                  : "No review cards are waiting. Import games, learn a lesson and save positions, or come back when some are due."}
           </p>
           <div className="actions">
             {!cardId && (
@@ -109,17 +110,29 @@ export function ReviewStudyPage() {
                 Review again
               </button>
             )}
+            <Link className="button-link" to="/">
+              Today
+            </Link>
+            <Link className="button-link" to="/lessons">
+              Learn
+            </Link>
             {tag ? (
               <Link className="button-link" to="/cards/decks">
-                Practice decks
+                Decks
               </Link>
             ) : (
               <Link className="button-link" to="/cards/upload">
-                Add games
+                Import games
               </Link>
             )}
+            <Link className="button-link ghost-link" to="/cards/practice">
+              Find the move
+            </Link>
+            <Link className="button-link ghost-link" to="/puzzles">
+              Puzzles
+            </Link>
             <Link className="button-link ghost-link" to="/cards/browse">
-              Browse cards
+              Library
             </Link>
           </div>
         </section>

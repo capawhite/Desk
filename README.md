@@ -1,11 +1,15 @@
 # Desk
 
-Customer-facing training app in **one self-contained repo**:
+Customer-facing training app in **one self-contained repo**.
 
-1. **Puzzles** — tactics drills (Relaxed, same-origin `/puzzles`)
-2. **Flashcards** — review / find-the-move from your games
-3. **PDF lessons** — interactive board from annotated PDFs
-4. **Video lessons** — interactive board synced to lesson video
+### How Desk is organized
+
+| Place | What it is |
+| --- | --- |
+| **Home (`/`)** | Landing — what Desk is, try a sample lesson, browse lessons |
+| **Learn (`/library`)** | PDF and video lessons with a live board |
+| **Gym (`/gym`)** | Practice — today’s theme, Review, Find the move, puzzles |
+| **Library (nav → cards)** | Your cards, Import games, Decks, Stats |
 
 Clone **this repo only**. Deploy does not require other `ICC-DEV` folders or a separate Relaxed service.
 
@@ -74,7 +78,17 @@ npm --prefix apps/web run dev
 npm --prefix apps/puzzles/web run dev
 ```
 
-Open **http://127.0.0.1:5174/** — Study + Puzzles; lessons under Study → Lessons.
+Open **http://127.0.0.1:5174/** — nav is Desk · Learn · Gym · Library.
+
+**Home** explains the product and links **Try it now** (Illescas sample) or **Import your games**.
+
+**Gym · focus today:** after you import games, Gym picks a tactical theme and links a 5-card session:
+
+- Review: `/#/cards/review?tag=<theme>&limit=5`
+- Find move: `/#/cards/practice?tag=<theme>&limit=5`
+- Related puzzles: `/#/puzzles?theme=<theme>`
+
+**Lessons · Create card from position:** on video or article lessons, bookmark the current board as a Review card. Tags default to `lesson:<id>` (editable). After save, **Review lesson cards** opens `/#/cards/review?tag=lesson%3A<id>`.
 
 If you use the API origin alone (`http://127.0.0.1:8100/`), build the puzzles UI once so `/puzzles` is not an empty iframe:
 

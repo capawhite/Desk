@@ -2,7 +2,14 @@ import { Chess } from "chess.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ChessBoard } from "../components/ChessBoard";
-import { evaluateMove, formatEngineScore, listDue, type Card, type EvaluateResult } from "../lib/api";
+import {
+  evaluateMove,
+  formatEngineScore,
+  listDue,
+  parseStudyLimit,
+  type Card,
+  type EvaluateResult,
+} from "../lib/api";
 import { practiceDeckTitle } from "../lib/practiceDecks";
 import { fenAfterUci, lastMoveSquares, uciLineToSan, uciToArrow } from "../lib/uci";
 
@@ -11,6 +18,7 @@ type Phase = "play" | "result";
 export function ImproveStudyPage() {
   const [searchParams] = useSearchParams();
   const tag = searchParams.get("tag")?.trim() || undefined;
+  const limit = parseStudyLimit(searchParams.get("limit"));
   const deckTitle = tag ? practiceDeckTitle(tag) : null;
   const [queue, setQueue] = useState<Card[]>([]);
   const [index, setIndex] = useState(0);
@@ -25,14 +33,16 @@ export function ImproveStudyPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [finished, setFinished] = useState(false);
   const [boardWidth, setBoardWidth] = useState(400);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     setDone(false);
+    setFinished(false);
     try {
-      const res = await listDue({ mode: "improve", tag });
+      const res = await listDue({ mode: "improve", tag, limit });
       setQueue(res.data);
       setIndex(0);
       setPhase("play");
@@ -50,7 +60,7 @@ export function ImproveStudyPage() {
     } finally {
       setLoading(false);
     }
-  }, [tag]);
+  }, [tag, limit]);
 
   useEffect(() => {
     void load();
@@ -161,6 +171,7 @@ export function ImproveStudyPage() {
   function goNext() {
     const next = index + 1;
     if (next >= queue.length) {
+      setFinished(true);
       setDone(true);
       setQueue([]);
       setIndex(0);
@@ -201,10 +212,10 @@ export function ImproveStudyPage() {
     <div className="page study-page">
       <header className="topbar">
         <div>
-          <Link className="back" to="/cards/browse">
-            ← Library
+          <Link className="back" to="/">
+            ← Today
           </Link>
-          <p className="brand">Desk</p>
+          <p className="brand">Drill · Find the move</p>
           <h1>{deckTitle ? `Find the move · ${deckTitle}` : "Find the move"}</h1>
           <p className="lede">Play the best move in the position.</p>
         </div>
@@ -214,24 +225,38 @@ export function ImproveStudyPage() {
 
       {(done || !card) && (
         <section className="shell-panel">
-          <h2>No cards yet</h2>
+          <h2>{finished ? "That's the set" : "No cards yet"}</h2>
           <p className="hint">
-            {tag
-              ? "No cards in this deck right now. Pick another deck, or browse the full pile."
-              : "Add games, then play the move from the position. The same cards stay here."}
+            {finished
+              ? "Nice work. Head back to Today, Learn a lesson, or try Review / Puzzles."
+              : tag
+                ? "No cards in this deck right now. Pick another deck, or open your Library."
+                : "Import games or save positions from a lesson, then play the move from the board."}
           </p>
           <div className="actions">
+            <Link className="button-link" to="/">
+              Today
+            </Link>
+            <Link className="button-link" to="/lessons">
+              Learn
+            </Link>
             {tag ? (
               <Link className="button-link" to="/cards/decks">
-                Practice decks
+                Decks
               </Link>
             ) : (
-              <Link className="button-link" to="/cards/review">
-                Study Review
+              <Link className="button-link" to="/cards/upload">
+                Import games
               </Link>
             )}
+            <Link className="button-link ghost-link" to="/cards/review">
+              Review
+            </Link>
+            <Link className="button-link ghost-link" to="/puzzles">
+              Puzzles
+            </Link>
             <Link className="button-link ghost-link" to="/cards/browse">
-              Browse cards
+              Library
             </Link>
           </div>
         </section>

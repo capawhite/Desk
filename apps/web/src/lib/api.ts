@@ -92,11 +92,12 @@ export function createJobJson(username: string, pgn: string) {
   });
 }
 
-export function importLichess(username: string) {
+export function importLichess(username: string, maxGames = 30) {
+  const max_games = Math.min(30, Math.max(1, Math.floor(maxGames)));
   return api<AnalyzeJob>("/v1/jobs/lichess", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username }),
+    body: JSON.stringify({ username, max_games }),
   });
 }
 
@@ -109,6 +110,11 @@ export async function createJobUpload(username: string, file: File) {
 
 export function getJob(id: string) {
   return api<AnalyzeJob>(`/v1/jobs/${id}`);
+}
+
+export function listJobs(limit = 10) {
+  const qs = new URLSearchParams({ limit: String(Math.min(100, Math.max(1, limit))) });
+  return api<{ data: AnalyzeJob[]; engine_available: boolean }>(`/v1/jobs?${qs}`);
 }
 
 export type Card = {
@@ -202,14 +208,32 @@ export type GradeResult = {
   interval_days: number;
 };
 
-export function listDue(opts?: { mode?: "review" | "improve" | "all"; tag?: string; deck_id?: string }) {
+export function listDue(opts?: {
+  mode?: "review" | "improve" | "all";
+  tag?: string;
+  deck_id?: string;
+  /** Default 2000 (full due set). Clamp 1–40 when set from URL. */
+  limit?: number;
+}) {
   const qs = new URLSearchParams();
   if (opts?.mode) qs.set("mode", opts.mode);
   if (opts?.tag) qs.set("tag", opts.tag);
   if (opts?.deck_id) qs.set("deck_id", opts.deck_id);
-  qs.set("limit", "2000");
+  const limit =
+    typeof opts?.limit === "number" && Number.isFinite(opts.limit)
+      ? Math.min(40, Math.max(1, Math.floor(opts.limit)))
+      : 2000;
+  qs.set("limit", String(limit));
   const q = qs.toString();
   return api<{ data: Card[]; count: number; mode: string }>(`/v1/study/due?${q}`);
+}
+
+/** Parse `?limit=` from study URLs; undefined keeps full due set. */
+export function parseStudyLimit(raw: string | null): number | undefined {
+  if (raw == null || raw.trim() === "") return undefined;
+  const n = Number.parseInt(raw, 10);
+  if (!Number.isFinite(n)) return undefined;
+  return Math.min(40, Math.max(1, n));
 }
 
 export function gradeCard(cardId: string, grade: Grade, annotation_text?: string) {

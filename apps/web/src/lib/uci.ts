@@ -1,17 +1,105 @@
 import { Chess } from "chess.js";
 
+/** Normalize / validate a FEN; null if chess.js cannot load it. */
+export function safeFen(fen: string | null | undefined): string | null {
+  const raw = fen?.trim();
+  if (!raw) return null;
+  try {
+    const game = new Chess(raw);
+    return game.fen();
+  } catch {
+    try {
+      const parts = raw.split(/\s+/);
+      const padded = parts.length >= 4 ? raw : `${parts[0]} w - - 0 1`;
+      const game = new Chess(padded);
+      return game.fen();
+    } catch {
+      return null;
+    }
+  }
+}
+
+export function parseUciLine(raw: string | null | undefined): string[] {
+  if (!raw?.trim()) return [];
+  return raw.trim().split(/\s+/).filter(Boolean);
+}
+
+/** Keep only a prefix of UCI moves that are legal from startFen. */
+export function validUciLine(startFen: string, uciMoves: string[]): string[] {
+  const fen = safeFen(startFen);
+  if (!fen) return [];
+  try {
+    const game = new Chess(fen);
+    const out: string[] = [];
+    for (const uci of uciMoves) {
+      if (!uci || uci.length < 4) break;
+      const move = game.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci.length > 4 ? uci[4] : undefined,
+      });
+      if (!move) break;
+      out.push(uci);
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * If `fenAfter` is the position after `uci`, return a FEN before that move (quiet moves /
+ * non-captures). Captures can't be reconstructed without the captured piece — returns null.
+ */
+export function fenBeforeUci(fenAfter: string, uci: string | null | undefined): string | null {
+  if (!uci || uci.length < 4) return null;
+  const after = safeFen(fenAfter);
+  if (!after) return null;
+  const from = uci.slice(0, 2);
+  const to = uci.slice(2, 4);
+  const promotion = uci.length > 4 ? uci[4] : undefined;
+  try {
+    const board = new Chess(after);
+    const piece = board.get(to as "a1");
+    if (!piece) return null;
+    const mover = board.turn() === "w" ? "b" : "w";
+    if (piece.color !== mover) return null;
+    board.remove(to as "a1");
+    const restored = promotion ? ({ type: "p", color: mover } as const) : piece;
+    if (!board.put(restored, from as "a1")) return null;
+    const parts = board.fen().split(" ");
+    parts[1] = mover;
+    parts[3] = "-";
+    const candidate = safeFen(parts.join(" "));
+    if (!candidate) return null;
+    const test = new Chess(candidate);
+    const move = test.move({ from, to, promotion });
+    if (!move) return null;
+    if (test.fen().split(" ")[0] !== after.split(" ")[0]) return null;
+    return candidate;
+  } catch {
+    return null;
+  }
+}
+
 /** Apply UCI moves from a starting FEN; returns resulting FEN or start on failure. */
 export function fenAfterUci(startFen: string, uciMoves: string[]): string {
-  const game = new Chess(startFen);
-  for (const uci of uciMoves) {
-    if (!uci || uci.length < 4) continue;
-    const from = uci.slice(0, 2);
-    const to = uci.slice(2, 4);
-    const promotion = uci.length > 4 ? uci[4] : undefined;
-    const move = game.move({ from, to, promotion });
-    if (!move) break;
+  const fen = safeFen(startFen);
+  if (!fen) return startFen;
+  try {
+    const game = new Chess(fen);
+    for (const uci of uciMoves) {
+      if (!uci || uci.length < 4) continue;
+      const from = uci.slice(0, 2);
+      const to = uci.slice(2, 4);
+      const promotion = uci.length > 4 ? uci[4] : undefined;
+      const move = game.move({ from, to, promotion });
+      if (!move) break;
+    }
+    return game.fen();
+  } catch {
+    return fen;
   }
-  return game.fen();
 }
 
 export function lastMoveSquares(uci: string | undefined): { from: string; to: string } | null {

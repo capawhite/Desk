@@ -6,9 +6,12 @@ export function LessonsIndexPage() {
   return (
     <main className="page lesson-page">
       <header className="lesson-header">
-        <p className="brand">Interactive lessons</p>
+        <p className="brand">Learn</p>
         <h1 className="lesson-title">Lessons</h1>
-        <p className="lesson-desc muted">Video walkthroughs and article courses. The board on the right always plays along.</p>
+        <p className="lesson-desc muted">
+          Video walkthroughs and article courses with a live board. Save positions while you study,
+          then Review them under Drill.
+        </p>
       </header>
       <div className="jump-grid">
         {lessons.map((item) => (

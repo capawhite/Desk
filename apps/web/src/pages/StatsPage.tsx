@@ -26,10 +26,10 @@ export function StatsPage() {
     <div className="page browse-page">
       <header className="topbar">
         <div>
-          <Link className="back" to="/">
-            ← Home
+          <Link className="back" to="/cards/browse">
+            ← Library
           </Link>
-          <p className="brand">Desk</p>
+          <p className="brand">Library · Stats</p>
           <h1>Stats</h1>
           <p className="lede">Due counts, tags, and repeated mistakes.</p>
         </div>
@@ -88,7 +88,8 @@ export function StatsPage() {
           <section style={{ marginTop: "1rem" }}>
             <h2>Repeated mistakes</h2>
             <p className="hint">
-              Positions where Practice saw you play the same wrong move again. Click a card to flip it.
+              Positions where Find the move saw you play the same wrong move again. Click a card to
+              flip it.
             </p>
             {stats.repeated_mistakes.length === 0 ? (
               <p className="hint">None yet.</p>

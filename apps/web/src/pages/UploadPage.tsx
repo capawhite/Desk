@@ -6,18 +6,22 @@ import {
   getHealth,
   getJob,
   importLichess,
+  listJobs,
   type AnalyzeJob,
 } from "../lib/api";
 
-const DEFAULT_LICHESS_GAMES = 30;
+const DEFAULT_LICHESS_GAMES = 10;
+const MAX_LICHESS_GAMES_UI = 30;
 
 export function UploadPage() {
   const [username, setUsername] = useState("");
   const [pgnText, setPgnText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [job, setJob] = useState<AnalyzeJob | null>(null);
+  const [blockingJob, setBlockingJob] = useState<AnalyzeJob | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"lichess" | "pgn" | null>(null);
+  const [lichessMax, setLichessMax] = useState(MAX_LICHESS_GAMES_UI);
   const [lichessGames, setLichessGames] = useState(DEFAULT_LICHESS_GAMES);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -25,7 +29,11 @@ export function UploadPage() {
     void getHealth()
       .then((h) => {
         const n = h.limits?.lichess_games;
-        if (typeof n === "number" && n > 0) setLichessGames(n);
+        if (typeof n === "number" && n > 0) {
+          const cap = Math.min(MAX_LICHESS_GAMES_UI, Math.max(1, Math.floor(n)));
+          setLichessMax(cap);
+          setLichessGames((prev) => Math.min(prev, cap));
+        }
       })
       .catch(() => {
         /* keep default */
@@ -33,28 +41,42 @@ export function UploadPage() {
   }, []);
 
   useEffect(() => {
-    if (!job || job.status === "completed" || job.status === "failed") return;
-    const id = window.setInterval(async () => {
+    if (!job || job.status === "completed" || job.status === "failed") {
+      setBlockingJob(null);
+      return;
+    }
+    const jobId = job.id;
+    const tick = async () => {
       try {
-        const next = await getJob(job.id);
+        const next = await getJob(jobId);
         setJob(next);
+        if (next.status === "queued") {
+          const listed = await listJobs(8);
+          const runner = listed.data.find((j) => j.status === "running" && j.id !== jobId) ?? null;
+          setBlockingJob(runner);
+        } else {
+          setBlockingJob(null);
+        }
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       }
-    }, 800);
+    };
+    void tick();
+    const id = window.setInterval(() => void tick(), 800);
     return () => window.clearInterval(id);
-  }, [job]);
+  }, [job?.id, job?.status]);
 
   async function onLichess() {
     setError(null);
     setJob(null);
+    setBlockingJob(null);
     if (!username.trim()) {
       setError("Enter your Lichess username.");
       return;
     }
     setBusy("lichess");
     try {
-      setJob(await importLichess(username.trim()));
+      setJob(await importLichess(username.trim(), lichessGames));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -66,6 +88,7 @@ export function UploadPage() {
     e.preventDefault();
     setError(null);
     setJob(null);
+    setBlockingJob(null);
     if (!username.trim()) {
       setError("Enter your username (must match White or Black in the PGN).");
       return;
@@ -102,17 +125,10 @@ export function UploadPage() {
             ← Library
           </Link>
           <p className="brand">Desk</p>
-          <h1>Add games</h1>
+          <h1>Import games</h1>
           <p className="lede">
-            Import your {lichessGames} latest Lichess games, or paste a PGN. We analyze only the moves
-            you played. Cards from this import stay with this browser (saved on the server).
-          </p>
-          <p className="page-more">
-            <Link to="/cards/create">Create card</Link>
-            <span aria-hidden="true"> · </span>
-            <Link to="/cards/decks">Decks</Link>
-            <span aria-hidden="true"> · </span>
-            <Link to="/cards/stats">Stats</Link>
+            Paste a Lichess username (you choose how many games), or a PGN. Desk analyzes the moves
+            you played and saves tough spots as practice cards in this browser.
           </p>
         </div>
       </header>
@@ -129,9 +145,31 @@ export function UploadPage() {
           />
         </label>
 
+        <label className="field">
+          Games to import: <strong>{lichessGames}</strong>
+          <input
+            type="range"
+            min={1}
+            max={lichessMax}
+            step={1}
+            value={lichessGames}
+            disabled={busy !== null}
+            onChange={(e) => setLichessGames(Number(e.target.value))}
+            aria-valuemin={1}
+            aria-valuemax={lichessMax}
+            aria-valuenow={lichessGames}
+            aria-label="Number of Lichess games to import"
+          />
+          <span className="hint" style={{ margin: 0 }}>
+            1 = fastest · {lichessMax} = full window (more analysis time)
+          </span>
+        </label>
+
         <div className="actions">
           <button type="button" disabled={busy !== null} onClick={() => void onLichess()}>
-            {busy === "lichess" ? "Importing…" : `Import ${lichessGames} latest Lichess games`}
+            {busy === "lichess"
+              ? "Importing…"
+              : `Import ${lichessGames} latest Lichess game${lichessGames === 1 ? "" : "s"}`}
           </button>
         </div>
         <p className="hint">
@@ -185,6 +223,15 @@ export function UploadPage() {
           <p className="job-status">
             <strong>{job.status}</strong> · {job.message}
           </p>
+          {job.status === "queued" && (
+            <p className="hint">
+              Desk analyzes <strong>one import at a time</strong>. This job will start when the
+              earlier analysis finishes
+              {blockingJob
+                ? ` — currently ${Math.round((blockingJob.progress ?? 0) * 100)}% (${blockingJob.positions_done}/${blockingJob.positions_total} positions for ${blockingJob.username}).`
+                : "."}
+            </p>
+          )}
           <div className="progress-track" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
             <div className="progress-fill" style={{ width: `${pct}%` }} />
           </div>
@@ -218,8 +265,11 @@ export function UploadPage() {
                 ))}
               </ul>
               <div className="actions">
+                <Link className="button-link" to="/">
+                  Today’s drills
+                </Link>
                 <Link className="button-link" to={`/cards/browse?job=${encodeURIComponent(job.id)}`}>
-                  Browse cards
+                  Library
                 </Link>
               </div>
               {(job.result.skipped?.length ?? 0) > 0 && (

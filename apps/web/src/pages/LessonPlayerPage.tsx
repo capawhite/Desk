@@ -3,6 +3,8 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { LessonBoard, type LessonBoardMode } from "../components/LessonBoard";
 import { LessonVideo, type LessonVideoHandle } from "../components/LessonVideo";
+import { SaveCardSheet, type SaveCardDraft } from "../components/SaveCardSheet";
+import { lessonTag, videoCardFacing } from "../lib/lesson/saveCardContext";
 import { tryDropUci } from "../lib/lesson/tryDrop";
 import { getLesson } from "../lib/lesson/sampleLesson";
 import {
@@ -70,6 +72,7 @@ export function LessonPlayerPage() {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [attemptUci, setAttemptUci] = useState<string | null>(null);
   const [resumeTime, setResumeTime] = useState(0);
+  const [saveDraft, setSaveDraft] = useState<(SaveCardDraft & { key: number }) | null>(null);
 
   const validation = useMemo(() => (lesson ? validateLesson(lesson) : null), [lesson]);
 
@@ -206,6 +209,14 @@ export function LessonPlayerPage() {
   const highlightUci = attemptUci ?? lastMoveUci;
   const moveLabel = !activeExercise ? sanForLastDemoMove(lesson, time) : null;
   const watchingBoard = boardMode === "watch";
+  const cardFacing = videoCardFacing({
+    lesson,
+    boardFen,
+    lastMoveUci,
+    activeExercise,
+    moveLabel,
+  });
+  const saveTags = [lessonTag(lesson.id)];
 
   const syncSpan = (() => {
     const times = lesson.events.map((e) => e.time);
@@ -255,6 +266,26 @@ export function LessonPlayerPage() {
           </div>
         </div>
       )}
+      <div className="lesson-save-row">
+        <button
+          type="button"
+          className="home-cta"
+          disabled={!cardFacing.fen}
+          onClick={() => {
+            videoRef.current?.pause();
+            setSaveDraft({
+              key: Date.now(),
+              fen: cardFacing.fen,
+              suggestedBestUci: cardFacing.suggestedBestUci,
+              defaultTags: saveTags,
+              annotation: cardFacing.annotation,
+              lessonId: lesson.id,
+            });
+          }}
+        >
+          Create card from position
+        </button>
+      </div>
     </>
   );
 
@@ -323,6 +354,18 @@ export function LessonPlayerPage() {
           </>
         )}
       </p>
+
+      {saveDraft && (
+        <SaveCardSheet
+          key={saveDraft.key}
+          fen={saveDraft.fen}
+          suggestedBestUci={saveDraft.suggestedBestUci}
+          defaultTags={saveDraft.defaultTags}
+          annotation={saveDraft.annotation}
+          lessonId={saveDraft.lessonId}
+          onClose={() => setSaveDraft(null)}
+        />
+      )}
     </main>
   );
 }

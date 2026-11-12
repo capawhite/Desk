@@ -36,6 +36,13 @@ def test_fetch_requests_thirty_newest_standard_games():
     assert request.get_header("Accept") == "application/x-chess-pgn"
 
 
+def test_fetch_respects_custom_max_games():
+    pgn = b'[Event "Rated Blitz"]\n[White "Ada"]\n[Black "Bob"]\n\n1. e4 e5 *\n'
+    with patch("app.lichess.urllib.request.urlopen", return_value=_Body(pgn)) as opened:
+        fetch_recent_games("Ada", max_games=5)
+    assert "max=5" in opened.call_args.args[0].full_url
+
+
 def test_missing_lichess_user():
     err = urllib.error.HTTPError("https://lichess.org", 404, "not found", hdrs=None, fp=BytesIO(b""))
     with patch("app.lichess.urllib.request.urlopen", side_effect=err):

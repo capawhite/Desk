@@ -74,12 +74,8 @@ export const PRACTICE_DECKS: PracticeDeck[] = [
   },
 ];
 
-export function practiceDeckTitle(tag: string): string {
-  const known = PRACTICE_DECKS.find((deck) => deck.tag === tag)?.title;
-  if (known) return known;
-  const spaced = tag.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ");
-  return spaced.replace(/\b\w/g, (c) => c.toUpperCase());
-}
+/** Phase tags — ok as decks, never Home “focus today”. */
+export const PHASE_TAGS = new Set(["opening", "middlegame", "endgame"]);
 
 /** Tactical / pattern tags for Desk “Train …” chips (not phases or quality grades). */
 export const TRAINABLE_TAGS = new Set<string>([
@@ -101,6 +97,46 @@ export const TRAINABLE_TAGS = new Set<string>([
   "interference",
   "xRayAttack",
 ]);
+
+/** Explicit labels so Home never shows raw camelCase / snake_case. */
+const TAG_TITLES: Record<string, string> = {
+  hangingPiece: "Hanging piece",
+  fork: "Fork",
+  pin: "Pin",
+  sacrifice: "Sacrifice",
+  exposedKing: "Exposed king",
+  mateIn1: "Mate in 1",
+  mateIn2: "Mate in 2",
+  mateIn3: "Mate in 3",
+  discoveredAttack: "Discovered attack",
+  backRankMate: "Back-rank mate",
+  skewer: "Skewer",
+  trappedPiece: "Trapped piece",
+  advancedPawn: "Advanced pawn",
+  attraction: "Attraction",
+  deflection: "Deflection",
+  interference: "Interference",
+  xRayAttack: "X-ray attack",
+};
+
+/** Themes allowed for Home “Your focus today”. */
+export const TODAY_THEME_TAGS: ReadonlySet<string> = new Set([
+  ...TRAINABLE_TAGS,
+  ...PRACTICE_DECKS.map((d) => d.tag).filter((tag) => !PHASE_TAGS.has(tag)),
+]);
+
+export function practiceDeckTitle(tag: string): string {
+  const mapped = TAG_TITLES[tag];
+  if (mapped) return mapped;
+  const known = PRACTICE_DECKS.find((deck) => deck.tag === tag)?.title;
+  if (known) return known;
+  const spaced = tag.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ");
+  return spaced.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export function isTodayThemeTag(tag: string | undefined | null): tag is string {
+  return Boolean(tag) && TODAY_THEME_TAGS.has(tag!);
+}
 
 export type TrainTheme = { tag: string; title: string; count: number };
 

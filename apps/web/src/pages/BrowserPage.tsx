@@ -148,18 +148,12 @@ export function BrowserPage() {
     <div className="page browse-page">
       <header className="topbar browse-head">
         <div>
-          <h1>Library</h1>
+          <p className="brand">Library</p>
+          <h1>Your cards</h1>
           <p className="lede">
             {sharing
               ? "Tick the cards to send, then share them."
-              : "Click a card to flip it. The same demo cards are always here."}
-          </p>
-          <p className="page-more">
-            <Link to="/cards/decks">Decks</Link>
-            <span aria-hidden="true"> · </span>
-            <Link to="/cards/create">Create card</Link>
-            <span aria-hidden="true"> · </span>
-            <Link to="/cards/stats">Stats</Link>
+              : "Positions from imported games and lessons. Click a card to flip it."}
           </p>
         </div>
         <div className="actions">

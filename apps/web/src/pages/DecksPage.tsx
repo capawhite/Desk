@@ -39,12 +39,12 @@ export function DecksPage() {
     <div className="page decks-page">
       <header className="topbar">
         <div>
-          <Link className="back" to="/">
-            ← Home
+          <Link className="back" to="/cards/browse">
+            ← Library
           </Link>
-          <p className="brand">Desk</p>
-          <h1>Practice decks</h1>
-          <p className="lede">Pick a theme. Review the ideas, or play the best move.</p>
+          <p className="brand">Library · Decks</p>
+          <h1>Decks</h1>
+          <p className="lede">Pick a theme. Review the ideas, or Find the move.</p>
         </div>
       </header>
 

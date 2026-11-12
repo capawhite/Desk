@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { LessonBoard, type LessonBoardMode } from "../components/LessonBoard";
+import { SaveCardSheet, type SaveCardDraft } from "../components/SaveCardSheet";
 import { loadArticleLesson } from "../lib/lesson/articleCatalog";
 import { mainlineStep, occurrenceIndex } from "../lib/lesson/articleNav";
 import { useLessonSpeech, type SpeechChunk } from "../lib/lesson/lessonSpeech";
+import { articleCardFacing, lessonTag } from "../lib/lesson/saveCardContext";
 import type { ArticleBlock, ArticleInline, ArticleLesson, ArticleMoveNode } from "../lib/lesson/types";
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -59,6 +61,8 @@ export function ArticleLessonPage() {
   const [activeUci, setActiveUci] = useState<string | null>(null);
   const [boardWidth, setBoardWidth] = useState(400);
   const [boardMode, setBoardMode] = useState<LessonBoardMode>("watch");
+  const [activeNodeId, setActiveNodeId] = useState<string | null>(null);
+  const [saveDraft, setSaveDraft] = useState<(SaveCardDraft & { key: number }) | null>(null);
   const navRef = useRef<{
     blockId: string | null;
     nodeId: string | null;
@@ -111,6 +115,7 @@ export function ArticleLessonPage() {
       if (!lesson) return;
       navRef.current = { blockId: block.id, nodeId, inlineIndex };
       setActiveBlockId(block.id);
+      setActiveNodeId(nodeId);
       setActiveInlineIndex(inlineIndex);
       if (!nodeId) {
         setActiveFen(startFenOf(block, lesson.initialFen));
@@ -229,6 +234,12 @@ export function ArticleLessonPage() {
     );
   }
 
+  const activeBlock = findBlock(lesson, activeBlockId);
+  const cardFacing = activeBlock
+    ? articleCardFacing(activeBlock, activeNodeId, lesson.initialFen)
+    : { fen: activeFen, suggestedBestUci: activeUci, annotation: "" };
+  const saveTags = [lessonTag(lesson.id)];
+
   return (
     <main className="page lesson-page article-lesson-page">
       <header className="lesson-header">
@@ -332,12 +343,46 @@ export function ArticleLessonPage() {
           onModeChange={setBoardMode}
           onFreeze={() => speech.pause()}
           watchFooter={
-            <p className="lesson-move muted">
-              ← → steps the main line. Space listens. Click a sideline to view it.
-            </p>
+            <>
+              <p className="lesson-move muted">
+                ← → steps the main line. Space listens. Click a sideline to view it.
+              </p>
+              <div className="lesson-save-row">
+                <button
+                  type="button"
+                  className="home-cta"
+                  disabled={!cardFacing.fen}
+                  onClick={() => {
+                    speech.pause();
+                    setSaveDraft({
+                      key: Date.now(),
+                      fen: cardFacing.fen,
+                      suggestedBestUci: cardFacing.suggestedBestUci,
+                      defaultTags: saveTags,
+                      annotation: cardFacing.annotation,
+                      lessonId: lesson.id,
+                    });
+                  }}
+                >
+                  Create card from position
+                </button>
+              </div>
+            </>
           }
         />
       </div>
+
+      {saveDraft && (
+        <SaveCardSheet
+          key={saveDraft.key}
+          fen={saveDraft.fen}
+          suggestedBestUci={saveDraft.suggestedBestUci}
+          defaultTags={saveDraft.defaultTags}
+          annotation={saveDraft.annotation}
+          lessonId={saveDraft.lessonId}
+          onClose={() => setSaveDraft(null)}
+        />
+      )}
     </main>
   );
 }
