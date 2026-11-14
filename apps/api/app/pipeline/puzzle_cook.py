@@ -4,9 +4,9 @@ Port of the uniqueness + cook loop from
 `reference/lichess-puzzler/generator/generator.py` (ornicar/lichess-puzzler),
 adapted to our FenAnalysis / Stockfish wrapper.
 
-Study cards (excellents, hangers) stay in `detect.py`. This module is only for
-positions that should become Solve puzzles: a real swing into a unique win,
-then a multi-ply cooked line.
+Import positives (excellent/brilliant) come *only* from this cook path.
+`detect.py` keeps own-error study cards (mistake/blunder). A real swing into a
+unique multi-ply win becomes both a Review card and a Solve handoff candidate.
 """
 
 from __future__ import annotations

@@ -4,7 +4,7 @@ import { SAMPLE_LESSON_HREF } from "./data";
 const WAYS = [
   {
     title: "Your games",
-    body: "Import from Lichess or a PGN. Tough spots become flashcards automatically.",
+    body: "Import from Lichess, Chess.com, or a PGN. Tough spots become flashcards automatically.",
     to: "/cards/upload",
     visual: "games" as const,
   },
@@ -51,8 +51,11 @@ export function ThreeWaysIn() {
   return (
     <section className="home-section" aria-labelledby="three-ways-title">
       <h2 id="three-ways-title" className="home-section-title">
-        One board, three ways in
+        How material gets in
       </h2>
+      <p className="home-section-lead">
+        Courses and your own games feed the same flashcard library. Pick a path.
+      </p>
       <div className="home-ways-grid">
         {WAYS.map((way) => (
           <Link key={way.title} className="home-way-card" to={way.to}>
@@ -64,8 +67,7 @@ export function ThreeWaysIn() {
         ))}
       </div>
       <p className="home-ways-tie">
-        From any of them, save the position as a flashcard, play it out against the engine, or
-        analyze it.
+        From any of them, save positions as cards — then Review and Test them in the Gym.
       </p>
     </section>
   );

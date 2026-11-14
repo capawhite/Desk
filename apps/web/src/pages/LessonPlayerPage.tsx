@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { LessonBoard, type LessonBoardMode } from "../components/LessonBoard";
+import { LessonBoard, type LessonBoardMode, type LessonSaveRequest } from "../components/LessonBoard";
 import { LessonVideo, type LessonVideoHandle } from "../components/LessonVideo";
 import { SaveCardSheet, type SaveCardDraft } from "../components/SaveCardSheet";
 import { lessonTag, videoCardFacing } from "../lib/lesson/saveCardContext";
@@ -188,7 +188,7 @@ export function LessonPlayerPage() {
     return (
       <main className="page lesson-page">
         <p className="muted">Lesson not found.</p>
-        <Link to="/lessons">Back to lessons</Link>
+        <Link to="/library">Back to courses</Link>
       </main>
     );
   }
@@ -280,6 +280,8 @@ export function LessonPlayerPage() {
               defaultTags: saveTags,
               annotation: cardFacing.annotation,
               lessonId: lesson.id,
+              source: "video",
+              sourceLabel: lesson.title,
             });
           }}
         >
@@ -289,12 +291,38 @@ export function LessonPlayerPage() {
     </>
   );
 
+  function openModeSave(req: LessonSaveRequest) {
+    videoRef.current?.pause();
+    setSaveDraft({
+      key: Date.now(),
+      fen: req.fen,
+      suggestedBestUci: req.suggestedBestUci,
+      defaultTags: saveTags,
+      annotation:
+        req.mode === "play"
+          ? `From play vs computer · ${lesson!.title}`
+          : `From engine analysis · ${lesson!.title}`,
+      lessonId: lesson!.id,
+      source: req.mode,
+      sourceLabel: lesson!.title,
+    });
+  }
+
   return (
     <main className="page lesson-page">
       <header className="lesson-header">
-        <p className="brand">Interactive lesson</p>
+        <p className="brand">
+          <Link className="back" to="/library">
+            ← Courses
+          </Link>
+        </p>
         <h1 className="lesson-title">{lesson.title}</h1>
         <p className="lesson-desc muted">{lesson.description}</p>
+        <p className="home-tertiary-links">
+          <Link to="/gym">Review in Gym</Link>
+          {" · "}
+          <Link to="/library">All courses</Link>
+        </p>
       </header>
 
       <div className="lesson-layout">
@@ -342,6 +370,7 @@ export function LessonPlayerPage() {
             videoRef.current?.seek(t);
             videoRef.current?.play();
           }}
+          onSavePosition={openModeSave}
         />
       </div>
 
@@ -363,6 +392,8 @@ export function LessonPlayerPage() {
           defaultTags={saveDraft.defaultTags}
           annotation={saveDraft.annotation}
           lessonId={saveDraft.lessonId}
+          source={saveDraft.source}
+          sourceLabel={saveDraft.sourceLabel}
           onClose={() => setSaveDraft(null)}
         />
       )}

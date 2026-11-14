@@ -6,11 +6,11 @@ export function Hero() {
   return (
     <header className="home-hero">
       <div className="home-hero-copy">
-        <p className="home-eyebrow">Desk</p>
-        <h1 className="home-hero-title">Anything you study becomes a position.</h1>
+        <p className="home-eyebrow">Miguel Illescas Chess Academy (EDAMI)</p>
+        <h1 className="home-hero-title">Chess is immense. Make it manageable.</h1>
         <p className="home-hero-lead">
-          Videos, PDFs, and your own games — open them on a live board, then save what matters as a
-          flashcard.
+          We turn key moments from our video and PDF courses — or your own games — into
+          flashcards. Or make your own anytime: while you watch, play, or study.
         </p>
         <div className="home-hero-actions">
           <Link className="home-cta home-cta-primary" to={SAMPLE_LESSON_HREF}>

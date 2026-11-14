@@ -180,6 +180,7 @@ def import_deck(body: DeckImportIn, request: Request):
             winpct_after_best=raw.get("winpct_after_best"),
             winpct_loss=raw.get("winpct_loss"),
             due_at=datetime.now(timezone.utc),
+            interval_days=0.0,
             created_at=datetime.now(timezone.utc),
         )
         catalog.remember(sid, card)

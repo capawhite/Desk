@@ -5,7 +5,7 @@ export function LibraryPage() {
     <div className="page home-landing">
       <header className="dash-hero">
         <p className="home-eyebrow">Learn</p>
-        <h1>Library</h1>
+        <h1>Courses</h1>
         <p className="home-lead">
           PDF and video lessons with a live board. Save any position as a flashcard while you study.
         </p>

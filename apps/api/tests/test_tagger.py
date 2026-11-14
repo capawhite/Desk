@@ -87,3 +87,22 @@ def test_get_tagger_returns_callable():
     fen = "8/8/8/8/8/8/8/4K2k w - - 0 1"
     tags = tagger.tag(fen, ["e1d1"], _moment(fen=fen, severity="mistake"))
     assert "mistake" in tags
+
+
+def test_stub_tagger_after_opponent_error():
+    fen = "8/8/8/8/8/8/8/4K2k w - - 0 1"
+    tags = stub_tagger().tag(
+        fen,
+        ["e1d1"],
+        _moment(fen=fen, severity="excellent", kind="opportunity", opponent_swing=30),
+    )
+    assert "after_opponent_error" in tags
+    assert "excellent" in tags
+
+    own_tags = stub_tagger().tag(
+        fen,
+        ["e1d1"],
+        _moment(fen=fen, severity="blunder", kind="own"),
+    )
+    assert "after_opponent_error" not in own_tags
+    assert "blunder" in own_tags

@@ -19,6 +19,12 @@ import { lastMoveSquares, uciLineToSan, uciToArrow } from "../lib/uci";
 
 export type LessonBoardMode = "watch" | "colorPick" | "play" | "analyze";
 
+export type LessonSaveRequest = {
+  fen: string;
+  mode: "play" | "analyze";
+  suggestedBestUci?: string | null;
+};
+
 type Props = {
   fen: string;
   lastMoveUci: string | null;
@@ -35,6 +41,8 @@ type Props = {
   onFreeze?: () => void;
   /** Resume video / article when returning to watch. */
   onResume?: () => void;
+  /** Save the current play/analyze board position as a flashcard. */
+  onSavePosition?: (req: LessonSaveRequest) => void;
 };
 
 export function LessonBoard({
@@ -50,6 +58,7 @@ export function LessonBoard({
   onModeChange,
   onFreeze,
   onResume,
+  onSavePosition,
 }: Props) {
   const engine = useEngine();
   const playGen = useRef(0);
@@ -320,6 +329,21 @@ export function LessonBoard({
               >
                 Take back
               </button>
+              {onSavePosition && (
+                <button
+                  type="button"
+                  className="home-cta"
+                  onClick={() =>
+                    onSavePosition({
+                      fen: sessionFen,
+                      mode: "play",
+                      suggestedBestUci: null,
+                    })
+                  }
+                >
+                  Create card
+                </button>
+              )}
               <button type="button" className="home-cta home-cta-primary" onClick={exitToWatch}>
                 End game
               </button>
@@ -345,6 +369,21 @@ export function LessonBoard({
               >
                 Take back
               </button>
+              {onSavePosition && (
+                <button
+                  type="button"
+                  className="home-cta"
+                  onClick={() =>
+                    onSavePosition({
+                      fen: sessionFen,
+                      mode: "analyze",
+                      suggestedBestUci: analysis?.bestMove ?? null,
+                    })
+                  }
+                >
+                  Create card
+                </button>
+              )}
               <button type="button" className="home-cta home-cta-primary" onClick={exitToWatch}>
                 Exit analysis
               </button>

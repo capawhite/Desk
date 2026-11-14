@@ -1,28 +1,31 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { listCards } from "../lib/api";
-import { PRACTICE_DECKS } from "../lib/practiceDecks";
+import { getStats, type TagStat } from "../lib/api";
+import { PRACTICE_DECKS, practiceDeckTitle } from "../lib/practiceDecks";
+import { sortTagStats, type DeckSort } from "../lib/todayPattern";
+
+const SORT_OPTIONS: Array<{ id: DeckSort; label: string }> = [
+  { id: "suggested", label: "Suggested" },
+  { id: "most_cards", label: "Most cards" },
+  { id: "biggest_blunders", label: "Biggest blunders" },
+  { id: "least_practiced", label: "Least practiced" },
+  { id: "most_mistakes", label: "Most mistakes" },
+];
 
 export function DecksPage() {
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [byTag, setByTag] = useState<TagStat[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sort, setSort] = useState<DeckSort>("suggested");
 
   useEffect(() => {
     let live = true;
     setLoading(true);
     setError(null);
-    listCards()
-      .then((res) => {
+    getStats()
+      .then((s) => {
         if (!live) return;
-        const next: Record<string, number> = {};
-        for (const deck of PRACTICE_DECKS) next[deck.tag] = 0;
-        for (const card of res.data) {
-          for (const tag of card.tags) {
-            if (tag in next) next[tag] += 1;
-          }
-        }
-        setCounts(next);
+        setByTag(s.by_tag ?? []);
       })
       .catch((e) => {
         if (live) setError(e instanceof Error ? e.message : String(e));
@@ -35,28 +38,75 @@ export function DecksPage() {
     };
   }, []);
 
+  const statsByTag = useMemo(() => {
+    const map = new Map(byTag.map((row) => [row.tag, row]));
+    return map;
+  }, [byTag]);
+
+  const decks = useMemo(() => {
+    const rows: TagStat[] = PRACTICE_DECKS.map((deck) => {
+      const row = statsByTag.get(deck.tag);
+      return (
+        row ?? {
+          tag: deck.tag,
+          cards: 0,
+          repeated_mistakes: 0,
+          lapses: 0,
+          reps: 0,
+          avg_winpct_loss: 0,
+          max_winpct_loss: 0,
+          due_review: 0,
+        }
+      );
+    });
+    return sortTagStats(rows, sort);
+  }, [statsByTag, sort]);
+
   return (
     <div className="page decks-page">
       <header className="topbar">
         <div>
-          <Link className="back" to="/cards/browse">
-            ← Library
+          <Link className="back" to="/gym">
+            ← Gym
           </Link>
-          <p className="brand">Library · Decks</p>
+          <p className="brand">Gym · Decks</p>
           <h1>Decks</h1>
-          <p className="lede">Pick a theme. Review the ideas, or Find the move.</p>
+          <p className="lede">
+            Group cards so you can Review or Test one pile. Sort by need — or Study again when
+            nothing is due.
+          </p>
         </div>
       </header>
+
+      <div className="home-chip-row" role="toolbar" aria-label="Sort decks">
+        {SORT_OPTIONS.map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            className={`home-chip${sort === opt.id ? " is-active" : ""}`}
+            onClick={() => setSort(opt.id)}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
 
       {error && <p className="error">{error}</p>}
       {loading && <p className="hint">Counting the piles…</p>}
 
       <ul className="practice-deck-grid">
-        {PRACTICE_DECKS.map((deck) => {
-          const count = counts[deck.tag];
-          const ready = typeof count === "number";
+        {decks.map((row) => {
+          const meta = PRACTICE_DECKS.find((d) => d.tag === row.tag);
+          const title = meta?.title ?? practiceDeckTitle(row.tag);
+          const tease = meta?.tease ?? "";
+          const accent = meta?.accent ?? "#6b8f71";
+          const tag = row.tag;
           return (
-            <li key={deck.id} className="practice-deck" style={{ "--deck-accent": deck.accent } as CSSProperties}>
+            <li
+              key={tag}
+              className="practice-deck"
+              style={{ "--deck-accent": accent } as CSSProperties}
+            >
               <div className="practice-deck-stack" aria-hidden="true">
                 <span className="practice-deck-sheet practice-deck-sheet-back" />
                 <span className="practice-deck-sheet practice-deck-sheet-mid" />
@@ -65,18 +115,33 @@ export function DecksPage() {
                 </span>
               </div>
               <div className="practice-deck-copy">
-                <h2 className="practice-deck-title">{deck.title}</h2>
-                <p className="practice-deck-tease">{deck.tease}</p>
+                <h2 className="practice-deck-title">{title}</h2>
+                {tease ? <p className="practice-deck-tease">{tease}</p> : null}
                 <p className="practice-deck-count">
-                  {ready ? `${count} card${count === 1 ? "" : "s"}` : "…"}
+                  {row.cards} card{row.cards === 1 ? "" : "s"} with this tactic
+                  {(row.avg_winpct_loss ?? 0) > 0
+                    ? ` · your chances of winning dropped on average ${(row.avg_winpct_loss ?? 0).toFixed(0)}%`
+                    : ""}
+                  {(row.due_review ?? 0) > 0
+                    ? ` · ${row.due_review} ready for Review`
+                    : ""}
                 </p>
               </div>
               <div className="practice-deck-actions">
-                <Link className="button-link" to={`/cards/review?tag=${encodeURIComponent(deck.tag)}`}>
+                <Link className="button-link" to={`/cards/review?tag=${encodeURIComponent(tag)}`}>
                   Review
                 </Link>
-                <Link className="button-link ghost-link" to={`/cards/practice?tag=${encodeURIComponent(deck.tag)}`}>
-                  Find move
+                <Link
+                  className="button-link ghost-link"
+                  to={`/cards/review?tag=${encodeURIComponent(tag)}&all=1`}
+                >
+                  Study again
+                </Link>
+                <Link
+                  className="button-link ghost-link"
+                  to={`/cards/test?tag=${encodeURIComponent(tag)}`}
+                >
+                  Test
                 </Link>
               </div>
             </li>

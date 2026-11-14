@@ -1,0 +1,142 @@
+"""Own-error vs cook-vetted positive flashcard paths."""
+
+from __future__ import annotations
+
+import chess
+
+from app.engine.stockfish import FenAnalysis, PvLine
+from app.pipeline.detect import (
+    KeyMoment,
+    build_moment,
+    cooked_puzzle_to_moment,
+    pick_top_moments,
+)
+from app.pipeline.ingest import parse_pgn_for_player
+from app.pipeline.puzzle_cook import CookedPuzzle, try_cook_position
+from app.tagging.base import stub_tagger
+
+
+def _analysis(fen: str, lines) -> FenAnalysis:
+    return FenAnalysis(fen=fen, lines=lines, from_cache=False)
+
+
+TINY_PGN = """
+[Event "Opp blunder smoke"]
+[White "DemoPlayer"]
+[Black "Opponent"]
+[Result "*"]
+
+1. e4 e5 2. Nf3 *
+"""
+
+
+def test_tiny_pgn_fixture_own_error_and_cook_moment():
+    ingest = parse_pgn_for_player(TINY_PGN, "DemoPlayer")
+    assert len(ingest.games) == 1
+    game = ingest.games[0]
+    assert game.player_color == chess.WHITE
+
+    board = game.board_root.copy(stack=False)
+    befores = []
+    for move in game.moves:
+        befores.append(board.fen())
+        board.push(move)
+
+    moments = []
+    own_before = _analysis(
+        befores[0],
+        [
+            PvLine(rank=1, uci=["d2d4"], score_cp=40, score_mate=None),
+            PvLine(rank=2, uci=["e2e4"], score_cp=10, score_mate=None),
+        ],
+    )
+    own_after = _analysis(
+        befores[1],
+        [PvLine(rank=1, uci=["e7e5"], score_cp=250, score_mate=None)],
+    )
+    own = build_moment(
+        chess.Board(befores[0]),
+        own_before,
+        own_after,
+        game.moves[0],
+        ply=0,
+        min_findability=0.0,
+    )
+    assert own is not None
+    assert own.source == "detect"
+    moments.append(own)
+
+    puzzle = CookedPuzzle(
+        fen=befores[2],
+        moves=("g1f3", "b8c6", "f3e5"),
+        cp=350,
+        ply=2,
+        kind="advantage",
+    )
+    cook = cooked_puzzle_to_moment(puzzle, player_color=chess.WHITE)
+    assert cook is not None
+    assert cook.source == "cook"
+    assert cook.severity == "excellent"
+    moments.append(cook)
+
+    picked = pick_top_moments(moments, cap=2)
+    assert any(m.source == "detect" for m in picked)
+    assert any(m.source == "cook" for m in picked)
+
+    tagger = stub_tagger()
+    for m in picked:
+        tags = tagger.tag(m.fen, m.best_line, m)
+        if m.source == "cook":
+            assert "cook" in tags
+            assert "after_opponent_error" in tags
+        else:
+            assert "cook" not in tags
+
+
+def test_cooked_puzzle_to_moment_rejects_wrong_side():
+    fen = "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"
+    puzzle = CookedPuzzle(
+        fen=fen,
+        moves=("b8c6", "f3e5", "c6e5"),
+        cp=200,
+        ply=3,
+        kind="advantage",
+    )
+    assert cooked_puzzle_to_moment(puzzle, player_color=chess.WHITE) is None
+    assert cooked_puzzle_to_moment(puzzle, player_color=chess.BLACK) is not None
+
+
+def test_qxe6_recapture_try_cook_rejects():
+    """EstoyATodo Qxe6 start should not cook (up material / mild restore)."""
+    fen = "r2qkb1r/1p2p1p1/p2pbn1p/4n3/4P3/1QN5/PP3PPP/R1B2RK1 w - - 0 14"
+    board = chess.Board(fen)
+
+    def analyze(f: str) -> FenAnalysis:
+        if f.split()[0] == fen.split()[0]:
+            return _analysis(
+                f,
+                [
+                    PvLine(1, ["b3e6", "d8c7"], -245, None),
+                    PvLine(2, ["b3c2"], -492, None),
+                ],
+            )
+        return _analysis(f, [PvLine(1, ["d8c7"], 245, None)])
+
+    # Prev: after Ne6, before Bxe6 — White was not already crushing; still
+    # White is up a piece on the Qxe6 board vs missing bishop trade context.
+    # Material: bishop on e6 was just captured from Ne6 — board has B on e6 for black
+    # and White to recapture. White is NOT up a full minor vs starting material
+    # in a vacuum — is_up_in_material compares sides on this board.
+    # Black has B+N+N vs White N — roughly equal minors. Cook may still reject
+    # mild win without being down material (<400 and material_diff > -1).
+    assert (
+        try_cook_position(
+            board,
+            prev_cp=0,
+            prev_mate=None,
+            analyze=analyze,
+            triggered=True,
+            min_player_plies=2,
+        )
+        is None
+    )

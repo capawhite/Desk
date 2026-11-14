@@ -19,6 +19,9 @@ class TagStat(BaseModel):
     repeated_mistakes: int
     lapses: int
     reps: int
+    avg_winpct_loss: float = 0.0
+    max_winpct_loss: float = 0.0
+    due_review: int = 0
 
 
 class RepeatedCard(BaseModel):
@@ -67,6 +70,10 @@ def get_stats(request: Request):
     tag_repeated: Dict[str, int] = defaultdict(int)
     tag_lapses: Dict[str, int] = defaultdict(int)
     tag_reps: Dict[str, int] = defaultdict(int)
+    tag_loss_sum: Dict[str, float] = defaultdict(float)
+    tag_loss_n: Dict[str, int] = defaultdict(int)
+    tag_loss_max: Dict[str, float] = defaultdict(float)
+    tag_due_review: Dict[str, int] = defaultdict(int)
     repeated_list: List[RepeatedCard] = []
     total_rep_events = 0
 
@@ -76,8 +83,8 @@ def get_stats(request: Request):
         by_mode[c.preferred_mode or "review"] += 1
         due_at = _as_utc(c.due_at)
         due = due_at is None or due_at <= now
+        preferred = c.preferred_mode or "review"
         if due:
-            preferred = c.preferred_mode or "review"
             if preferred == "review":
                 due_review += 1
             elif preferred == "improve":
@@ -85,11 +92,19 @@ def get_stats(request: Request):
         tags = json.loads(c.tags_json or "[]")
         rep = c.repeated_mistake_count or 0
         total_rep_events += rep
+        loss = float(c.winpct_loss) if c.winpct_loss is not None else None
         for t in tags:
             tag_cards[t] += 1
             tag_repeated[t] += rep
             tag_lapses[t] += c.lapses or 0
             tag_reps[t] += c.reps or 0
+            if loss is not None:
+                tag_loss_sum[t] += loss
+                tag_loss_n[t] += 1
+                if loss > tag_loss_max[t]:
+                    tag_loss_max[t] = loss
+            if due and preferred == "review":
+                tag_due_review[t] += 1
         if rep > 0:
             repeated_list.append(
                 RepeatedCard(
@@ -113,12 +128,15 @@ def get_stats(request: Request):
             repeated_mistakes=tag_repeated[t],
             lapses=tag_lapses[t],
             reps=tag_reps[t],
+            avg_winpct_loss=round(tag_loss_sum[t] / tag_loss_n[t], 2) if tag_loss_n[t] else 0.0,
+            max_winpct_loss=round(tag_loss_max[t], 2) if tag_loss_n[t] else 0.0,
+            due_review=tag_due_review[t],
         )
         for t in sorted(tag_cards.keys())
     ]
     weak_tags = sorted(
         by_tag,
-        key=lambda x: (x.repeated_mistakes + x.lapses, x.cards),
+        key=lambda x: (x.avg_winpct_loss, x.repeated_mistakes + x.lapses, x.cards),
         reverse=True,
     )[:8]
     repeated_list.sort(key=lambda x: x.repeated_mistake_count, reverse=True)

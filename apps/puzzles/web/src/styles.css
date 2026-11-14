@@ -100,6 +100,37 @@ main {
   text-align: left;
 }
 
+.solve-play {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1rem 1.25rem;
+  width: 100%;
+  max-width: 920px;
+}
+
+.solve-filters {
+  width: min(240px, 100%);
+  max-height: min(560px, 72vh);
+  overflow-y: auto;
+  padding-right: 0.15rem;
+}
+
+.solve-filters .filters {
+  width: 100%;
+  margin-bottom: 0;
+}
+
+.solve-filters .filter-row[aria-label="Theme"] {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.solve-filters .filter-row[aria-label="Theme"] button {
+  text-align: left;
+}
+
 .eyebrow,
 .themes,
 .misses,
@@ -440,12 +471,19 @@ button.primary {
   margin-bottom: 0.55rem;
 }
 
+.filters .filter-label {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 .filter-row {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 0.4rem;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
   padding-bottom: 0.15rem;
 }
 
@@ -480,6 +518,29 @@ button.primary {
   text-decoration: none;
   padding: 0.55rem 0.9rem;
   border-radius: 999px;
+}
+
+@media (max-width: 859px) {
+  .solve-play {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .solve-filters {
+    order: 2;
+    width: min(100%, 520px);
+    max-height: none;
+    overflow: visible;
+  }
+
+  .solve-filters .filter-row[aria-label="Theme"] {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .solve-filters .filter-row[aria-label="Theme"] button {
+    text-align: center;
+  }
 }
 
 @media (max-width: 640px) {

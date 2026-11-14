@@ -1,6 +1,8 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { createCard } from "../lib/api";
+import type { CardSourceCreate } from "../lib/cardSource";
+import { sourceKindLabel } from "../lib/cardSource";
 import { parseUciLine, safeFen, validUciLine } from "../lib/uci";
 import { BoardLineEditor } from "./BoardLineEditor";
 import { TagPicker } from "./TagPicker";
@@ -11,6 +13,10 @@ export type SaveCardDraft = {
   defaultTags: string[];
   annotation?: string;
   lessonId: string;
+  /** Provenance kind — defaults to video when omitted (legacy). */
+  source?: CardSourceCreate;
+  /** Human label: lesson title, etc. Stored as card.event. */
+  sourceLabel?: string;
 };
 
 export type SaveCardSheetProps = SaveCardDraft & {
@@ -24,6 +30,8 @@ export function SaveCardSheet({
   defaultTags,
   annotation = "",
   lessonId,
+  source = "video",
+  sourceLabel,
 }: SaveCardSheetProps) {
   const boardFen = useMemo(() => safeFen(fen) ?? "", [fen]);
   const suggestionLine = useMemo(
@@ -42,6 +50,9 @@ export function SaveCardSheet({
   const [saved, setSaved] = useState(false);
 
   const reviewHref = `/cards/review?tag=${encodeURIComponent(`lesson:${lessonId}`)}`;
+  const originHint = sourceLabel
+    ? `${sourceKindLabel(source)} · ${sourceLabel}`
+    : sourceKindLabel(source);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -59,6 +70,8 @@ export function SaveCardSheet({
         tags,
         annotation_text: note.trim() || undefined,
         preferred_mode: "review",
+        source,
+        event: sourceLabel?.trim() || undefined,
       });
       setSaved(true);
     } catch (err) {
@@ -86,7 +99,7 @@ export function SaveCardSheet({
 
         {saved ? (
           <div className="save-card-done">
-            <p>Card saved. It will show up in Review with your tags.</p>
+            <p>Card saved under {originHint}. It will show up in Review with your tags.</p>
             <div className="actions">
               <Link className="home-cta home-cta-primary" to={reviewHref} onClick={onClose}>
                 Review lesson cards
@@ -99,8 +112,8 @@ export function SaveCardSheet({
         ) : (
           <form className="stack-form" onSubmit={(e) => void onSubmit(e)}>
             <p className="hint" style={{ marginTop: 0 }}>
-              Drag the best move on the board. Tags are pick-from-list so Review filters stay
-              consistent.
+              Source: {originHint}. Drag the best move on the board. Tags are pick-from-list so Review
+              filters stay consistent.
             </p>
             {boardFen ? (
               <BoardLineEditor

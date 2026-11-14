@@ -22,6 +22,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 export type ServiceLimits = {
   lichess_games?: number;
+  chesscom_games?: number;
   cards_per_game?: number;
   personal_cards?: number;
   imports_per_day?: number;
@@ -68,6 +69,7 @@ export type AnalyzeJob = {
       plies?: number;
     }>;
     skipped?: Array<Record<string, unknown>>;
+    games_already_imported?: number;
     analyses_count?: number;
     cache_hits?: number;
     engine?: boolean;
@@ -95,6 +97,15 @@ export function createJobJson(username: string, pgn: string) {
 export function importLichess(username: string, maxGames = 30) {
   const max_games = Math.min(30, Math.max(1, Math.floor(maxGames)));
   return api<AnalyzeJob>("/v1/jobs/lichess", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, max_games }),
+  });
+}
+
+export function importChessCom(username: string, maxGames = 30) {
+  const max_games = Math.min(30, Math.max(1, Math.floor(maxGames)));
+  return api<AnalyzeJob>("/v1/jobs/chesscom", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username, max_games }),
@@ -212,6 +223,8 @@ export function listDue(opts?: {
   mode?: "review" | "improve" | "all";
   tag?: string;
   deck_id?: string;
+  /** When true, include cards that are not yet due (Study again). */
+  include_not_due?: boolean;
   /** Default 2000 (full due set). Clamp 1–40 when set from URL. */
   limit?: number;
 }) {
@@ -219,6 +232,7 @@ export function listDue(opts?: {
   if (opts?.mode) qs.set("mode", opts.mode);
   if (opts?.tag) qs.set("tag", opts.tag);
   if (opts?.deck_id) qs.set("deck_id", opts.deck_id);
+  if (opts?.include_not_due) qs.set("include_not_due", "true");
   const limit =
     typeof opts?.limit === "number" && Number.isFinite(opts.limit)
       ? Math.min(40, Math.max(1, Math.floor(opts.limit)))
@@ -244,15 +258,35 @@ export function gradeCard(cardId: string, grade: Grade, annotation_text?: string
   });
 }
 
-export function listCards(opts?: { severity?: string; tag?: string; job_id?: string; deck_id?: string }) {
+export function listCards(opts?: {
+  severity?: string;
+  tag?: string;
+  job_id?: string;
+  deck_id?: string;
+  source?: string;
+  limit?: number;
+  offset?: number;
+}) {
   const qs = new URLSearchParams();
   if (opts?.severity) qs.set("severity", opts.severity);
   if (opts?.tag) qs.set("tag", opts.tag);
   if (opts?.job_id) qs.set("job_id", opts.job_id);
   if (opts?.deck_id) qs.set("deck_id", opts.deck_id);
-  qs.set("limit", "2000");
+  if (opts?.source) qs.set("source", opts.source);
+  const limit =
+    typeof opts?.limit === "number" && Number.isFinite(opts.limit)
+      ? Math.min(2000, Math.max(1, Math.floor(opts.limit)))
+      : 96;
+  const offset =
+    typeof opts?.offset === "number" && Number.isFinite(opts.offset)
+      ? Math.max(0, Math.floor(opts.offset))
+      : 0;
+  qs.set("limit", String(limit));
+  qs.set("offset", String(offset));
   const q = qs.toString();
-  return api<{ data: Card[]; count: number }>(`/v1/cards?${q}`);
+  return api<{ data: Card[]; count: number; total?: number; offset?: number; limit?: number }>(
+    `/v1/cards?${q}`,
+  );
 }
 
 export function getCard(id: string) {
@@ -268,6 +302,12 @@ export type CardCreateInput = {
   severity?: string;
   preferred_mode?: "review" | "improve";
   deck_name?: string;
+  white?: string;
+  black?: string;
+  event?: string;
+  /** Provenance: manual | pdf | video | play | analyze | games */
+  source?: string;
+  move_number?: number;
 };
 
 export function createCard(body: CardCreateInput) {
@@ -287,6 +327,10 @@ export type CardPatchInput = {
   severity?: string | null;
   preferred_mode?: "review" | "improve";
   deck_id?: string;
+  white?: string | null;
+  black?: string | null;
+  event?: string | null;
+  source?: string;
 };
 
 export function patchCard(id: string, body: CardPatchInput) {
@@ -299,6 +343,32 @@ export function patchCard(id: string, body: CardPatchInput) {
 
 export function deleteCard(id: string) {
   return api<{ deleted: string }>(`/v1/cards/${id}`, { method: "DELETE" });
+}
+
+export function clearPersonalCards() {
+  return api<{ deleted: number; personal_remaining: number }>("/v1/cards/clear", {
+    method: "POST",
+  });
+}
+
+export type CuratedPack = {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  card_count: number;
+};
+
+export function listPacks() {
+  return api<{ data: CuratedPack[] }>("/v1/packs");
+}
+
+export function setPackEnabled(packId: string, enabled: boolean) {
+  return api<CuratedPack>(`/v1/packs/${encodeURIComponent(packId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
 }
 
 export type Deck = {
@@ -348,6 +418,9 @@ export type TagStat = {
   repeated_mistakes: number;
   lapses: number;
   reps: number;
+  avg_winpct_loss?: number;
+  max_winpct_loss?: number;
+  due_review?: number;
 };
 
 export type Stats = {

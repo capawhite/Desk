@@ -61,6 +61,8 @@ def evaluate_move(body: EvaluateIn, request: Request, db: Annotated[Session, Dep
         text = body.annotation_text.strip()
         c.annotation_text = text or None
 
+    c.interval_days = float(c.interval_days or 0)
+    c.repeated_mistake_count = int(c.repeated_mistake_count or 0)
     catalog.persist(sid, c)
 
     return EvaluateOut(

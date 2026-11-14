@@ -47,6 +47,11 @@ class StubTagger:
         if moment.findability >= 0.5:
             tags.append("only_move_ish")
 
+        if getattr(moment, "kind", "own") == "opportunity":
+            tags.append("after_opponent_error")
+        if getattr(moment, "source", "detect") == "cook":
+            tags.append("cook")
+
         if best_line:
             tags.extend(motif_tags(fen, best_line[0]))
 

@@ -11,7 +11,9 @@ from typing import List, Optional
 from sqlalchemy import delete, func, select
 
 from app.db import SessionLocal
-from app.models import Card, Deck, Job
+from app.models import Card, Deck, Job, PackPref
+
+PACK_MORPHY = "morphy"
 
 
 def user_key(session_id: str) -> str:
@@ -30,6 +32,21 @@ def load_cards(session_id: str) -> List[Card]:
     with SessionLocal() as db:
         rows = db.scalars(select(Card).where(Card.user_id == uid)).all()
         return [_detach_card(row) for row in rows]
+
+
+def known_game_ids(session_id: str) -> set[str]:
+    """Game ids already represented by personal cards (for import dedup)."""
+    return {c.game_id for c in load_cards(session_id) if c.game_id}
+
+
+def known_card_keys(session_id: str) -> set[tuple[str, str, int]]:
+    """(game_id, fen, ply) for personal cards — skip duplicate moments on re-import."""
+    out: set[tuple[str, str, int]] = set()
+    for c in load_cards(session_id):
+        if not c.game_id:
+            continue
+        out.add((c.game_id, c.fen, int(c.ply or 0)))
+    return out
 
 
 def personal_card_count(session_id: str) -> int:
@@ -83,6 +100,50 @@ def delete_personal_card(session_id: str, card_id: str) -> bool:
         return True
 
 
+def clear_personal_cards(session_id: str) -> int:
+    """Delete all personal cards for this session. Returns how many were removed."""
+    uid = user_key(session_id)
+    with SessionLocal() as db:
+        result = db.execute(delete(Card).where(Card.user_id == uid))
+        db.commit()
+        return int(result.rowcount or 0)
+
+
+def pack_pref_exists(session_id: str, pack_id: str) -> bool:
+    uid = user_key(session_id)
+    with SessionLocal() as db:
+        return db.get(PackPref, (uid, pack_id)) is not None
+
+
+def pack_enabled(session_id: str, pack_id: str = PACK_MORPHY) -> bool:
+    """Raw DB preference. Missing row → True (callers may override with registry default)."""
+    uid = user_key(session_id)
+    with SessionLocal() as db:
+        row = db.get(PackPref, (uid, pack_id))
+        if row is None:
+            return True
+        return bool(row.enabled)
+
+
+def set_pack_enabled(session_id: str, pack_id: str, enabled: bool) -> bool:
+    uid = user_key(session_id)
+    with SessionLocal() as db:
+        row = db.get(PackPref, (uid, pack_id))
+        if row is None:
+            row = PackPref(
+                user_id=uid,
+                pack_id=pack_id,
+                enabled=1 if enabled else 0,
+                updated_at=datetime.now(timezone.utc),
+            )
+            db.add(row)
+        else:
+            row.enabled = 1 if enabled else 0
+            row.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        return bool(enabled)
+
+
 def imports_today(session_id: str) -> int:
     """Count analyze jobs started today for this session (UTC day)."""
     uid = user_key(session_id)
@@ -105,6 +166,7 @@ def delete_session_data(session_id: str) -> None:
         db.execute(delete(Card).where(Card.user_id == uid))
         db.execute(delete(Deck).where(Deck.user_id == uid))
         db.execute(delete(Job).where(Job.user_id == uid))
+        db.execute(delete(PackPref).where(PackPref.user_id == uid))
         db.commit()
 
 
@@ -117,17 +179,6 @@ def _detach_deck(row: Deck) -> Deck:
     )
 
 
-def _detach_card(row: Card) -> Card:
-    data = {col.name: getattr(row, col.name) for col in Card.__table__.columns}
-    return Card(**data)
-
-
-def _copy_card(card: Card, uid: str) -> Card:
-    data = {col.name: getattr(card, col.name) for col in Card.__table__.columns}
-    data["user_id"] = uid
-    return Card(**data)
-
-
 _NONNULL_INT_DEFAULTS = {
     "successful_reviews": 0,
     "repeated_mistake_count": 0,
@@ -135,6 +186,31 @@ _NONNULL_INT_DEFAULTS = {
     "lapses": 0,
     "fsrs_state": 0,
 }
+
+_NONNULL_FLOAT_DEFAULTS = {
+    "interval_days": 0.0,
+}
+
+
+def _coerce_card_defaults(data: dict) -> dict:
+    for key, default in _NONNULL_INT_DEFAULTS.items():
+        if data.get(key) is None:
+            data[key] = default
+    for key, default in _NONNULL_FLOAT_DEFAULTS.items():
+        if data.get(key) is None:
+            data[key] = default
+    return data
+
+
+def _detach_card(row: Card) -> Card:
+    data = {col.name: getattr(row, col.name) for col in Card.__table__.columns}
+    return Card(**_coerce_card_defaults(data))
+
+
+def _copy_card(card: Card, uid: str) -> Card:
+    data = {col.name: getattr(card, col.name) for col in Card.__table__.columns}
+    data["user_id"] = uid
+    return Card(**_coerce_card_defaults(data))
 
 
 def _copy_into(dest: Card, src: Card, uid: str) -> None:
@@ -145,5 +221,8 @@ def _copy_into(dest: Card, src: Card, uid: str) -> None:
         if val is None and col.name in _NONNULL_INT_DEFAULTS:
             existing = getattr(dest, col.name, None)
             val = existing if existing is not None else _NONNULL_INT_DEFAULTS[col.name]
+        if val is None and col.name in _NONNULL_FLOAT_DEFAULTS:
+            existing = getattr(dest, col.name, None)
+            val = existing if existing is not None else _NONNULL_FLOAT_DEFAULTS[col.name]
         setattr(dest, col.name, val)
     dest.user_id = uid

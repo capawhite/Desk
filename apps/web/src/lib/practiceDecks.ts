@@ -119,7 +119,7 @@ const TAG_TITLES: Record<string, string> = {
   xRayAttack: "X-ray attack",
 };
 
-/** Themes allowed for Home “Your focus today”. */
+/** Deck tags allowed for Gym “Your focus today”. */
 export const TODAY_THEME_TAGS: ReadonlySet<string> = new Set([
   ...TRAINABLE_TAGS,
   ...PRACTICE_DECKS.map((d) => d.tag).filter((tag) => !PHASE_TAGS.has(tag)),

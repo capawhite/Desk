@@ -31,6 +31,20 @@ describe("filters", () => {
     expect(collectThemes(corpus)).toEqual(["backRankMate", "hangingPiece", "mate", "skewer"]);
   });
 
+  it("hides pipeline tags like cook from theme filters", () => {
+    const withCook = [
+      ...corpus,
+      puzzle({ id: "d", rating: 900, themes: ["cook", "fork"] }),
+    ];
+    expect(collectThemes(withCook)).toEqual([
+      "backRankMate",
+      "fork",
+      "hangingPiece",
+      "mate",
+      "skewer",
+    ]);
+  });
+
   it("filters by theme and rating band", () => {
     expect(filterPuzzles(corpus, "mate", "all").map((item) => item.id)).toEqual(["a", "c"]);
     expect(filterPuzzles(corpus, "", "gentle").map((item) => item.id)).toEqual(["a"]);

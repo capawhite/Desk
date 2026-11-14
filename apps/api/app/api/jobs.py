@@ -13,7 +13,8 @@ from app import catalog, store
 from app.config import MAX_LICHESS_GAMES, MAX_PGN_BYTES
 from app.db import get_db
 from app.engine.stockfish import engine_available
-from app.lichess import LichessError, fetch_recent_games
+from app.chesscom import ChessComError, fetch_recent_games as fetch_chesscom_games
+from app.lichess import LichessError, fetch_recent_games as fetch_lichess_games
 from app.limits import assert_can_import
 from app.models import Job
 from app.pipeline.analyze_job import run_analyze_job
@@ -28,6 +29,11 @@ class JobCreateBody(BaseModel):
 
 
 class LichessImportBody(BaseModel):
+    username: str = Field(min_length=1, max_length=128)
+    max_games: int = Field(default=MAX_LICHESS_GAMES, ge=1, le=30)
+
+
+class ChessComImportBody(BaseModel):
     username: str = Field(min_length=1, max_length=128)
     max_games: int = Field(default=MAX_LICHESS_GAMES, ge=1, le=30)
 
@@ -147,8 +153,22 @@ def import_lichess(
     # Cap by server MAX_LICHESS_GAMES (env) and body (1–30).
     count = max(1, min(int(body.max_games), MAX_LICHESS_GAMES, 30))
     try:
-        pgn = fetch_recent_games(body.username, max_games=count)
+        pgn = fetch_lichess_games(body.username, max_games=count)
     except LichessError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from exc
+    return _job_out(_new_job(db, body.username, pgn, catalog.session_id_from(request)))
+
+
+@router.post("/chesscom", response_model=JobOut)
+def import_chesscom(
+    body: ChessComImportBody,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+):
+    count = max(1, min(int(body.max_games), MAX_LICHESS_GAMES, 30))
+    try:
+        pgn = fetch_chesscom_games(body.username, max_games=count)
+    except ChessComError as exc:
         raise HTTPException(exc.status_code, str(exc)) from exc
     return _job_out(_new_job(db, body.username, pgn, catalog.session_id_from(request)))
 

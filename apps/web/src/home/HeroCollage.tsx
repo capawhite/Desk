@@ -14,7 +14,7 @@ const TILES = [
   {
     id: "fork",
     fen: SEQ.fork.previewFen,
-    label: "Practice card",
+    label: "Flashcard",
     to: "/gym",
     className: "home-collage-tile tile-b",
   },

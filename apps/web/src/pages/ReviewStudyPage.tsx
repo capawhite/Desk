@@ -1,13 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ReviewCard } from "../components/ReviewCard";
 import { getCard, listDue, parseStudyLimit, type Card } from "../lib/api";
 import { practiceDeckTitle } from "../lib/practiceDecks";
 
+function studyAgainHref(tag: string | undefined, limit: number | undefined): string {
+  const params = new URLSearchParams();
+  if (tag) params.set("tag", tag);
+  params.set("all", "1");
+  if (limit != null) params.set("limit", String(limit));
+  const q = params.toString();
+  return q ? `/cards/review?${q}` : "/cards/review?all=1";
+}
+
 export function ReviewStudyPage() {
   const { cardId } = useParams();
   const [searchParams] = useSearchParams();
   const tag = searchParams.get("tag")?.trim() || undefined;
+  const includeNotDue = searchParams.get("all") === "1";
   const limit = parseStudyLimit(searchParams.get("limit"));
   const deckTitle = tag ? practiceDeckTitle(tag) : null;
   const [queue, setQueue] = useState<Card[]>([]);
@@ -28,7 +38,12 @@ export function ReviewStudyPage() {
         const card = await getCard(cardId);
         setQueue([card]);
       } else {
-        const res = await listDue({ mode: "review", tag, limit });
+        const res = await listDue({
+          mode: "review",
+          tag,
+          limit,
+          include_not_due: includeNotDue,
+        });
         setQueue(res.data);
         if (res.data.length === 0) setDone(true);
       }
@@ -39,7 +54,7 @@ export function ReviewStudyPage() {
     } finally {
       setLoading(false);
     }
-  }, [cardId, tag, limit]);
+  }, [cardId, tag, limit, includeNotDue]);
 
   useEffect(() => {
     void load();
@@ -53,6 +68,7 @@ export function ReviewStudyPage() {
   }, []);
 
   const card = queue[index] ?? null;
+  const againHref = useMemo(() => studyAgainHref(tag, limit), [tag, limit]);
 
   function onNext() {
     const next = index + 1;
@@ -74,66 +90,94 @@ export function ReviewStudyPage() {
     );
   }
 
+  const empty = (done || !card) && !error;
+  const emptyTitle = cardId
+    ? "Card not found"
+    : finished
+      ? "That's the set"
+      : tag
+        ? "Nothing due in this deck"
+        : "Nothing to review";
+  const emptyHint = cardId
+    ? "That card is no longer available."
+    : finished
+      ? "Graded cards are scheduled for later. Study again anytime."
+      : includeNotDue
+        ? tag
+          ? "No cards in this deck right now."
+          : "No review cards in your library yet."
+        : tag
+          ? "Nothing due. Study again anytime."
+          : "No review cards are waiting. Study again anytime, or import more games.";
+
   return (
     <div className="page study-page">
       <header className="topbar">
         <div>
-          <Link className="back" to="/">
-            ← Today
+          <Link className="back" to="/gym">
+            ← Gym
           </Link>
-          <p className="brand">Drill · Review</p>
+          <p className="brand">Gym · Review{includeNotDue ? " · again" : ""}</p>
           <h1>{cardId ? "Card" : deckTitle ? `Review · ${deckTitle}` : "Review"}</h1>
-          <p className="lede">
-            Flip the card, check the answer, then rate how well you remembered (Missed / Partly /
-            Got it). That schedules when this card comes back.
-          </p>
+          {!empty && (
+            <p className="lede">
+              Flip the card, check the answer, then rate how well you remembered (Missed / Partly /
+              Got it). That schedules when this card comes back.
+            </p>
+          )}
+          {empty && <p className="lede">{emptyHint}</p>}
         </div>
       </header>
 
       {error && <p className="error">{error}</p>}
 
-      {(done || !card) && !error && (
+      {empty && (
         <section className="shell-panel">
-          <h2>{cardId ? "Card not found" : finished ? "That's the set" : "Nothing to review"}</h2>
-          <p className="hint">
-            {cardId
-              ? "That card is no longer available."
-              : finished
-                ? "Graded cards are scheduled for later. Come back to Today when they're due again — or Learn a lesson and save new positions."
-                : tag
-                  ? "No cards in this deck right now. Pick another deck, or open your Library."
-                  : "No review cards are waiting. Import games, learn a lesson and save positions, or come back when some are due."}
-          </p>
+          <h2>{emptyTitle}</h2>
           <div className="actions">
-            {!cardId && (
-              <button type="button" onClick={() => void load()}>
-                Review again
-              </button>
-            )}
-            <Link className="button-link" to="/">
-              Today
-            </Link>
-            <Link className="button-link" to="/lessons">
-              Learn
-            </Link>
-            {tag ? (
-              <Link className="button-link" to="/cards/decks">
-                Decks
+            {cardId ? (
+              <Link className="button-link" to="/gym">
+                Back to Gym
               </Link>
+            ) : finished ? (
+              <>
+                <Link className="button-link" to="/gym">
+                  Back to Gym
+                </Link>
+                {!includeNotDue && (
+                  <Link className="button-link ghost-link" to={againHref}>
+                    Study again
+                  </Link>
+                )}
+              </>
+            ) : !includeNotDue ? (
+              <>
+                <Link className="button-link" to={againHref}>
+                  Study again
+                </Link>
+                <Link className="button-link ghost-link" to={tag ? "/cards/decks" : "/cards/upload"}>
+                  {tag ? "Browse decks" : "Import games"}
+                </Link>
+              </>
+            ) : tag ? (
+              <>
+                <Link className="button-link" to="/cards/decks">
+                  Browse decks
+                </Link>
+                <Link className="button-link ghost-link" to="/gym">
+                  Back to Gym
+                </Link>
+              </>
             ) : (
-              <Link className="button-link" to="/cards/upload">
-                Import games
-              </Link>
+              <>
+                <Link className="button-link" to="/cards/upload">
+                  Import games
+                </Link>
+                <Link className="button-link ghost-link" to="/gym">
+                  Back to Gym
+                </Link>
+              </>
             )}
-            <Link className="button-link ghost-link" to="/cards/practice">
-              Find the move
-            </Link>
-            <Link className="button-link ghost-link" to="/puzzles">
-              Puzzles
-            </Link>
-            <Link className="button-link ghost-link" to="/cards/browse">
-              Library
-            </Link>
           </div>
         </section>
       )}

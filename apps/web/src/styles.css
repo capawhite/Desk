@@ -266,6 +266,54 @@ a {
   margin-bottom: 1.1rem;
 }
 
+.gym-focus-list {
+  list-style: none;
+  margin: 1.1rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.gym-focus-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.gym-focus-item:last-child {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.gym-focus-copy {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  min-width: 0;
+  flex: 1;
+}
+
+.gym-focus-rank {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--accent);
+  min-width: 1.25rem;
+}
+
+.gym-focus-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.gym-focus-actions {
+  margin: 0;
+}
+
 .session-copy {
   min-width: 0;
 }
@@ -751,23 +799,169 @@ a {
     grid-template-columns: 1fr;
   }
 
+  .site-nav {
+    padding: 0.65rem 0.85rem 0.45rem;
+    gap: 0.35rem;
+  }
+
+  .site-nav-main {
+    gap: 0.45rem 0.65rem;
+  }
+
   .site-mode-links {
     margin-left: 0;
+    width: 100%;
+    gap: 0.25rem;
+  }
+
+  .site-mode {
+    font-size: 0.95rem;
+    padding: 0.35rem 0.7rem;
+  }
+
+  .site-tool-links {
+    gap: 0.15rem 0.2rem;
+  }
+
+  .site-tool {
+    font-size: 0.85rem;
+    padding: 0.25rem 0.5rem;
   }
 
   .dash-tile h2 {
     max-width: calc(100% - 4.5rem);
   }
+
+  .browse-filters {
+    gap: 0.65rem;
+  }
+
+  .browse-filters .field.inline {
+    min-width: 0;
+    flex: 1 1 calc(50% - 0.4rem);
+  }
+
+  .browse-filters .field.inline select,
+  .browse-filters .field.inline input {
+    width: 100%;
+  }
+
+  .browse-source-heading {
+    flex-wrap: wrap;
+    font-size: 0.92rem;
+    line-height: 1.35;
+  }
+
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 0.45rem;
+  }
+}
+
+.browse-load-more {
+  display: flex;
+  justify-content: center;
+  margin: 1.25rem 0 0.5rem;
+}
+
+.browse-library-actions {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.browse-pack-hint {
+  margin: -0.35rem 0 0.85rem;
+}
+
+.packs-page {
+  max-width: 900px;
+}
+
+.packs-filters .packs-search {
+  flex: 1 1 14rem;
+  min-width: 12rem;
+}
+
+.packs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.packs-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem 1.25rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(244, 240, 232, 0.03);
+}
+
+.packs-row.is-enabled {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line-soft));
+}
+
+.packs-row-copy {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.packs-row-title {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+}
+
+.packs-row-desc {
+  margin: 0 0 0.35rem;
+  color: var(--muted);
+  max-width: 40rem;
+  line-height: 1.45;
+}
+
+.packs-row-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.puzzles-shell {
+  display: flex;
+  flex-direction: column;
+  max-width: 1440px;
+  margin: 0 auto;
+  min-height: calc(100vh - 4.5rem);
+}
+
+.puzzles-chrome {
+  padding: 0.65rem 1rem 0.5rem;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.puzzles-chrome .brand {
+  margin: 0.35rem 0 0;
+}
+
+.puzzles-chrome-hint {
+  margin: 0.25rem 0 0;
+  max-width: 40rem;
 }
 
 .puzzles-embed {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 4.5rem);
-  min-height: 480px;
+  flex: 1;
+  height: calc(100vh - 9.5rem);
+  min-height: 420px;
   max-width: 1440px;
   margin: 0 auto;
   padding: 0;
+  width: 100%;
 }
 
 .puzzles-iframe {
@@ -994,6 +1188,9 @@ h1 {
   padding: 0.4rem 0.7rem;
   cursor: pointer;
   font: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
 }
 
 .ghost:hover {
@@ -1024,6 +1221,35 @@ h1 {
 
 .browse-page {
   max-width: 1440px;
+}
+
+.browse-source-section {
+  margin: 0 0 1.5rem;
+}
+
+.browse-source-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  margin: 0 0 0.65rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.browse-source-heading .hint {
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+
+.card-source-badge {
+  display: inline-block;
+  max-width: 7rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.68rem;
+  color: var(--muted);
 }
 
 .card-grid {
@@ -2543,11 +2769,13 @@ h1 {
 
 .home-eyebrow {
   margin: 0 0 0.35rem;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-transform: none;
   color: var(--accent);
+  max-width: 28rem;
+  line-height: 1.35;
 }
 
 .home-returning {
@@ -2620,6 +2848,19 @@ h1 {
   font-family: var(--font-display);
   font-size: clamp(1.35rem, 2.5vw, 1.75rem);
   letter-spacing: -0.02em;
+}
+
+.home-section-lead {
+  margin: -0.35rem 0 1.1rem;
+  color: var(--muted);
+  max-width: 40rem;
+  font-size: 1.02rem;
+}
+
+.home-practice-bridge .home-cta {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
 }
 
 .home-section-head {
@@ -2769,40 +3010,6 @@ h1 {
   max-width: 40rem;
 }
 
-.home-caps-row {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.85rem;
-}
-
-@media (min-width: 768px) {
-  .home-caps-row {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-
-.home-cap {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.85rem 0.9rem;
-  border-left: 2px solid var(--accent);
-}
-
-.home-cap-icon {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-  margin-bottom: 0.2rem;
-}
-
-.home-cap-line {
-  color: var(--muted);
-  font-size: 0.92rem;
-}
 
 .home-chip-row {
   display: flex;
@@ -2937,21 +3144,6 @@ h1 {
   display: block;
   height: 100%;
   background: var(--accent);
-}
-
-.home-sample {
-  padding: 1.35rem 1.4rem;
-  border: 1px solid var(--line-soft);
-  border-radius: 14px;
-  background:
-    linear-gradient(155deg, rgba(212, 168, 92, 0.12), transparent 55%),
-    rgba(244, 240, 232, 0.03);
-}
-
-.home-sample-body {
-  margin: 0 0 1rem;
-  color: var(--muted);
-  max-width: 36rem;
 }
 
 .home-footer {

@@ -4,12 +4,15 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
-from typing import Deque, List, Optional, Tuple
+from typing import TYPE_CHECKING, Deque, List, Optional, Tuple
 
 import chess
 
 from app.engine.stockfish import FenAnalysis, PvLine
 from app.pipeline.winpct import score_to_winpct, severity_from_loss
+
+if TYPE_CHECKING:
+    from app.pipeline.puzzle_cook import CookedPuzzle
 
 # Second line must trail by this many win% points to count as a real choice.
 # Was 6 (far looser than Lichess puzzler's ~0.7 win_chances gap); 12 cuts
@@ -55,6 +58,12 @@ class KeyMoment:
     severity: str
     findability: float
     multipv_gap: float
+    # "own" = our move quality; "opportunity" = after opponent swing (our turn to punish)
+    kind: str = "own"
+    preferred_mode: str = "review"
+    opponent_swing: float = 0.0
+    # "detect" = winpct error path; "cook" = Lichess-style puzzle_cook vetted positive
+    source: str = "detect"
 
 
 def _line_score(line: Optional[PvLine]):
@@ -191,36 +200,22 @@ def build_moment(
     sev = severity_from_loss(loss)
     if sev is None:
         return None
-    find_s, gap = findability_score(board, before, best_uci)
-    # A missing second line is a 5-point stand-in, not proof of a real choice.
-    real_choice = len(before.lines) > 1 and gap >= CLEAR_CHOICE_GAP
-    sound_after = w_best if is_best else w_played
-    reply_uci = ap.uci[0] if ap.uci else None
-    if (
-        sev == "excellent"
-        and material_offered(board, played, reply_uci) >= MINOR_PIECE
-        and w_before < BRILLIANT_MAX_BEFORE
-        and sound_after >= BRILLIANT_MIN_AFTER
-    ):
-        sev = "brilliant"
-    elif sev in ("excellent", "good") and not real_choice:
+    # Positives (excellent/good/brilliant) are cook-vetted only — never from engine match.
+    if sev in _POSITIVE:
         return None
 
-    if sev in _POSITIVE:
-        if w_before <= min_before:
-            return None
-    else:
-        if _ERROR_ORDER[sev] < _ERROR_ORDER.get(min_severity, 1):
-            return None
-        if w_before <= min_before:
-            return None
-        # A move that leaves you winning is still worth a positive card.
-        if w_played > max_after_played:
-            return None
-        # Drop low-findability inaccuracies and soft mistakes (ambiguous / hanging
-        # freebies). Keep blunders for study even when several moves look bad.
-        if find_s < min_findability and sev in ("inaccuracy", "mistake"):
-            return None
+    find_s, gap = findability_score(board, before, best_uci)
+    if _ERROR_ORDER[sev] < _ERROR_ORDER.get(min_severity, 1):
+        return None
+    if w_before <= min_before:
+        return None
+    # Drop errors that leave you still crushing (not useful study).
+    if w_played > max_after_played:
+        return None
+    # Drop low-findability inaccuracies and soft mistakes (ambiguous / hanging
+    # freebies). Keep blunders for study even when several moves look bad.
+    if find_s < min_findability and sev in ("inaccuracy", "mistake"):
+        return None
 
     move_number = ply // 2 + 1
     side = "w" if board.turn == chess.WHITE else "b"
@@ -253,6 +248,169 @@ def build_moment(
         severity=sev,
         findability=find_s,
         multipv_gap=gap,
+        kind="own",
+        preferred_mode="review",
+        opponent_swing=0.0,
+        source="detect",
+    )
+
+
+def _flip_to_our_pov(
+    score_cp: Optional[int], score_mate: Optional[int]
+) -> Tuple[Optional[int], Optional[int]]:
+    """Opponent-STM engine scores → our POV."""
+    if score_mate is not None:
+        return None, -score_mate
+    if score_cp is not None:
+        return -score_cp, None
+    return None, None
+
+
+def build_opportunity_moment(
+    board_our: chess.Board,
+    our_stm: FenAnalysis,
+    before_opp: FenAnalysis,
+    opp_ply: int,
+    our_played: Optional[chess.Move] = None,
+    after_our_played: Optional[FenAnalysis] = None,
+    *,
+    min_opp_swing: float = 20.0,
+    min_before: float = 10.0,
+) -> Optional[KeyMoment]:
+    """Card on our turn after an opponent mistake (≥ mistake-band swing for us).
+
+    `opp_ply` is the ply of the opponent's error. The card FEN is our STM after
+    that move. `our_played` is what we replied (if the game continued).
+    """
+    if not before_opp.lines or not our_stm.lines:
+        return None
+    opp_root = before_opp.lines[0]
+    our_root = our_stm.lines[0]
+    if not our_root.uci:
+        return None
+
+    our_before_cp, our_before_mate = _flip_to_our_pov(opp_root.score_cp, opp_root.score_mate)
+    w_us_before = score_to_winpct(our_before_cp, our_before_mate)
+    w_us_after = score_to_winpct(our_root.score_cp, our_root.score_mate)
+    swing = w_us_after - w_us_before
+    if swing < min_opp_swing:
+        return None
+    # Need a playable position for us after the swing
+    if w_us_after <= min_before:
+        return None
+
+    best_uci = our_root.uci[0]
+    find_s, gap = findability_score(board_our, our_stm, best_uci)
+    best_line = our_root.uci[:MAX_BEST_LINE_PLIES]
+    if our_root.score_mate is not None and our_root.score_mate > 0:
+        need = max(2, abs(our_root.score_mate) * 2)
+        best_line = our_root.uci[: min(MAX_BEST_LINE_PLIES, need)]
+
+    # Homemade excellents/goods after an opp swing are gone — cook covers tactics.
+    # Only keep a card when we *missed* the punishment (error-band loss).
+    if our_played is None or after_our_played is None or not after_our_played.lines:
+        return None
+
+    played_uci = our_played.uci()
+    played_line = [played_uci]
+    is_best = played_uci == best_uci
+    ap = after_our_played.lines[0]
+    if ap.score_mate is not None:
+        after_played_mate: Optional[int] = -ap.score_mate
+        after_played_cp: Optional[int] = None
+    elif ap.score_cp is not None:
+        after_played_cp = -ap.score_cp
+        after_played_mate = None
+    else:
+        return None
+    w_played = score_to_winpct(after_played_cp, after_played_mate)
+    loss = 0.0 if is_best else w_us_after - w_played
+    if loss < 0:
+        loss = 0.0
+    derived = severity_from_loss(loss)
+    if derived is None or derived in _POSITIVE:
+        return None
+    if _ERROR_ORDER[derived] < _ERROR_ORDER.get("mistake", 1):
+        return None
+
+    move_number = opp_ply // 2 + 1
+    side = "w" if board_our.turn == chess.WHITE else "b"
+    return KeyMoment(
+        fen=board_our.fen(),
+        side_to_move=side,
+        ply=opp_ply,
+        move_number=move_number,
+        played_uci=played_uci,
+        best_line=best_line,
+        played_line=played_line,
+        eval_before_cp=our_root.score_cp,
+        eval_before_mate=our_root.score_mate,
+        eval_after_played_cp=after_played_cp,
+        eval_after_played_mate=after_played_mate,
+        eval_after_best_cp=our_root.score_cp,
+        eval_after_best_mate=our_root.score_mate,
+        winpct_before=w_us_after,
+        winpct_after_played=w_played,
+        winpct_after_best=w_us_after,
+        winpct_loss=loss,
+        severity=derived,
+        findability=find_s,
+        multipv_gap=gap,
+        kind="opportunity",
+        preferred_mode="improve",
+        opponent_swing=swing,
+        source="detect",
+    )
+
+
+def cooked_puzzle_to_moment(
+    puzzle: "CookedPuzzle",
+    *,
+    player_color: chess.Color,
+) -> Optional[KeyMoment]:
+    """Map a Lichess-style cooked puzzle to a positive KeyMoment (player STM only)."""
+    try:
+        board = chess.Board(puzzle.fen)
+    except ValueError:
+        return None
+    if board.turn != player_color:
+        return None
+    if not puzzle.moves:
+        return None
+
+    best_line = list(puzzle.moves)[:MAX_BEST_LINE_PLIES]
+    played_uci = best_line[0]
+    side = "w" if board.turn == chess.WHITE else "b"
+    sev = "brilliant" if puzzle.kind == "mate" else "excellent"
+    # Cook starts after the opponent's move → opportunity to punish.
+    eval_cp = puzzle.cp if puzzle.cp < 900_000_000 else None
+    eval_mate = 1 if puzzle.kind == "mate" else None
+    w_after = 85.0 if puzzle.kind != "mate" else 99.5
+    return KeyMoment(
+        fen=puzzle.fen,
+        side_to_move=side,
+        ply=puzzle.ply,
+        move_number=max(1, puzzle.ply // 2 + 1),
+        played_uci=played_uci,
+        best_line=best_line,
+        played_line=[],
+        eval_before_cp=eval_cp,
+        eval_before_mate=eval_mate,
+        eval_after_played_cp=eval_cp,
+        eval_after_played_mate=eval_mate,
+        eval_after_best_cp=eval_cp,
+        eval_after_best_mate=eval_mate,
+        winpct_before=w_after,
+        winpct_after_played=w_after,
+        winpct_after_best=w_after,
+        winpct_loss=0.0,
+        severity=sev,
+        findability=0.75,
+        multipv_gap=35.0,
+        kind="opportunity",
+        preferred_mode="review",
+        opponent_swing=30.0,
+        source="cook",
     )
 
 
@@ -365,31 +523,52 @@ def drop_best_line_continuations(moments: List[KeyMoment]) -> List[KeyMoment]:
     return kept
 
 
-def pick_top_moments(moments: List[KeyMoment], cap: int = 3) -> List[KeyMoment]:
-    """Keep the biggest error cards, then a few standout positive ones.
+def pick_top_moments(
+    moments: List[KeyMoment],
+    cap: int = 3,
+    opportunity_cap: Optional[int] = None,
+    cook_cap: Optional[int] = None,
+) -> List[KeyMoment]:
+    """Keep biggest detect errors, then cook-vetted positives.
 
-    Brilliant finds are all kept. Excellent is capped at two. A single good
-    card is added only when the game has no excellent or brilliant moment.
+    Detect-sourced excellent/good/brilliant are ignored. Cook cards use a
+    separate budget. Error cards at the same ply as a cook card are dropped.
     """
+    cook_budget = cap if cook_cap is None else cook_cap
+    # Legacy alias: opportunity_cap used to budget homemade opportunities.
+    if cook_cap is None and opportunity_cap is not None:
+        cook_budget = opportunity_cap
     moments = drop_best_line_continuations(moments)
-    errors = [m for m in moments if m.severity not in _POSITIVE]
-    positives = [m for m in moments if m.severity in _POSITIVE]
+
+    cooks = [m for m in moments if m.source == "cook" and m.severity in _POSITIVE]
+    cook_plies = {m.ply for m in cooks}
+
+    # Detect path: errors only (incl. missed-punishment opportunities).
+    errors = [
+        m
+        for m in moments
+        if m.source != "cook"
+        and m.severity not in _POSITIVE
+        and m.ply not in cook_plies
+    ]
+    # Prefer cook FEN over a detect miss at the reply ply (same teaching start).
     ranked_errors = sorted(errors, key=lambda m: (m.winpct_loss, m.findability), reverse=True)
     picked = ranked_errors[:cap]
-    brilliants = [m for m in positives if m.severity == "brilliant"]
-    excellents = sorted(
-        (m for m in positives if m.severity == "excellent"),
-        key=lambda m: (m.multipv_gap, m.findability),
+
+    ranked_cook = sorted(
+        cooks,
+        key=lambda m: (
+            1 if m.severity == "brilliant" else 0,
+            len(m.best_line),
+            m.findability,
+            m.opponent_swing,
+        ),
         reverse=True,
     )
-    goods = sorted(
-        (m for m in positives if m.severity == "good"),
-        key=lambda m: (m.multipv_gap, m.findability),
-        reverse=True,
-    )
-    picked.extend(brilliants)
-    picked.extend(excellents[:2])
-    has_standout = any(m.severity in ("brilliant", "excellent") for m in positives)
-    if goods and not has_standout:
-        picked.append(goods[0])
+    for cook in ranked_cook:
+        if len([m for m in picked if m.source == "cook"]) >= cook_budget:
+            break
+        if any(is_same_combination(prior, cook) or is_same_combination(cook, prior) for prior in picked):
+            continue
+        picked.append(cook)
     return picked

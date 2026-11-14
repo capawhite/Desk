@@ -45,7 +45,7 @@ function arrowsFor(card: TileCard) {
 
 export function CardTile({ card, meta, actions, selected }: Props) {
   const [flipped, setFlipped] = useState(false);
-  const extraTags = card.tags.filter((tag) => !PHASE.has(tag)).slice(0, 2);
+  const extraTags = card.tags.filter((tag) => !PHASE.has(tag) && tag !== "cook").slice(0, 2);
   const played = useMemo(() => uciLineToSan(card.fen, card.played_line), [card.fen, card.played_line]);
   const best = useMemo(() => uciLineToSan(card.fen, card.best_line), [card.fen, card.best_line]);
   const playedUci = card.played_line[0];
@@ -105,8 +105,8 @@ export function CardTile({ card, meta, actions, selected }: Props) {
             </div>
           </div>
           <div className="card-tile-face card-tile-backface">
-            <p className="card-tile-answer-label">You played</p>
-            <p className="card-tile-answer">{played || "—"}</p>
+            <p className="card-tile-answer-label">{played ? "You played" : "Position"}</p>
+            <p className="card-tile-answer">{played || "Saved from study"}</p>
             <p className="card-tile-answer-label">Best line</p>
             <p className="card-tile-answer">{best || "—"}</p>
             {card.winpct_loss != null && card.winpct_loss > 0.5 && (

@@ -22,14 +22,14 @@ export function sessionMetaForTopic(topic: CurriculumTopic): SessionMeta {
   if (action.type === "practice") {
     return {
       minutes: topic.minutes ?? 6,
-      detail: "Find the move on your cards",
+      detail: "Test yourself on your cards",
       previewFen: null,
     };
   }
   if (action.type === "puzzles") {
     return {
       minutes: topic.minutes ?? 8,
-      detail: "Puzzle practice",
+      detail: "Tactics trainer",
       previewFen: null,
     };
   }

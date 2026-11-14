@@ -12,6 +12,7 @@ type Props = {
 export function PuzzleFilters({ themes, theme, rating, onTheme, onRating }: Props) {
   return (
     <div className="filters">
+      <p className="filter-label">Rating</p>
       <div className="filter-row" role="group" aria-label="Rating">
         {(Object.keys(RATING_BOUNDS) as RatingBand[]).map((band) => (
           <button
@@ -25,21 +26,24 @@ export function PuzzleFilters({ themes, theme, rating, onTheme, onRating }: Prop
         ))}
       </div>
       {themes.length > 0 && (
-        <div className="filter-row themes-row" role="group" aria-label="Theme">
-          <button type="button" className={theme === "" ? "on" : ""} onClick={() => onTheme("")}>
-            All themes
-          </button>
-          {themes.map((item) => (
-            <button
-              key={item}
-              type="button"
-              className={theme === item ? "on" : ""}
-              onClick={() => onTheme(theme === item ? "" : item)}
-            >
-              {item}
+        <>
+          <p className="filter-label">Themes</p>
+          <div className="filter-row themes-row" role="group" aria-label="Theme">
+            <button type="button" className={theme === "" ? "on" : ""} onClick={() => onTheme("")}>
+              All themes
             </button>
-          ))}
-        </div>
+            {themes.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={theme === item ? "on" : ""}
+                onClick={() => onTheme(theme === item ? "" : item)}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

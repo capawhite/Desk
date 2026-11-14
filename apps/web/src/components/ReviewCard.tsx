@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { ChessBoard } from "./ChessBoard";
 import { FlashCard } from "./FlashCard";
+import { stashAnalyzeHandoff } from "../lib/analyzeHandoff";
 import { gradeCard, patchCard, type Card, type Grade } from "../lib/api";
 import { cardToPuzzle, encodePuzzlePayload, PUZZLE_HANDOFF_KEY } from "../lib/puzzle/cardToPuzzle";
+import { isPuzzleWorthy } from "../lib/puzzle/puzzleFilter";
 import { fenAfterUci, uciLineToSan, uciToArrow } from "../lib/uci";
 
 type Side = "front" | "back";
@@ -34,20 +36,30 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
   const [grading, setGrading] = useState(false);
   const [gradeError, setGradeError] = useState<string | null>(null);
 
-  function practiceInRelaxed() {
+  const puzzleWorthy = useMemo(() => isPuzzleWorthy(card), [card]);
+
+  function openTacticsOrAnalyze() {
     setHandoffError(null);
     const puzzle = cardToPuzzle(card);
-    if (!puzzle) {
-      const hasLine = (card.best_line ?? []).some((u) => u && u.length >= 4);
-      setHandoffError(
-        hasLine
-          ? "This card is better as a flashcard — not a forced multi-move tactic."
-          : "This card has no best line to practice.",
-      );
+    if (puzzle) {
+      sessionStorage.setItem(PUZZLE_HANDOFF_KEY, encodePuzzlePayload(puzzle));
+      navigate("/puzzles");
       return;
     }
-    sessionStorage.setItem(PUZZLE_HANDOFF_KEY, encodePuzzlePayload(puzzle));
-    navigate("/puzzles");
+    if (card.fen?.trim()) {
+      const best = (card.best_line ?? []).find((u) => u && u.length >= 4) ?? null;
+      const title = [card.white, card.black].filter(Boolean).join(" vs ") || null;
+      stashAnalyzeHandoff({
+        fen: card.fen,
+        orientation: card.side_to_move === "b" ? "black" : "white",
+        suggestedBestUci: best,
+        title,
+        returnTo: `/cards/view/${card.id}`,
+      });
+      navigate("/analyze");
+      return;
+    }
+    setHandoffError("This card has no position to analyze.");
   }
 
   useEffect(() => {
@@ -242,14 +254,23 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
               Skip
             </button>
           )}
+          <Link className="ghost" to={`/cards/edit/${card.id}`} aria-disabled={grading || undefined}>
+            Edit card
+          </Link>
           <button
             type="button"
             className="ghost"
-            onClick={practiceInRelaxed}
-            disabled={!card.best_line?.length || grading}
-            title={card.best_line?.length ? "Solve this position in Puzzles" : "Needs a best line"}
+            onClick={openTacticsOrAnalyze}
+            disabled={(!card.fen && !card.best_line?.length) || grading}
+            title={
+              puzzleWorthy
+                ? "Solve this position in Tactics"
+                : card.fen
+                  ? "Explore this position with the engine"
+                  : "Needs a position"
+            }
           >
-            Practice in Relaxed
+            {puzzleWorthy ? "Open in Tactics" : "Analyze position"}
           </button>
         </div>
         {grading && <p className="hint grade-note">Saving…</p>}

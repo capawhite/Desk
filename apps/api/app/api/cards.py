@@ -16,6 +16,10 @@ from app.models import Card
 
 router = APIRouter(prefix="/v1/cards", tags=["cards"])
 
+# User-settable provenance. `demo` is seed-only. `games` is accepted as an alias for `auto`.
+CREATE_SOURCES = frozenset({"manual", "pdf", "video", "play", "analyze", "games", "auto"})
+PATCH_SOURCES = frozenset({"manual", "pdf", "video", "play", "analyze", "games", "auto", "imported"})
+
 
 class CardOut(BaseModel):
     id: str
@@ -62,7 +66,9 @@ class CardCreateIn(BaseModel):
     deck_name: Optional[str] = None
     white: Optional[str] = None
     black: Optional[str] = None
+    event: Optional[str] = None
     move_number: int = 1
+    source: Optional[str] = None
 
 
 class CardPatchIn(BaseModel):
@@ -76,6 +82,8 @@ class CardPatchIn(BaseModel):
     deck_id: Optional[str] = None
     white: Optional[str] = None
     black: Optional[str] = None
+    event: Optional[str] = None
+    source: Optional[str] = None
     move_number: Optional[int] = None
 
 
@@ -135,6 +143,24 @@ def _normalize_tags(tags: List[str]) -> List[str]:
     return out
 
 
+def _normalize_source_value(raw: str, *, allowed: frozenset[str]) -> str:
+    s = str(raw).strip().lower()
+    if s not in allowed:
+        raise HTTPException(
+            400,
+            f"source must be one of: {', '.join(sorted(allowed))}",
+        )
+    if s == "games":
+        return "auto"
+    return s
+
+
+def _normalize_create_source(raw: Optional[str]) -> str:
+    if raw is None or not str(raw).strip():
+        return "manual"
+    return _normalize_source_value(str(raw), allowed=CREATE_SOURCES)
+
+
 def _matches(
     card: Card,
     *,
@@ -142,6 +168,7 @@ def _matches(
     tag: Optional[str],
     job_id: Optional[str],
     deck_id: Optional[str],
+    source: Optional[str],
 ) -> bool:
     if severity and card.severity != severity:
         return False
@@ -149,6 +176,13 @@ def _matches(
         return False
     if deck_id and card.deck_id != deck_id:
         return False
+    if source:
+        want = source.strip().lower()
+        if want in ("auto", "games"):
+            if card.source not in ("auto", "games"):
+                return False
+        elif card.source != want:
+            return False
     if tag and tag not in json.loads(card.tags_json or "[]"):
         return False
     return True
@@ -161,16 +195,33 @@ def list_cards(
     tag: Optional[str] = None,
     job_id: Optional[str] = None,
     deck_id: Optional[str] = None,
+    source: Optional[str] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=2000)] = 100,
 ):
     sid = catalog.session_id_from(request)
-    rows = [
+    matched = [
         card
         for card in catalog.visible_cards(sid)
-        if _matches(card, severity=severity, tag=tag, job_id=job_id, deck_id=deck_id)
-    ][:limit]
+        if _matches(
+            card,
+            severity=severity,
+            tag=tag,
+            job_id=job_id,
+            deck_id=deck_id,
+            source=source,
+        )
+    ]
+    total = len(matched)
+    rows = matched[offset : offset + limit]
     data = [_card_out(c) for c in rows]
-    return {"data": data, "count": len(data)}
+    return {
+        "data": data,
+        "count": len(data),
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+    }
 
 
 @router.post("", response_model=CardOut)
@@ -178,6 +229,7 @@ def create_card(body: CardCreateIn, request: Request):
     board = _validate_fen(body.fen)
     if body.preferred_mode not in ("review", "improve"):
         raise HTTPException(400, "preferred_mode must be review|improve")
+    source = _normalize_create_source(body.source)
     sid = catalog.session_id_from(request)
     if store.personal_card_count(sid) >= MAX_PERSONAL_CARDS:
         raise HTTPException(
@@ -188,11 +240,12 @@ def create_card(body: CardCreateIn, request: Request):
         deck = catalog.deck_named(sid, body.deck_name)
     else:
         deck = catalog.inbox_deck(sid)
+    event = (body.event or "").strip() or None
     card = Card(
         id=f"card_{uuid4().hex[:14]}",
         user_id=store.user_key(sid),
         deck_id=deck.id,
-        source="manual",
+        source=source,
         fen=board.fen(),
         side_to_move="w" if board.turn == chess.WHITE else "b",
         played_line_json=json.dumps(body.played_line),
@@ -208,13 +261,25 @@ def create_card(body: CardCreateIn, request: Request):
         interval_days=0.0,
         white=body.white,
         black=body.black,
+        event=event,
         move_number=body.move_number,
         ply=max(0, (body.move_number - 1) * 2 + (0 if board.turn == chess.WHITE else 1)),
         due_at=datetime.now(timezone.utc),
         created_at=datetime.now(timezone.utc),
     )
-    catalog.remember(sid, card)
+    try:
+        catalog.remember(sid, card)
+    except catalog.CatalogFullError as exc:
+        raise HTTPException(429, str(exc)) from exc
     return _card_out(card)
+
+
+@router.post("/clear")
+def clear_personal_cards(request: Request):
+    """Delete all personal cards for this session. Curated packs are unchanged."""
+    sid = catalog.session_id_from(request)
+    deleted = catalog.clear_personal_cards(sid)
+    return {"deleted": deleted, "personal_remaining": store.personal_card_count(sid)}
 
 
 @router.get("/{card_id}", response_model=CardOut)
@@ -254,6 +319,13 @@ def patch_card(card_id: str, body: CardPatchIn, request: Request):
         c.white = body.white or None
     if body.black is not None:
         c.black = body.black or None
+    if body.event is not None:
+        c.event = body.event.strip() or None
+    if body.source is not None:
+        if c.source == "demo" and body.source.strip().lower() == "demo":
+            pass
+        else:
+            c.source = _normalize_source_value(body.source, allowed=PATCH_SOURCES)
     if body.move_number is not None:
         c.move_number = body.move_number
     catalog.persist(catalog.session_id_from(request), c)
@@ -262,6 +334,12 @@ def patch_card(card_id: str, body: CardPatchIn, request: Request):
 
 @router.delete("/{card_id}")
 def delete_card(card_id: str, request: Request):
-    if not catalog.delete_card(catalog.session_id_from(request), card_id):
+    sid = catalog.session_id_from(request)
+    if catalog.is_demo_id(card_id):
+        raise HTTPException(
+            400,
+            "Curated cards belong to a system pack. Manage packs under Cards → Packs instead of deleting one card.",
+        )
+    if not catalog.delete_card(sid, card_id):
         raise HTTPException(404, "Card not found")
     return {"deleted": card_id}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   advanceProgress,
   readProgress,
@@ -77,23 +77,34 @@ export function PuzzlesPage() {
       if (!isSequenceCompleteMessage(event.data)) return;
       const guided = resolveTopic(SAMPLE_PATH, readProgress());
       if (guided.isComplete) {
-        navigate("/", { replace: true });
+        navigate("/gym", { replace: true });
         return;
       }
       if (!sequenceMatchesTopic(event.data.seq, guided.topic)) {
-        navigate("/", { replace: true });
+        navigate("/gym", { replace: true });
         return;
       }
       advanceProgress(SAMPLE_PATH);
-      navigate("/", { replace: true });
+      navigate("/gym", { replace: true });
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [navigate]);
 
   return (
-    <div className="puzzles-embed">
-      <iframe key={src} title="Puzzles" src={src} className="puzzles-iframe" allow="autoplay" />
+    <div className="puzzles-shell">
+      <header className="puzzles-chrome">
+        <Link className="back" to="/gym">
+          ← Gym
+        </Link>
+        <p className="brand">Gym · Tactics trainer</p>
+        <p className="hint puzzles-chrome-hint">
+          Optional depth after Review — forced multi-move tactics, not your flashcard or Test queue.
+        </p>
+      </header>
+      <div className="puzzles-embed">
+        <iframe key={src} title="Tactics trainer" src={src} className="puzzles-iframe" allow="autoplay" />
+      </div>
     </div>
   );
 }

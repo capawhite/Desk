@@ -20,6 +20,7 @@ from app.api.cards import router as cards_router
 from app.api.decks import router as decks_router
 from app.api.evaluate import router as evaluate_router
 from app.api.jobs import router as jobs_router
+from app.api.packs import router as packs_router
 from app.api.stats import router as stats_router
 from app.api.study import router as study_router
 from app.api.tts import router as tts_router
@@ -80,6 +81,7 @@ async def session_cookie(request: Request, call_next):
 
 app.include_router(jobs_router)
 app.include_router(cards_router)
+app.include_router(packs_router)
 app.include_router(study_router)
 app.include_router(evaluate_router)
 app.include_router(decks_router)
@@ -139,6 +141,7 @@ def health():
         "puzzle_count": puzzle_count,
         "limits": {
             "lichess_games": MAX_LICHESS_GAMES,
+            "chesscom_games": MAX_LICHESS_GAMES,
             "cards_per_game": CARDS_PER_GAME,
             "personal_cards": MAX_PERSONAL_CARDS,
             "imports_per_day": MAX_IMPORTS_PER_DAY,
@@ -155,6 +158,7 @@ def meta():
         "engine_available": engine_available(),
         "limits": {
             "lichess_games": MAX_LICHESS_GAMES,
+            "chesscom_games": MAX_LICHESS_GAMES,
             "cards_per_game": CARDS_PER_GAME,
             "personal_cards": MAX_PERSONAL_CARDS,
             "imports_per_day": MAX_IMPORTS_PER_DAY,

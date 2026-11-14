@@ -8,10 +8,17 @@ export const RATING_BOUNDS: Record<RatingBand, { min?: number; max?: number; lab
   firm: { min: 901, label: "901+" },
 };
 
+/** Pipeline / bookkeeping tags — not chess motifs for the player. */
+export const HIDDEN_THEMES = new Set(["cook"]);
+
+export function visibleThemes(themes: readonly string[]): string[] {
+  return themes.filter((theme) => !HIDDEN_THEMES.has(theme));
+}
+
 export function collectThemes(puzzles: Puzzle[]): string[] {
   const set = new Set<string>();
   for (const puzzle of puzzles) {
-    for (const theme of puzzle.themes) set.add(theme);
+    for (const theme of visibleThemes(puzzle.themes)) set.add(theme);
   }
   return [...set].sort((a, b) => a.localeCompare(b));
 }

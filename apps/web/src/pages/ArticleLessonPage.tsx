@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { LessonBoard, type LessonBoardMode } from "../components/LessonBoard";
+import { LessonBoard, type LessonBoardMode, type LessonSaveRequest } from "../components/LessonBoard";
 import { SaveCardSheet, type SaveCardDraft } from "../components/SaveCardSheet";
 import { loadArticleLesson } from "../lib/lesson/articleCatalog";
 import { mainlineStep, occurrenceIndex } from "../lib/lesson/articleNav";
@@ -221,7 +221,7 @@ export function ArticleLessonPage() {
     return (
       <main className="page lesson-page">
         <p className="muted">{loadError}</p>
-        <Link to="/lessons">Back to lessons</Link>
+        <Link to="/library">Back to courses</Link>
       </main>
     );
   }
@@ -243,9 +243,18 @@ export function ArticleLessonPage() {
   return (
     <main className="page lesson-page article-lesson-page">
       <header className="lesson-header">
-        <p className="brand">Article lesson</p>
+        <p className="brand">
+          <Link className="back" to="/library">
+            ← Courses
+          </Link>
+        </p>
         <h1 className="lesson-title">{lesson.title}</h1>
         <p className="lesson-desc muted">{lesson.description}</p>
+        <p className="home-tertiary-links">
+          <Link to="/gym">Review in Gym</Link>
+          {" · "}
+          <Link to="/library">All courses</Link>
+        </p>
         <div className="article-listen" role="group" aria-label="Voice reader">
           {speech.status === "playing" ? (
             <button type="button" className="home-cta" onClick={() => speech.pause()}>
@@ -361,6 +370,8 @@ export function ArticleLessonPage() {
                       defaultTags: saveTags,
                       annotation: cardFacing.annotation,
                       lessonId: lesson.id,
+                      source: "pdf",
+                      sourceLabel: lesson.title,
                     });
                   }}
                 >
@@ -369,6 +380,22 @@ export function ArticleLessonPage() {
               </div>
             </>
           }
+          onSavePosition={(req: LessonSaveRequest) => {
+            speech.pause();
+            setSaveDraft({
+              key: Date.now(),
+              fen: req.fen,
+              suggestedBestUci: req.suggestedBestUci,
+              defaultTags: saveTags,
+              annotation:
+                req.mode === "play"
+                  ? `From play vs computer · ${lesson.title}`
+                  : `From engine analysis · ${lesson.title}`,
+              lessonId: lesson.id,
+              source: req.mode,
+              sourceLabel: lesson.title,
+            });
+          }}
         />
       </div>
 
@@ -380,6 +407,8 @@ export function ArticleLessonPage() {
           defaultTags={saveDraft.defaultTags}
           annotation={saveDraft.annotation}
           lessonId={saveDraft.lessonId}
+          source={saveDraft.source}
+          sourceLabel={saveDraft.sourceLabel}
           onClose={() => setSaveDraft(null)}
         />
       )}

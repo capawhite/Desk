@@ -28,6 +28,7 @@ import {
   nextUnseenIndex,
   previousIndex,
   shufflePuzzles,
+  visibleThemes,
 } from "../lib/puzzle/filters";
 import { historyFromLine } from "../lib/puzzle/playback";
 import { formatScore, fullmoveFromFen } from "../lib/puzzle/score";
@@ -178,8 +179,10 @@ export function SolvePage() {
     const updateSize = () => {
       const height = window.visualViewport?.height ?? window.innerHeight;
       const compact = window.innerWidth < 640;
-      const byWidth = Math.min(520, Math.max(260, window.innerWidth - (compact ? 24 : 48)));
-      const byHeight = Math.max(260, height - (compact ? 240 : 320));
+      const sideFilters = !compact && window.innerWidth >= 860;
+      const sidePad = sideFilters ? 260 : compact ? 24 : 48;
+      const byWidth = Math.min(520, Math.max(260, window.innerWidth - sidePad));
+      const byHeight = Math.max(260, height - (compact ? 240 : 220));
       setBoardWidth(Math.min(byWidth, byHeight));
     };
     updateSize();
@@ -638,24 +641,28 @@ export function SolvePage() {
     return <EmptyState title="Loading puzzles" />;
   }
 
+  const filters = !sequenceMode ? (
+    <PuzzleFilters
+      themes={themes}
+      theme={settings.filterTheme}
+      rating={settings.filterRating}
+      onTheme={(value) => update({ filterTheme: value })}
+      onRating={(value) => update({ filterRating: value })}
+    />
+  ) : null;
+
   if (catalog.length > 0 && puzzles.length === 0) {
     return (
       <div className="solve">
-        {!sequenceMode && (
-          <PuzzleFilters
-            themes={themes}
-            theme={settings.filterTheme}
-            rating={settings.filterRating}
-            onTheme={(value) => update({ filterTheme: value })}
-            onRating={(value) => update({ filterRating: value })}
+        <div className="solve-play">
+          {filters ? <aside className="solve-filters">{filters}</aside> : null}
+          <EmptyState
+            title="Nothing in this set"
+            body="No puzzle matches those filters. Clear them to see the full collection."
+            actionLabel="Clear filters"
+            onAction={() => update({ filterTheme: "", filterRating: "all" })}
           />
-        )}
-        <EmptyState
-          title="Nothing in this set"
-          body="No puzzle matches those filters. Clear them to see the full collection."
-          actionLabel="Clear filters"
-          onAction={() => update({ filterTheme: "", filterRating: "all" })}
-        />
+        </div>
       </div>
     );
   }
@@ -663,15 +670,6 @@ export function SolvePage() {
   return (
     <div className="solve">
       <header className="solve-copy">
-        {!sequenceMode && (
-          <PuzzleFilters
-            themes={themes}
-            theme={settings.filterTheme}
-            rating={settings.filterRating}
-            onTheme={(value) => update({ filterTheme: value })}
-            onRating={(value) => update({ filterRating: value })}
-          />
-        )}
         <p className="eyebrow">
           {sequenceMode ? "Guided set · " : ""}
           Puzzle {puzzles.length ? index + 1 : 0} of {puzzles.length}
@@ -695,51 +693,56 @@ export function SolvePage() {
         >
           {statusText}
         </p>
-        {puzzle && <p className="themes">{puzzle.themes.join(" · ")}</p>}
+        {puzzle && visibleThemes(puzzle.themes).length > 0 && (
+          <p className="themes">{visibleThemes(puzzle.themes).join(" · ")}</p>
+        )}
         {session && session.missCount > 0 && mode === "strict" && (
           <p className="misses">Misses: {session.missCount}</p>
         )}
       </header>
 
-      <div className="board-stage">
-        <ChessBoard
-          fen={displayFen}
-          boardWidth={boardWidth}
-          interactive={interactive}
-          selectedSquare={selected}
-          destSquares={destSquares}
-          lastMove={lastMove}
-          hintSquare={hint?.highlightFrom ?? null}
-          arrows={hint?.arrows ?? []}
-          boardTheme={settings.boardTheme}
-          pieceTheme={settings.pieceTheme}
-          autoQueen={settings.autoQueen}
-          onSquareClick={onSquareClick}
-          onPieceDrop={onPieceDrop}
-          shake={boardShake}
-        />
-        {puzzleEnded && (
-          <p className="solve-toast" role="status">
-            Line finished — press <strong>Next</strong>
-          </p>
-        )}
-        {offBook && !puzzleEnded && (
-          <p className="solve-toast solve-toast-top" role="status">
-            Off the main line
-          </p>
-        )}
-        {exhausted && !puzzleEnded && !offBook && (
-          <p className="solve-toast" role="status">
-            {sequenceMode
-              ? "Set done — next lesson unlocking on Desk…"
-              : "You've seen every puzzle in this set."}
-          </p>
-        )}
-        {sequenceMode && !exhausted && index === puzzles.length - 1 && puzzleEnded && (
-          <p className="solve-toast" role="status">
-            Last puzzle done — finish the set to unlock the next lesson.
-          </p>
-        )}
+      <div className="solve-play">
+        <div className="board-stage">
+          <ChessBoard
+            fen={displayFen}
+            boardWidth={boardWidth}
+            interactive={interactive}
+            selectedSquare={selected}
+            destSquares={destSquares}
+            lastMove={lastMove}
+            hintSquare={hint?.highlightFrom ?? null}
+            arrows={hint?.arrows ?? []}
+            boardTheme={settings.boardTheme}
+            pieceTheme={settings.pieceTheme}
+            autoQueen={settings.autoQueen}
+            onSquareClick={onSquareClick}
+            onPieceDrop={onPieceDrop}
+            shake={boardShake}
+          />
+          {puzzleEnded && (
+            <p className="solve-toast" role="status">
+              Line finished — press <strong>Next</strong>
+            </p>
+          )}
+          {offBook && !puzzleEnded && (
+            <p className="solve-toast solve-toast-top" role="status">
+              Off the main line
+            </p>
+          )}
+          {exhausted && !puzzleEnded && !offBook && (
+            <p className="solve-toast" role="status">
+              {sequenceMode
+                ? "Set done — next lesson unlocking on Desk…"
+                : "You've seen every puzzle in this set."}
+            </p>
+          )}
+          {sequenceMode && !exhausted && index === puzzles.length - 1 && puzzleEnded && (
+            <p className="solve-toast" role="status">
+              Last puzzle done — finish the set to unlock the next lesson.
+            </p>
+          )}
+        </div>
+        {filters ? <aside className="solve-filters">{filters}</aside> : null}
       </div>
 
       {pendingPromo && (

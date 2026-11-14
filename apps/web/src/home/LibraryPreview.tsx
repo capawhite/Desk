@@ -12,20 +12,27 @@ import {
 type Props = {
   limit?: number;
   showBrowseLink?: boolean;
+  /** Compact Home tease: no filter chrome, fixed slice of courses. */
+  tease?: boolean;
 };
 
-export function LibraryPreview({ limit = 6, showBrowseLink = true }: Props) {
+export function LibraryPreview({ limit = 6, showBrowseLink = true, tease = false }: Props) {
   const [params, setParams] = useSearchParams();
-  const tag = params.get("tag")?.trim() || "All";
+  const tag = tease ? "All" : params.get("tag")?.trim() || "All";
   const progressRaw = params.get("progress")?.trim() || "All";
-  const progress = (PROGRESS_FILTERS.includes(progressRaw as ProgressFilter)
-    ? progressRaw
-    : "All") as ProgressFilter;
+  const progress = (
+    tease
+      ? "All"
+      : PROGRESS_FILTERS.includes(progressRaw as ProgressFilter)
+        ? progressRaw
+        : "All"
+  ) as ProgressFilter;
 
   const lessons = useMemo(() => getLibraryLessons(), []);
+  const sliceLimit = tease ? Math.min(limit, 4) : limit;
   const filtered = useMemo(
-    () => filterLessons(lessons, tag, progress).slice(0, limit),
-    [lessons, tag, progress, limit],
+    () => filterLessons(lessons, tag, progress).slice(0, sliceLimit),
+    [lessons, tag, progress, sliceLimit],
   );
 
   function setTag(next: string) {
@@ -46,39 +53,43 @@ export function LibraryPreview({ limit = 6, showBrowseLink = true }: Props) {
     <section className="home-section" aria-labelledby="library-preview-title">
       <div className="home-section-head">
         <h2 id="library-preview-title" className="home-section-title">
-          Lessons &amp; videos
+          {tease ? "Courses from the academy" : "Lessons & videos"}
         </h2>
         {showBrowseLink && (
           <Link className="home-text-link" to="/library">
-            Browse the full library
+            Browse all courses
           </Link>
         )}
       </div>
 
-      <div className="home-chip-row" role="toolbar" aria-label="Theme tags">
-        {LIBRARY_TAGS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            className={`home-chip${tag === t ? " is-active" : ""}`}
-            onClick={() => setTag(t)}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-      <div className="home-chip-row" role="toolbar" aria-label="Progress">
-        {PROGRESS_FILTERS.map((p) => (
-          <button
-            key={p}
-            type="button"
-            className={`home-chip home-chip-quiet${progress === p ? " is-active" : ""}`}
-            onClick={() => setProgress(p)}
-          >
-            {p}
-          </button>
-        ))}
-      </div>
+      {!tease && (
+        <>
+          <div className="home-chip-row" role="toolbar" aria-label="Theme tags">
+            {LIBRARY_TAGS.map((t) => (
+              <button
+                key={t}
+                type="button"
+                className={`home-chip${tag === t ? " is-active" : ""}`}
+                onClick={() => setTag(t)}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          <div className="home-chip-row" role="toolbar" aria-label="Progress">
+            {PROGRESS_FILTERS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={`home-chip home-chip-quiet${progress === p ? " is-active" : ""}`}
+                onClick={() => setProgress(p)}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       {filtered.length === 0 ? (
         <p className="hint">No lessons match these filters. Try All.</p>

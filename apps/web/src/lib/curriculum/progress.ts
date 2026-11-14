@@ -166,7 +166,7 @@ export function topicHref(action: TopicAction): string {
     case "review":
       return "/cards/review";
     case "practice":
-      return `/cards/practice?tag=${encodeURIComponent(action.tag)}`;
+      return `/cards/test?tag=${encodeURIComponent(action.tag)}`;
     case "puzzles":
       return `/puzzles?theme=${encodeURIComponent(action.theme)}`;
     case "sequence":
@@ -179,7 +179,7 @@ export function topicCtaLabel(action: TopicAction): string {
     case "review":
       return "Start review";
     case "practice":
-      return "Find the move";
+      return "Test yourself";
     case "puzzles":
       return "Train puzzles";
     case "sequence":

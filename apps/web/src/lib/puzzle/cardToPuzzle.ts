@@ -105,7 +105,7 @@ export function cardToPuzzle(card: Card): RelaxedPuzzle | null {
     original_fen: originalFen,
     was_flipped: wasFlipped,
     goal: inferGoal(card.tags ?? []),
-    themes: card.tags ?? [],
+    themes: (card.tags ?? []).filter((tag) => tag !== "cook"),
     source: { name: "game-review-cards", id: card.id },
     tree,
   };

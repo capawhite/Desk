@@ -58,18 +58,20 @@ def list_due(
     tag: Optional[str] = None,
     deck_id: Optional[str] = None,
     limit: Annotated[int, Query(ge=1, le=2000)] = 40,
+    include_not_due: Annotated[bool, Query()] = False,
 ):
     if mode not in ("review", "improve", "all"):
         raise HTTPException(400, "mode must be review|improve|all")
     now = datetime.now(timezone.utc)
     rows = []
     for card in catalog.visible_cards(catalog.session_id_from(request)):
-        due = card.due_at
-        if due is not None:
-            if due.tzinfo is None:
-                due = due.replace(tzinfo=timezone.utc)
-            if due > now:
-                continue
+        if not include_not_due:
+            due = card.due_at
+            if due is not None:
+                if due.tzinfo is None:
+                    due = due.replace(tzinfo=timezone.utc)
+                if due > now:
+                    continue
         if deck_id and card.deck_id != deck_id:
             continue
         if tag and tag not in json.loads(card.tags_json or "[]"):

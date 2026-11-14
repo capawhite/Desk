@@ -52,6 +52,17 @@ class Deck(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
+class PackPref(Base):
+    """Per-session curated pack enablement. Missing row = pack enabled (default on)."""
+
+    __tablename__ = "pack_prefs"
+
+    user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    pack_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    enabled: Mapped[int] = mapped_column(Integer, default=1)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
 class Card(Base):
     __tablename__ = "cards"
 

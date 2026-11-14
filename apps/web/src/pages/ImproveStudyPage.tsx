@@ -42,7 +42,7 @@ export function ImproveStudyPage() {
     setDone(false);
     setFinished(false);
     try {
-      const res = await listDue({ mode: "improve", tag, limit });
+      const res = await listDue({ mode: "all", tag, limit });
       setQueue(res.data);
       setIndex(0);
       setPhase("play");
@@ -203,61 +203,69 @@ export function ImproveStudyPage() {
   if (loading) {
     return (
       <div className="page">
-        <p className="hint">Loading find-the-move cards…</p>
+        <p className="hint">Loading cards to test…</p>
       </div>
     );
   }
+
+  const empty = done || !card;
+  const emptyTitle = finished ? "That's the set" : tag ? "Nothing in this deck" : "No cards yet";
+  const emptyHint = finished
+    ? "Nice work. Come back when more cards are due."
+    : tag
+      ? "No due cards in this deck right now."
+      : "Import games, then Test them on the board.";
 
   return (
     <div className="page study-page">
       <header className="topbar">
         <div>
-          <Link className="back" to="/">
-            ← Today
+          <Link className="back" to="/gym">
+            ← Gym
           </Link>
-          <p className="brand">Drill · Find the move</p>
-          <h1>{deckTitle ? `Find the move · ${deckTitle}` : "Find the move"}</h1>
-          <p className="lede">Play the best move in the position.</p>
+          <p className="brand">Gym · Test Yourself</p>
+          <h1>{deckTitle ? `Test Yourself · ${deckTitle}` : "Test Yourself"}</h1>
+          {!empty && (
+            <p className="lede">Play the best move on the board to check what you’ve learned.</p>
+          )}
+          {empty && !error && <p className="lede">{emptyHint}</p>}
         </div>
       </header>
 
       {error && <p className="error">{error}</p>}
 
-      {(done || !card) && (
+      {empty && !error && (
         <section className="shell-panel">
-          <h2>{finished ? "That's the set" : "No cards yet"}</h2>
-          <p className="hint">
-            {finished
-              ? "Nice work. Head back to Today, Learn a lesson, or try Review / Puzzles."
-              : tag
-                ? "No cards in this deck right now. Pick another deck, or open your Library."
-                : "Import games or save positions from a lesson, then play the move from the board."}
-          </p>
+          <h2>{emptyTitle}</h2>
           <div className="actions">
-            <Link className="button-link" to="/">
-              Today
-            </Link>
-            <Link className="button-link" to="/lessons">
-              Learn
-            </Link>
-            {tag ? (
-              <Link className="button-link" to="/cards/decks">
-                Decks
-              </Link>
+            {finished ? (
+              <>
+                <Link className="button-link" to="/gym">
+                  Back to Gym
+                </Link>
+                <Link className="button-link ghost-link" to="/cards/review">
+                  Try Review
+                </Link>
+              </>
+            ) : tag ? (
+              <>
+                <Link className="button-link" to="/cards/decks">
+                  Browse decks
+                </Link>
+                <Link className="button-link ghost-link" to="/gym">
+                  Back to Gym
+                </Link>
+              </>
             ) : (
-              <Link className="button-link" to="/cards/upload">
-                Import games
-              </Link>
+              <>
+                <Link className="button-link" to="/cards/upload">
+                  Import games
+                </Link>
+                <Link className="button-link ghost-link" to="/gym">
+                  Back to Gym
+                </Link>
+              </>
             )}
-            <Link className="button-link ghost-link" to="/cards/review">
-              Review
-            </Link>
-            <Link className="button-link ghost-link" to="/puzzles">
-              Puzzles
-            </Link>
-            <Link className="button-link ghost-link" to="/cards/browse">
-              Library
-            </Link>
           </div>
         </section>
       )}
@@ -284,7 +292,7 @@ export function ImproveStudyPage() {
           <div className="study-panel">
             {phase === "play" && (
               <>
-                <h2>Find the best move</h2>
+                <h2>Your move</h2>
                 <p className="hint">
                   {card.side_to_move === "b" ? "Black" : "White"} to move
                   {card.move_number ? ` · move ${card.move_number}` : ""}. Drag a piece to answer.

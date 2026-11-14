@@ -29,6 +29,8 @@ export function CreateCardPage() {
         tags,
         annotation_text: annotation,
         severity: severity || undefined,
+        source: "manual",
+        event: "Manual card",
       });
       nav("/");
     } catch (err) {
@@ -43,9 +45,9 @@ export function CreateCardPage() {
       <header className="topbar">
         <div>
           <Link className="back" to="/cards/browse">
-            ← Library
+            ← Your cards
           </Link>
-          <p className="brand">Desk</p>
+          <p className="brand">EDAMI</p>
           <h1>Create card</h1>
           <p className="lede">
             Set the position, drag the moves on the board, and pick tags from the list. It lasts until

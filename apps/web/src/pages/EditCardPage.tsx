@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ChessBoard } from "../components/ChessBoard";
 import { getCard, patchCard } from "../lib/api";
+import { EDITABLE_SOURCES } from "../lib/cardSource";
 
 export function EditCardPage() {
   const { cardId } = useParams<{ cardId: string }>();
@@ -12,6 +13,9 @@ export function EditCardPage() {
   const [tags, setTags] = useState("");
   const [annotation, setAnnotation] = useState("");
   const [severity, setSeverity] = useState("");
+  const [source, setSource] = useState("manual");
+  const [event, setEvent] = useState("");
+  const [lockedDemo, setLockedDemo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -29,6 +33,9 @@ export function EditCardPage() {
         setTags(c.tags.join(", "));
         setAnnotation(c.annotation_text ?? "");
         setSeverity(c.severity ?? "");
+        setSource(c.source === "games" ? "auto" : c.source);
+        setEvent(c.event ?? "");
+        setLockedDemo(c.source === "demo");
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : String(e));
       } finally {
@@ -58,8 +65,10 @@ export function EditCardPage() {
           .filter(Boolean),
         annotation_text: annotation,
         severity: severity || null,
+        event: event.trim() || null,
+        ...(lockedDemo ? {} : { source }),
       });
-      nav("/");
+      nav("/cards/browse");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -80,11 +89,11 @@ export function EditCardPage() {
       <header className="topbar">
         <div>
           <Link className="back" to="/cards/browse">
-            ← Library
+            ← Your cards
           </Link>
-          <p className="brand">Desk</p>
+          <p className="brand">EDAMI</p>
           <h1>Edit card</h1>
-          <p className="lede">Update FEN, lines, tags, and notes.</p>
+          <p className="lede">Update position, provenance, tags, and notes.</p>
         </div>
       </header>
 
@@ -106,6 +115,32 @@ export function EditCardPage() {
               Best line (UCI)
               <input value={best} onChange={(e) => setBest(e.target.value)} />
             </label>
+            <div className="filter-row">
+              <label className="field inline">
+                Source
+                <select
+                  value={lockedDemo ? "demo" : source}
+                  onChange={(e) => setSource(e.target.value)}
+                  disabled={lockedDemo || busy}
+                >
+                  {lockedDemo && <option value="demo">Curated</option>}
+                  {EDITABLE_SOURCES.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field inline">
+                From (label)
+                <input
+                  value={event}
+                  onChange={(e) => setEvent(e.target.value)}
+                  placeholder="Lesson title, game name…"
+                  disabled={busy}
+                />
+              </label>
+            </div>
             <label className="field">
               Tags (comma-separated)
               <input value={tags} onChange={(e) => setTags(e.target.value)} />
