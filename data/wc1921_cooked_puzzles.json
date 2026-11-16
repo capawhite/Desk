@@ -1,0 +1,71 @@
+[
+  {
+    "id": "grc-wc1921_001",
+    "start_fen": "5n2/1Q5p/1p1qppk1/8/r1BP3P/6P1/5P2/4R1K1 w - - 7 43",
+    "original_fen": "5n2/1Q5p/1p1qppk1/8/r1BP3P/6P1/5P2/4R1K1 w - - 7 43",
+    "was_flipped": false,
+    "goal": "win",
+    "themes": [
+      "advantage",
+      "middlegame"
+    ],
+    "rating": 1520,
+    "source": {
+      "name": "wc1921-cook",
+      "id": "g10_p84",
+      "event": "World Championship 12th",
+      "white": "Capablanca, Jose Raul",
+      "black": "Lasker, Emanuel"
+    },
+    "tree": [
+      {
+        "uci": "h4h5",
+        "san": "h5+",
+        "is_solution": true,
+        "children": [
+          {
+            "uci": "g6h6",
+            "san": "Kh6",
+            "is_solution": true,
+            "children": [
+              {
+                "uci": "b7f7",
+                "san": "Qf7",
+                "is_solution": true,
+                "children": [
+                  {
+                    "uci": "a4c4",
+                    "san": "Rxc4",
+                    "is_solution": true,
+                    "children": [
+                      {
+                        "uci": "f7f6",
+                        "san": "Qxf6+",
+                        "is_solution": true,
+                        "children": [
+                          {
+                            "uci": "f8g6",
+                            "san": "Ng6",
+                            "is_solution": true,
+                            "children": [
+                              {
+                                "uci": "h5g6",
+                                "san": "hxg6",
+                                "is_solution": true,
+                                "children": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

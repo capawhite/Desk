@@ -1,3 +1,4 @@
+import type { TFunction } from "../i18n";
 import type { Stats, TagStat } from "./api";
 import { isTodayThemeTag, practiceDeckTitle } from "./practiceDecks";
 
@@ -54,16 +55,13 @@ export function resolveTodayPattern(stats: Stats | null): TodayPattern | null {
   return resolveFocusShortlist(stats, 1)[0] ?? null;
 }
 
-export function patternMeta(pattern: TodayPattern): string {
-  const n = pattern.cards;
-  const parts = [`${n} card${n === 1 ? "" : "s"} with this tactic`];
+export function patternMeta(pattern: TodayPattern, t: TFunction): string {
+  const parts = [t("gym.metaCards", { count: pattern.cards })];
   if (pattern.avg_winpct_loss > 0) {
-    parts.push(
-      `your chances of winning dropped on average ${pattern.avg_winpct_loss.toFixed(0)}%`,
-    );
+    parts.push(t("gym.metaWinDrop", { pct: pattern.avg_winpct_loss.toFixed(0) }));
   }
   if (pattern.due_review > 0) {
-    parts.push(`${pattern.due_review} ready for Review`);
+    parts.push(t("gym.metaDueReview", { count: pattern.due_review }));
   }
   return parts.join(" · ");
 }

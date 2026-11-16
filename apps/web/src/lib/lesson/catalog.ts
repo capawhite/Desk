@@ -17,6 +17,13 @@ export const LESSON_CATALOG: LessonListItem[] = [
     href: "/lessons/lesson-illescas-001",
   },
   {
+    id: "lesson-ataque-indio-de-rey",
+    kind: "article",
+    title: "Ataque Indio de Rey",
+    blurb: "EDAMI opening pack — clickable games",
+    href: "/lessons/lesson-ataque-indio-de-rey",
+  },
+  {
     id: "lesson-caro-avance",
     kind: "article",
     title: "Caro-Kann Advance (3.e5)",

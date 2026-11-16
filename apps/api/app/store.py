@@ -1,6 +1,7 @@
 """Durable storage for per-browser session cards and decks.
 
-Session-owned rows use user_id = s:{session_id}. Demo cards stay in catalog seed JSON.
+Guest rows use user_id = s:{session_id}. Linked accounts use u:{account_id}.
+Demo cards stay in catalog seed JSON.
 """
 
 from __future__ import annotations
@@ -10,14 +11,19 @@ from typing import List, Optional
 
 from sqlalchemy import delete, func, select
 
+from app.auth_store import account_key, guest_key, linked_account_id
 from app.db import SessionLocal
 from app.models import Card, Deck, Job, PackPref
 
 PACK_MORPHY = "morphy"
+PACK_WC1921 = "wc1921"
 
 
 def user_key(session_id: str) -> str:
-    return f"s:{session_id}"
+    account_id = linked_account_id(session_id)
+    if account_id:
+        return account_key(account_id)
+    return guest_key(session_id)
 
 
 def load_decks(session_id: str) -> List[Deck]:
@@ -35,8 +41,17 @@ def load_cards(session_id: str) -> List[Card]:
 
 
 def known_game_ids(session_id: str) -> set[str]:
-    """Game ids already represented by personal cards (for import dedup)."""
-    return {c.game_id for c in load_cards(session_id) if c.game_id}
+    """Game ids already represented by personal cards (for import dedup).
+
+    Ignores non-unique legacy values like bare \"Chess.com\" Site tags.
+    """
+    from app.game_identity import is_usable_game_id
+
+    return {
+        c.game_id
+        for c in load_cards(session_id)
+        if c.game_id and is_usable_game_id(c.game_id)
+    }
 
 
 def known_card_keys(session_id: str) -> set[tuple[str, str, int]]:
@@ -46,6 +61,16 @@ def known_card_keys(session_id: str) -> set[tuple[str, str, int]]:
         if not c.game_id:
             continue
         out.add((c.game_id, c.fen, int(c.ply or 0)))
+    return out
+
+
+def known_moment_positions(session_id: str) -> set[tuple[str, int]]:
+    """(fen, ply) for personal cards — secondary skip when game_id scheme changes."""
+    out: set[tuple[str, int]] = set()
+    for c in load_cards(session_id):
+        if not c.fen:
+            continue
+        out.add((c.fen, int(c.ply or 0)))
     return out
 
 
@@ -160,14 +185,18 @@ def imports_today(session_id: str) -> int:
 
 
 def delete_session_data(session_id: str) -> None:
-    """Test helper: wipe durable rows for one session."""
-    uid = user_key(session_id)
+    """Test helper: wipe durable rows for one session (guest + linked account keys)."""
+    from app.auth_store import unlink_session
+
+    uids = {guest_key(session_id), user_key(session_id)}
     with SessionLocal() as db:
-        db.execute(delete(Card).where(Card.user_id == uid))
-        db.execute(delete(Deck).where(Deck.user_id == uid))
-        db.execute(delete(Job).where(Job.user_id == uid))
-        db.execute(delete(PackPref).where(PackPref.user_id == uid))
+        for uid in uids:
+            db.execute(delete(Card).where(Card.user_id == uid))
+            db.execute(delete(Deck).where(Deck.user_id == uid))
+            db.execute(delete(Job).where(Job.user_id == uid))
+            db.execute(delete(PackPref).where(PackPref.user_id == uid))
         db.commit()
+    unlink_session(session_id)
 
 
 def _detach_deck(row: Deck) -> Deck:

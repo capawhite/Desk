@@ -68,8 +68,24 @@ Output events are `type: "position"` with `fen` and optional `lastMove` (UCI) wh
 
 ## Wire into Desk
 
-Regenerate `web/src/lib/lesson/illescasLesson.ts` from the JSON (or copy events by hand) and keep the lesson registered in `getLesson()`.
+Convert JSON → TypeScript Lesson module:
+
+```bash
+python tools/lesson_extract/json_to_lesson_ts.py \
+  --json tools/lesson_extract/out/ataque_indio_de_rey_ep01.json \
+  --out apps/web/src/lib/lesson/ataqueIndioEp01Lesson.ts \
+  --export-name ATAQUE_INDIO_EP01_LESSON \
+  --id series-ataque-indio-de-rey-ep01 \
+  --title "Ataque Indio de Rey — Episode 1" \
+  --description "Board follows timed FEN snapshots…" \
+  --video-url /videos/ataque_indio_de_rey_ep01.mp4
+```
+
+Register the export in `getLesson()` (and series catalog when part of a multi-episode course).
 
 ## Manual check
 
-Open `#/lessons/lesson-illescas-001`, scrub through the extracted window, and confirm the interactive board tracks the on-screen position through takebacks/variations (modulo OCR errors).
+- Illescas: `#/lessons/lesson-illescas-001`
+- Ataque Indio ep01: `#/series/series-ataque-indio-de-rey` → Episode 1
+
+Scrub and confirm the interactive board tracks the on-screen position through takebacks/variations (modulo OCR errors).

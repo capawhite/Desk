@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ReviewCard } from "../components/ReviewCard";
+import { useT } from "../i18n";
 import { getCard, listDue, parseStudyLimit, type Card } from "../lib/api";
+import { watchBoardWidth } from "../lib/fitBoardWidth";
 import { practiceDeckTitle } from "../lib/practiceDecks";
 
 function studyAgainHref(tag: string | undefined, limit: number | undefined): string {
@@ -14,6 +16,7 @@ function studyAgainHref(tag: string | undefined, limit: number | undefined): str
 }
 
 export function ReviewStudyPage() {
+  const t = useT();
   const { cardId } = useParams();
   const [searchParams] = useSearchParams();
   const tag = searchParams.get("tag")?.trim() || undefined;
@@ -60,12 +63,17 @@ export function ReviewStudyPage() {
     void load();
   }, [load]);
 
-  useEffect(() => {
-    const update = () => setBoardWidth(Math.min(360, Math.max(260, window.innerWidth - 72)));
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
+  useEffect(
+    () =>
+      watchBoardWidth(setBoardWidth, {
+        max: 380,
+        min: 240,
+        widthPad: 72,
+        // Nav + tool strip + title + progress + move toggles + grade/actions
+        heightChrome: 390,
+      }),
+    [],
+  );
 
   const card = queue[index] ?? null;
   const againHref = useMemo(() => studyAgainHref(tag, limit), [tag, limit]);
@@ -85,46 +93,47 @@ export function ReviewStudyPage() {
   if (loading) {
     return (
       <div className="page">
-        <p className="hint">Loading cards…</p>
+        <p className="hint">{t("review.loading")}</p>
       </div>
     );
   }
 
   const empty = (done || !card) && !error;
   const emptyTitle = cardId
-    ? "Card not found"
+    ? t("review.emptyNotFound")
     : finished
-      ? "That's the set"
+      ? t("review.emptyFinished")
       : tag
-        ? "Nothing due in this deck"
-        : "Nothing to review";
+        ? t("review.emptyDeck")
+        : t("review.emptyNone");
   const emptyHint = cardId
-    ? "That card is no longer available."
+    ? t("review.hintNotFound")
     : finished
-      ? "Graded cards are scheduled for later. Study again anytime."
+      ? t("review.hintFinished")
       : includeNotDue
         ? tag
-          ? "No cards in this deck right now."
-          : "No review cards in your library yet."
+          ? t("review.hintDeckEmpty")
+          : t("review.hintLibraryEmpty")
         : tag
-          ? "Nothing due. Study again anytime."
-          : "No review cards are waiting. Study again anytime, or import more games.";
+          ? t("review.hintDeckNotDue")
+          : t("review.hintNotDue");
 
   return (
     <div className="page study-page">
       <header className="topbar">
         <div>
           <Link className="back" to="/gym">
-            ← Gym
+            {t("common.backGym")}
           </Link>
-          <p className="brand">Gym · Review{includeNotDue ? " · again" : ""}</p>
-          <h1>{cardId ? "Card" : deckTitle ? `Review · ${deckTitle}` : "Review"}</h1>
-          {!empty && (
-            <p className="lede">
-              Flip the card, check the answer, then rate how well you remembered (Missed / Partly /
-              Got it). That schedules when this card comes back.
-            </p>
-          )}
+          <p className="brand">{includeNotDue ? t("review.brandAgain") : t("review.brand")}</p>
+          <h1>
+            {cardId
+              ? t("review.titleCard")
+              : deckTitle
+                ? t("review.titleDeck", { deck: deckTitle })
+                : t("review.title")}
+          </h1>
+          {!empty && <p className="lede">{t("review.lead")}</p>}
           {empty && <p className="lede">{emptyHint}</p>}
         </div>
       </header>
@@ -137,44 +146,44 @@ export function ReviewStudyPage() {
           <div className="actions">
             {cardId ? (
               <Link className="button-link" to="/gym">
-                Back to Gym
+                {t("common.backToGym")}
               </Link>
             ) : finished ? (
               <>
                 <Link className="button-link" to="/gym">
-                  Back to Gym
+                  {t("common.backToGym")}
                 </Link>
                 {!includeNotDue && (
                   <Link className="button-link ghost-link" to={againHref}>
-                    Study again
+                    {t("common.studyAgain")}
                   </Link>
                 )}
               </>
             ) : !includeNotDue ? (
               <>
                 <Link className="button-link" to={againHref}>
-                  Study again
+                  {t("common.studyAgain")}
                 </Link>
                 <Link className="button-link ghost-link" to={tag ? "/cards/decks" : "/cards/upload"}>
-                  {tag ? "Browse decks" : "Import games"}
+                  {tag ? t("common.browseDecks") : t("nav.importGames")}
                 </Link>
               </>
             ) : tag ? (
               <>
                 <Link className="button-link" to="/cards/decks">
-                  Browse decks
+                  {t("common.browseDecks")}
                 </Link>
                 <Link className="button-link ghost-link" to="/gym">
-                  Back to Gym
+                  {t("common.backToGym")}
                 </Link>
               </>
             ) : (
               <>
                 <Link className="button-link" to="/cards/upload">
-                  Import games
+                  {t("nav.importGames")}
                 </Link>
                 <Link className="button-link ghost-link" to="/gym">
-                  Back to Gym
+                  {t("common.backToGym")}
                 </Link>
               </>
             )}
@@ -191,8 +200,12 @@ export function ReviewStudyPage() {
           )}
           {cardId && (card.white || card.black) && (
             <p className="study-progress">
-              Move {card.move_number}
-              {card.side_to_move === "b" ? "…" : "."} · {card.white ?? "?"} vs {card.black ?? "?"}
+              {t("review.moveMeta", {
+                move: card.move_number,
+                suffix: card.side_to_move === "b" ? "…" : ".",
+                white: card.white ?? "?",
+                black: card.black ?? "?",
+              })}
             </p>
           )}
           <ReviewCard card={card} boardWidth={boardWidth} onNext={cardId ? undefined : onNext} />

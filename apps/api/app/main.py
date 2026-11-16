@@ -10,12 +10,14 @@ from fastapi.staticfiles import StaticFiles
 from app import catalog
 from app.config import (
     CARDS_PER_GAME,
+    COOKIE_SECURE,
     MAX_IMPORTS_PER_DAY,
     MAX_LICHESS_GAMES,
     MAX_PERSONAL_CARDS,
     ROOT,
 )
 
+from app.api.auth import router as auth_router
 from app.api.cards import router as cards_router
 from app.api.decks import router as decks_router
 from app.api.evaluate import router as evaluate_router
@@ -25,7 +27,7 @@ from app.api.stats import router as stats_router
 from app.api.study import router as study_router
 from app.api.tts import router as tts_router
 from app.db import init_db
-from app.engine.stockfish import engine_available
+from app.engine.stockfish import engine_available, shutdown_engine
 from app.tagging.backfill import backfill_motif_tags
 
 # In-repo Relaxed puzzles backend (apps/puzzles/backend/relaxed).
@@ -50,7 +52,10 @@ except ImportError:  # pragma: no cover - missing puzzles checkout
 async def lifespan(_app: FastAPI):
     init_db()
     backfill_motif_tags()
-    yield
+    try:
+        yield
+    finally:
+        shutdown_engine()
 
 
 app = FastAPI(title="Desk", version="0.9.0", lifespan=lifespan)
@@ -76,9 +81,11 @@ async def session_cookie(request: Request, call_next):
             httponly=True,
             samesite="lax",
             path="/",
+            secure=COOKIE_SECURE,
         )
     return response
 
+app.include_router(auth_router)
 app.include_router(jobs_router)
 app.include_router(cards_router)
 app.include_router(packs_router)

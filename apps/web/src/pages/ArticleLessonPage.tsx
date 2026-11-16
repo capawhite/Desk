@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { LessonBoard, type LessonBoardMode, type LessonSaveRequest } from "../components/LessonBoard";
 import { SaveCardSheet, type SaveCardDraft } from "../components/SaveCardSheet";
+import { watchBoardWidth } from "../lib/fitBoardWidth";
 import { loadArticleLesson } from "../lib/lesson/articleCatalog";
 import { mainlineStep, occurrenceIndex } from "../lib/lesson/articleNav";
 import { useLessonSpeech, type SpeechChunk } from "../lib/lesson/lessonSpeech";
@@ -50,6 +51,7 @@ function startFenOf(block: ArticleBlock, fallback: string): string {
 }
 
 export function ArticleLessonPage() {
+  const { lessonId = "lesson-caro-avance" } = useParams();
   const [lesson, setLesson] = useState<ArticleLesson | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
@@ -75,11 +77,18 @@ export function ArticleLessonPage() {
 
   useEffect(() => {
     let live = true;
-    loadArticleLesson("lesson-caro-avance")
+    setLesson(null);
+    setLoadError(null);
+    setActiveBlockId(null);
+    setActiveInlineIndex(null);
+    setActiveNodeId(null);
+    setBoardMode("watch");
+    loadArticleLesson(lessonId)
       .then((data) => {
         if (!live) return;
         setLesson(data);
         if (data) setActiveFen(data.initialFen);
+        else setLoadError("Lesson not found.");
       })
       .catch((err: unknown) => {
         if (live) setLoadError(err instanceof Error ? err.message : String(err));
@@ -87,14 +96,18 @@ export function ArticleLessonPage() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [lessonId]);
 
-  useEffect(() => {
-    const update = () => setBoardWidth(Math.min(400, Math.max(280, window.innerWidth - 48)));
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
+  useEffect(
+    () =>
+      watchBoardWidth(setBoardWidth, {
+        max: 400,
+        min: 260,
+        widthPad: 48,
+        heightChrome: 320,
+      }),
+    [],
+  );
 
   const claseParam = params.get("clase");
   const chapterFromQuery = useMemo(() => {

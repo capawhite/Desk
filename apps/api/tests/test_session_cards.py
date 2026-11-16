@@ -7,7 +7,7 @@ from fastapi import HTTPException
 
 from app.api.cards import CardCreateIn, CardPatchIn, create_card, delete_card, get_card, list_cards, patch_card
 from app.api.study import list_due
-from app.catalog import clear_sessions, set_morphy_pack
+from app.catalog import clear_sessions, known_pack_ids, set_pack
 from app.db import init_db
 from app.store import delete_session_data
 
@@ -18,6 +18,10 @@ def _request(session_id: str) -> Request:
     request = Request({"type": "http", "headers": [], "method": "GET", "path": "/", "query_string": b""})
     request.state.session_id = session_id
     return request
+
+
+def _is_curated_id(card_id: str) -> bool:
+    return card_id.startswith("demo_") or card_id.startswith("wc1921_")
 
 
 def test_demo_cards_are_shared_and_created_cards_stay_in_the_session():
@@ -34,7 +38,7 @@ def test_demo_cards_are_shared_and_created_cards_stay_in_the_session():
     bob_cards = list_cards(bob)
     demo_ids = [card.id for card in alice_cards["data"]]
     assert demo_ids
-    assert all(card_id.startswith("demo_") for card_id in demo_ids)
+    assert all(_is_curated_id(card_id) for card_id in demo_ids)
     assert [card.id for card in bob_cards["data"]] == demo_ids
 
     created = create_card(
@@ -54,19 +58,24 @@ def test_demo_cards_are_shared_and_created_cards_stay_in_the_session():
         delete_card(demo_id, alice)
     assert exc.value.status_code == 400
 
-    # Disabling the Morphy pack hides all curated cards for Alice only.
-    set_morphy_pack(alice_sid, False)
+    # Disabling every curated pack hides system cards for Alice only.
+    for pack_id in known_pack_ids():
+        set_pack(alice_sid, pack_id, False)
     alice_left = [card.id for card in list_cards(alice)["data"]]
     bob_left = [card.id for card in list_cards(bob)["data"]]
-    assert all(not cid.startswith("demo_") for cid in alice_left)
+    assert all(not _is_curated_id(cid) for cid in alice_left)
     assert demo_id in bob_left
     assert created.id in alice_left
 
-    set_morphy_pack(alice_sid, True)
-    note = patch_card(demo_ids[1], CardPatchIn(annotation_text="only alice"), alice)
+    for pack_id in known_pack_ids():
+        set_pack(alice_sid, pack_id, True)
+    # Prefer a Morphy card for the annotation clone check when present.
+    morph_ids = [cid for cid in demo_ids if cid.startswith("demo_")]
+    annotate_id = morph_ids[1] if len(morph_ids) > 1 else demo_ids[1]
+    note = patch_card(annotate_id, CardPatchIn(annotation_text="only alice"), alice)
     assert note.annotation_text == "only alice"
-    assert get_card(demo_ids[1], bob).annotation_text is None
+    assert get_card(annotate_id, bob).annotation_text is None
 
     due_ids = [card.id for card in list_due(alice, limit=2000).data]
-    assert demo_ids[1] in due_ids
+    assert annotate_id in due_ids
     assert created.id in due_ids

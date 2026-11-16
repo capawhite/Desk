@@ -11,6 +11,8 @@ venv/
 *.sqlite3
 node_modules/
 **/dist/
+apps/web/test-results/
+apps/web/playwright-report/
 apps/web/node_modules/
 apps/web/public/videos/*.mp4
 !apps/web/public/videos/miguel_illescas_15_to_25_minutes.mp4

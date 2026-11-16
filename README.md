@@ -10,6 +10,9 @@ Customer-facing training app in **one self-contained repo**.
 | **Learn (`/library`)** | PDF and video lessons with a live board |
 | **Gym (`/gym`)** | Practice — today’s theme, Review, Find the move, puzzles |
 | **Library (nav → cards)** | Your cards, Import games, Decks, Stats |
+| **Account (`/account`)** | Optional — guest works by default; email/password claims this browser’s cards |
+
+**Accounts:** Guest (cookie) is the default — no login required for day-to-day use. Create an account or sign in to keep personal cards across browsers/devices. Deck JSON export on Gym → Decks is a backup for guests.
 
 Clone **this repo only**. Deploy does not require other `ICC-DEV` folders or a separate Relaxed service.
 

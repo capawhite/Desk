@@ -1,20 +1,10 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { BoardThumb } from "./BoardThumb";
+import { displayTags, formatTagLabel } from "../lib/cardTags";
 import { uciLineToSan, uciToArrow, uciToSan } from "../lib/uci";
 
 const PLAYED_ARROW = "rgba(255, 143, 122, 0.95)";
 const BEST_ARROW = "rgba(212, 168, 92, 0.95)";
-const PHASE = new Set([
-  "brilliant",
-  "excellent",
-  "good",
-  "blunder",
-  "mistake",
-  "inaccuracy",
-  "opening",
-  "middlegame",
-  "endgame",
-]);
 
 export type TileCard = {
   id: string;
@@ -45,7 +35,7 @@ function arrowsFor(card: TileCard) {
 
 export function CardTile({ card, meta, actions, selected }: Props) {
   const [flipped, setFlipped] = useState(false);
-  const extraTags = card.tags.filter((tag) => !PHASE.has(tag) && tag !== "cook").slice(0, 2);
+  const extraTags = displayTags(card.tags, 2);
   const played = useMemo(() => uciLineToSan(card.fen, card.played_line), [card.fen, card.played_line]);
   const best = useMemo(() => uciLineToSan(card.fen, card.best_line), [card.fen, card.best_line]);
   const playedUci = card.played_line[0];
@@ -80,6 +70,7 @@ export function CardTile({ card, meta, actions, selected }: Props) {
               fen={card.fen}
               orientation={card.side_to_move === "b" ? "black" : "white"}
               arrows={arrows}
+              size={240}
             />
             <div className="card-tile-caption">
               <div className="card-tile-head">
@@ -101,7 +92,9 @@ export function CardTile({ card, meta, actions, selected }: Props) {
                   </>
                 )}
               </p>
-              {extraTags.length > 0 && <p className="card-tile-tags">{extraTags.join(" · ")}</p>}
+              {extraTags.length > 0 && (
+                <p className="card-tile-tags">{extraTags.map(formatTagLabel).join(" · ")}</p>
+              )}
             </div>
           </div>
           <div className="card-tile-face card-tile-backface">
@@ -115,11 +108,12 @@ export function CardTile({ card, meta, actions, selected }: Props) {
           </div>
         </div>
       </div>
-      {actions && (
-        <div className="card-tile-actions" onClick={(e) => e.stopPropagation()}>
-          {actions}
-        </div>
-      )}
+      <div className="card-tile-actions" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="ghost" onClick={toggle}>
+          {flipped ? "Show board" : "Show answer"}
+        </button>
+        {actions}
+      </div>
     </li>
   );
 }

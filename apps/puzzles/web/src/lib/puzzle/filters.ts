@@ -12,7 +12,7 @@ export const RATING_BOUNDS: Record<RatingBand, { min?: number; max?: number; lab
 export const HIDDEN_THEMES = new Set(["cook"]);
 
 export function visibleThemes(themes: readonly string[]): string[] {
-  return themes.filter((theme) => !HIDDEN_THEMES.has(theme));
+  return themes.filter((theme) => !HIDDEN_THEMES.has(theme.trim().toLowerCase()));
 }
 
 export function collectThemes(puzzles: Puzzle[]): string[] {

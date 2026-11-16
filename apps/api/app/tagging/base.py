@@ -49,8 +49,7 @@ class StubTagger:
 
         if getattr(moment, "kind", "own") == "opportunity":
             tags.append("after_opponent_error")
-        if getattr(moment, "source", "detect") == "cook":
-            tags.append("cook")
+        # Do not tag "cook" — pipeline provenance only; never a player-facing motif.
 
         if best_line:
             tags.extend(motif_tags(fen, best_line[0]))

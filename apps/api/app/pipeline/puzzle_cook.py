@@ -35,6 +35,8 @@ MATE_SOON = 15
 # Lichess skips any material lead (`diff > 0`). Morphy is often +pawn in the
 # middle of a combination — skip only when up a full minor or more.
 UP_MATERIAL_THRESHOLD = 2
+# Abort mild non-mate advantages below this cp when not down material (Lichess ~400).
+MILD_ADVANTAGE_ABORT_CP = 400
 
 # Lichess win_chances multiplier (lila#11148).
 _LICHESS_K = -0.00368208
@@ -300,10 +302,12 @@ def try_cook_position(
 
     swing_ok = triggered or now_wc > prev_wc + SWING_WIN_CHANCES
     if _score_ge_cp(score_cp, score_mate, MIN_ADVANTAGE_CP) and swing_ok:
-        # Lichess: if only mildly winning (<400) and not down material, abort.
-        if (score_cp is not None and score_cp < 400 and score_mate is None) and material_diff(
-            board, winner
-        ) > -1:
+        # Lichess: if only mildly winning and not down material, abort.
+        if (
+            score_cp is not None
+            and score_cp < MILD_ADVANTAGE_ABORT_CP
+            and score_mate is None
+        ) and material_diff(board, winner) > -1:
             return None
         cooked = cook_advantage(board, winner, analyze)
         if not cooked:

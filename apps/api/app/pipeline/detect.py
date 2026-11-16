@@ -381,7 +381,17 @@ def cooked_puzzle_to_moment(
     best_line = list(puzzle.moves)[:MAX_BEST_LINE_PLIES]
     played_uci = best_line[0]
     side = "w" if board.turn == chess.WHITE else "b"
-    sev = "brilliant" if puzzle.kind == "mate" else "excellent"
+    # Cook positives default to excellent (nearly-best find). Brilliant is reserved
+    # for a real piece sacrifice — not every forced mate / mate-in-1.
+    sev = "excellent"
+    try:
+        first = chess.Move.from_uci(played_uci)
+    except ValueError:
+        first = None
+    if first is not None and first in board.legal_moves:
+        reply = best_line[1] if len(best_line) > 1 else None
+        if material_offered(board, first, reply) >= MINOR_PIECE:
+            sev = "brilliant"
     # Cook starts after the opponent's move → opportunity to punish.
     eval_cp = puzzle.cp if puzzle.cp < 900_000_000 else None
     eval_mate = 1 if puzzle.kind == "mate" else None

@@ -33,13 +33,17 @@ export function validUciLine(startFen: string, uciMoves: string[]): string[] {
     const out: string[] = [];
     for (const uci of uciMoves) {
       if (!uci || uci.length < 4) break;
-      const move = game.move({
-        from: uci.slice(0, 2),
-        to: uci.slice(2, 4),
-        promotion: uci.length > 4 ? uci[4] : undefined,
-      });
-      if (!move) break;
-      out.push(uci);
+      try {
+        const move = game.move({
+          from: uci.slice(0, 2),
+          to: uci.slice(2, 4),
+          promotion: uci.length > 4 ? uci[4] : undefined,
+        });
+        if (!move) break;
+        out.push(uci);
+      } catch {
+        break;
+      }
     }
     return out;
   } catch {

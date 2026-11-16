@@ -88,7 +88,7 @@ def cooked_to_relaxed(puzzle: CookedPuzzle, index: int, meta: dict[str, str]) ->
     if not tree:
         return None
 
-    themes = ["cook", puzzle.kind]
+    themes = [puzzle.kind]
     goal = "mate" if puzzle.kind == "mate" else "win"
     if puzzle.kind == "mate":
         themes.extend(["mate", "mateIn1" if len(line) == 1 else "middlegame"])
@@ -121,7 +121,7 @@ def cooked_to_relaxed(puzzle: CookedPuzzle, index: int, meta: dict[str, str]) ->
 
 def cooked_to_card(puzzle: CookedPuzzle, index: int, meta: dict[str, str]) -> dict[str, Any]:
     board = chess.Board(puzzle.fen)
-    tags = ["brilliant", "cook", puzzle.kind]
+    tags = ["brilliant", puzzle.kind]
     if puzzle.kind == "mate":
         tags.extend(["mate", "check"])
     else:

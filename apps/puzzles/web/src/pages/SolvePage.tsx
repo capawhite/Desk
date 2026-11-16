@@ -10,7 +10,7 @@ import { composeUci, destsFrom, isOurPiece, isPromotion } from "../lib/chess/squ
 import { isLegalPuzzle } from "../lib/chess/fen";
 import { lastMoveSquares } from "../lib/chess/uci";
 import { replyDelayMs, wait } from "../lib/puzzle/delay";
-import { takePuzzleFromHash } from "../lib/puzzle/payload";
+import { clearImportedPuzzle, takePuzzleFromHash } from "../lib/puzzle/payload";
 import { notifySequenceComplete } from "../lib/puzzle/embedBridge";
 import { parseSequenceIds } from "../lib/puzzle/sequence";
 import {
@@ -123,9 +123,16 @@ export function SolvePage() {
         seenRef.current = new Set();
         return;
       }
+      // Failed card handoff — do not fall through to a random catalog puzzle.
       if ("error" in imported) {
+        clearImportedPuzzle();
         setError(imported.error);
+        setCatalog([]);
+        setIndex(0);
+        setExhausted(false);
+        return;
       }
+      clearImportedPuzzle();
 
       if (sequenceIds.length > 0) {
         const ordered: Puzzle[] = [];
@@ -624,6 +631,19 @@ export function SolvePage() {
   const puzzleEnded =
     !!session && "status" in session && session.status === "solved" && !showingSolution;
 
+  // Would Next find another unseen puzzle? (same logic as onNext; include current if solved)
+  const canAdvance = useMemo(() => {
+    if (puzzles.length === 0) return false;
+    const seen = new Set(seenRef.current);
+    if (puzzle) seen.add(puzzle.id);
+    return nextUnseenIndex(puzzles, index, seen) >= 0;
+  }, [puzzles, index, puzzle, puzzleEnded, exhausted]);
+
+  const finishCurrentSet = useCallback(() => {
+    if (puzzle) seenRef.current.add(puzzle.id);
+    setExhausted(true);
+  }, [puzzle]);
+
   const interactive = phase === "ready" && !!session && canPlay(session) && !waitingReply;
 
   if (error && catalog.length === 0) {
@@ -719,26 +739,28 @@ export function SolvePage() {
             onPieceDrop={onPieceDrop}
             shake={boardShake}
           />
-          {puzzleEnded && (
-            <p className="solve-toast" role="status">
-              Line finished — press <strong>Next</strong>
-            </p>
-          )}
-          {offBook && !puzzleEnded && (
-            <p className="solve-toast solve-toast-top" role="status">
-              Off the main line
-            </p>
-          )}
-          {exhausted && !puzzleEnded && !offBook && (
+          {exhausted && !offBook && (
             <p className="solve-toast" role="status">
               {sequenceMode
                 ? "Set done — next lesson unlocking on Desk…"
                 : "You've seen every puzzle in this set."}
             </p>
           )}
-          {sequenceMode && !exhausted && index === puzzles.length - 1 && puzzleEnded && (
+          {!exhausted && puzzleEnded && canAdvance && (
             <p className="solve-toast" role="status">
-              Last puzzle done — finish the set to unlock the next lesson.
+              Line finished — press <strong>Next</strong>
+            </p>
+          )}
+          {!exhausted && puzzleEnded && !canAdvance && (
+            <p className="solve-toast" role="status">
+              {sequenceMode
+                ? "Last puzzle done — finish the set to unlock the next lesson."
+                : "All puzzles in this set completed."}
+            </p>
+          )}
+          {offBook && !puzzleEnded && (
+            <p className="solve-toast solve-toast-top" role="status">
+              Off the main line
             </p>
           )}
         </div>
@@ -792,19 +814,12 @@ export function SolvePage() {
                   Start over
                 </button>
               )
-            ) : sequenceMode && index === puzzles.length - 1 && puzzleEnded ? (
-              <button
-                type="button"
-                className="primary"
-                onClick={() => {
-                  if (puzzle) seenRef.current.add(puzzle.id);
-                  setExhausted(true);
-                }}
-              >
-                Finish set → Desk
+            ) : puzzleEnded && !canAdvance ? (
+              <button type="button" className="primary" onClick={finishCurrentSet}>
+                {sequenceMode ? "Finish set → Desk" : "Finish set"}
               </button>
             ) : (
-              <button type="button" className="primary" onClick={onNext} disabled={puzzles.length < 2}>
+              <button type="button" className="primary" onClick={onNext} disabled={!canAdvance}>
                 Next puzzle
               </button>
             )}

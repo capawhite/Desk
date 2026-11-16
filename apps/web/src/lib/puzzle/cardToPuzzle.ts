@@ -1,5 +1,6 @@
 import { Chess } from "chess.js";
 import type { Card } from "../api";
+import { displayTags } from "../cardTags";
 import { flipFen, flipUci } from "./flip";
 import { isPuzzleWorthy } from "./puzzleFilter";
 
@@ -105,7 +106,7 @@ export function cardToPuzzle(card: Card): RelaxedPuzzle | null {
     original_fen: originalFen,
     was_flipped: wasFlipped,
     goal: inferGoal(card.tags ?? []),
-    themes: (card.tags ?? []).filter((tag) => tag !== "cook"),
+    themes: displayTags(card.tags ?? []),
     source: { name: "game-review-cards", id: card.id },
     tree,
   };

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AnalyzeBoard } from "../components/AnalyzeBoard";
+import { useT } from "../i18n";
 import {
   clearAnalyzeHandoff,
   readAnalyzeHandoff,
   type AnalyzeHandoff,
 } from "../lib/analyzeHandoff";
+import { watchBoardWidth } from "../lib/fitBoardWidth";
 
 function parseQueryHandoff(params: URLSearchParams): AnalyzeHandoff | null {
   const fen = params.get("fen")?.trim();
@@ -22,6 +24,7 @@ function parseQueryHandoff(params: URLSearchParams): AnalyzeHandoff | null {
 }
 
 export function AnalyzePage() {
+  const t = useT();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   // Read once; keep handoff until Back so StrictMode remounts still see it.
@@ -31,12 +34,16 @@ export function AnalyzePage() {
   const [boardWidth, setBoardWidth] = useState(400);
   const missing = !payload;
 
-  useEffect(() => {
-    const update = () => setBoardWidth(Math.min(480, Math.max(280, window.innerWidth - 48)));
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
+  useEffect(
+    () =>
+      watchBoardWidth(setBoardWidth, {
+        max: 480,
+        min: 260,
+        widthPad: 48,
+        heightChrome: 280,
+      }),
+    [],
+  );
 
   const backTo = useMemo(() => payload?.returnTo || null, [payload]);
 
@@ -58,14 +65,14 @@ export function AnalyzePage() {
       <div className="page">
         <header className="topbar">
           <div>
-            <p className="eyebrow">Analyze</p>
-            <h1>No position</h1>
+            <p className="eyebrow">{t("analyze.title")}</p>
+            <h1>{t("analyze.noPosition")}</h1>
           </div>
           <Link className="ghost" to="/cards/browse">
-            Library
+            {t("nav.yourCards")}
           </Link>
         </header>
-        <p className="hint">Open a card and choose Analyze position to explore a FEN here.</p>
+        <p className="hint">{t("analyze.emptyHint")}</p>
       </div>
     );
   }
@@ -74,11 +81,11 @@ export function AnalyzePage() {
     <div className="page study-page analyze-page">
       <header className="topbar">
         <div>
-          <p className="eyebrow">Analyze</p>
-          <h1>{payload.title?.trim() || "Position"}</h1>
+          <p className="eyebrow">{t("analyze.title")}</p>
+          <h1>{payload.title?.trim() || t("analyze.title")}</h1>
         </div>
         <button type="button" className="ghost" onClick={onBack}>
-          Back
+          {t("analyze.back")}
         </button>
       </header>
       <AnalyzeBoard

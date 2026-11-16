@@ -1,6 +1,7 @@
 import { Chess } from "chess.js";
 import { isLegalPuzzle } from "../chess/fen";
 import { applyUci, isLegalUci } from "../chess/uci";
+import { visibleThemes } from "./filters";
 import type { MoveNode, Puzzle } from "./types";
 
 const MAX_PAYLOAD_CHARS = 100_000;
@@ -10,11 +11,19 @@ export type PuzzleFromHash =
   | { ok: false; error: string }
   | { ok: false; missing: true };
 
+/** Survives React StrictMode remounts after `#p=` is cleared on first read. */
+let memoryImported: Puzzle | null = null;
+
 function clearHash(): void {
   const url = new URL(window.location.href);
   if (!url.hash) return;
   url.hash = "";
   window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+}
+
+/** Drop a prior card handoff (e.g. before loading the normal catalog). */
+export function clearImportedPuzzle(): void {
+  memoryImported = null;
 }
 
 function treeIsLegal(fen: string, nodes: MoveNode[]): boolean {
@@ -53,23 +62,27 @@ export function decodePuzzlePayload(raw: string): Puzzle | null {
     if (typeof data.was_flipped !== "boolean") data.was_flipped = false;
     if (!data.goal) data.goal = "win";
     if (!Array.isArray(data.themes)) data.themes = [];
+    else data.themes = visibleThemes(data.themes);
     return data;
   } catch {
     return null;
   }
 }
 
-/** Read `#p=` from the hash; always clear it. */
+/** Read `#p=` from the hash; always clear it. Remounts reuse in-memory import. */
 export function takePuzzleFromHash(): PuzzleFromHash {
   const hash = window.location.hash.replace(/^#/, "");
   if (!hash.startsWith("p=")) {
+    if (memoryImported) return { ok: true, puzzle: memoryImported };
     return { ok: false, missing: true };
   }
   const encoded = hash.slice(2);
   const puzzle = decodePuzzlePayload(encoded);
   clearHash();
   if (!puzzle) {
+    memoryImported = null;
     return { ok: false, error: "Could not open the practice puzzle from your card." };
   }
+  memoryImported = puzzle;
   return { ok: true, puzzle };
 }

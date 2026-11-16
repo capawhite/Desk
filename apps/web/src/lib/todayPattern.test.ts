@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createTranslator } from "../i18n";
 import type { Stats, TagStat } from "./api";
 import { practiceDeckTitle } from "./practiceDecks";
 import {
@@ -8,6 +9,8 @@ import {
   sortTagStats,
   suggestionScore,
 } from "./todayPattern";
+
+const t = createTranslator("en");
 
 function row(partial: Partial<TagStat> & Pick<TagStat, "tag">): TagStat {
   return {
@@ -84,7 +87,7 @@ describe("resolveFocusShortlist", () => {
       }),
     );
     expect(pattern?.tag).toBe("fork");
-    expect(patternMeta(pattern!).startsWith("4 cards with this tactic")).toBe(true);
+    expect(patternMeta(pattern!, t).startsWith("4 cards with this tactic")).toBe(true);
   });
 });
 

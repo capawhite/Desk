@@ -1,8 +1,25 @@
 import { listLessons } from "../lib/lesson/catalog";
+import { articleStats, companionSeriesIdForArticle } from "../lib/lesson/articleStats";
+import { getSeries, listSeries } from "../lib/lesson/seriesCatalog";
 
 export type LessonMediaType = "pdf" | "video";
 
 export type LessonProgress = "new" | "in_progress" | "completed";
+
+export type VideoMeta = {
+  kind: "video";
+  videoCount: number;
+  companionPdfId?: string;
+};
+
+export type PdfMeta = {
+  kind: "pdf";
+  chapterCount: number;
+  gameCount: number;
+  companionSeriesId?: string;
+};
+
+export type LessonCardMedia = VideoMeta | PdfMeta;
 
 export type LessonCard = {
   id: string;
@@ -10,7 +27,7 @@ export type LessonCard = {
   title: string;
   source: string;
   tags: string[];
-  positionCount: number;
+  media: LessonCardMedia;
   progress: LessonProgress;
   progressPct: number;
   href: string;
@@ -34,86 +51,74 @@ export const PROGRESS_FILTERS = ["All", "New", "In progress", "Completed"] as co
 
 export type ProgressFilter = (typeof PROGRESS_FILTERS)[number];
 
+function companionPdfHref(pdfId: string): string {
+  return `/lessons/${pdfId}`;
+}
+
+function companionSeriesHref(seriesId: string): string {
+  return getSeries(seriesId)?.href ?? `/series/${seriesId}`;
+}
+
+function fromSeries(): LessonCard[] {
+  return listSeries().map((series) => ({
+    id: series.id,
+    type: "video" as const,
+    title: series.title,
+    source: series.source,
+    tags: series.tags,
+    media: {
+      kind: "video" as const,
+      videoCount: series.episodeIds.length,
+      companionPdfId: series.companionPdfId,
+    },
+    progress: "new" as const,
+    progressPct: 0,
+    href: series.href,
+    startHere: true,
+  }));
+}
+
 function fromCatalog(): LessonCard[] {
-  return listLessons().map((item) => {
-    if (item.id === "lesson-illescas-001") {
-      return {
+  const cards: LessonCard[] = [];
+  for (const item of listLessons()) {
+    if (item.kind === "video") {
+      cards.push({
         id: item.id,
         type: "video",
         title: item.title,
-        source: "Miguel Illescas",
-        tags: ["Masterclass", "Tactics"],
-        positionCount: 40,
+        source: item.id === "lesson-illescas-001" ? "Miguel Illescas" : "EDAMI",
+        tags: item.id === "lesson-illescas-001" ? ["Masterclass", "Tactics"] : ["Openings"],
+        media: { kind: "video", videoCount: 1 },
         progress: "new",
         progressPct: 0,
         href: item.href,
-        startHere: true,
-      };
+      });
+      continue;
     }
-    return {
+
+    const stats = articleStats(item.id) ?? { chapterCount: 0, gameCount: 0 };
+    cards.push({
       id: item.id,
       type: "pdf",
       title: item.title,
       source: "EDAMI",
       tags: ["Openings"],
-      positionCount: 120,
+      media: {
+        kind: "pdf",
+        chapterCount: stats.chapterCount,
+        gameCount: stats.gameCount,
+        companionSeriesId: companionSeriesIdForArticle(item.id),
+      },
       progress: "new",
       progressPct: 0,
       href: item.href,
-    };
-  });
+    });
+  }
+  return cards;
 }
 
-/** Extra cards deep-link to real lessons with distinct framing (placeholders until more content ships). */
-const PLACEHOLDERS: LessonCard[] = [
-  {
-    id: "sample-opera-tactics",
-    type: "video",
-    title: "Opera Game ideas (via Illescas board)",
-    source: "Sample path",
-    tags: ["Tactics", "Attack"],
-    positionCount: 8,
-    progress: "new",
-    progressPct: 0,
-    href: SAMPLE_LESSON_HREF,
-  },
-  {
-    id: "sample-caro-plans",
-    type: "pdf",
-    title: "Caro-Kann plans to remember",
-    source: "EDAMI",
-    tags: ["Openings"],
-    positionCount: 24,
-    progress: "in_progress",
-    progressPct: 40,
-    href: "/lessons/lesson-caro-avance",
-  },
-  {
-    id: "sample-illescas-endings",
-    type: "video",
-    title: "Convert when ahead (Illescas)",
-    source: "Miguel Illescas",
-    tags: ["Endgames", "Masterclass"],
-    positionCount: 12,
-    progress: "new",
-    progressPct: 0,
-    href: SAMPLE_LESSON_HREF,
-  },
-  {
-    id: "sample-caro-attack",
-    type: "pdf",
-    title: "Break the Advance wall",
-    source: "EDAMI",
-    tags: ["Openings", "Attack"],
-    positionCount: 18,
-    progress: "completed",
-    progressPct: 100,
-    href: "/lessons/lesson-caro-avance",
-  },
-];
-
 export function getLibraryLessons(): LessonCard[] {
-  return [...fromCatalog(), ...PLACEHOLDERS];
+  return [...fromSeries(), ...fromCatalog()];
 }
 
 export function filterLessons(
@@ -135,4 +140,14 @@ export function progressLabel(lesson: LessonCard): string {
   if (lesson.progress === "completed") return "Done";
   if (lesson.progress === "in_progress") return `${lesson.progressPct}%`;
   return "New";
+}
+
+export function companionHref(lesson: LessonCard): string | null {
+  if (lesson.media.kind === "video" && lesson.media.companionPdfId) {
+    return companionPdfHref(lesson.media.companionPdfId);
+  }
+  if (lesson.media.kind === "pdf" && lesson.media.companionSeriesId) {
+    return companionSeriesHref(lesson.media.companionSeriesId);
+  }
+  return null;
 }

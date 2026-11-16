@@ -1,5 +1,6 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useT } from "../i18n";
 import {
   advanceProgress,
   readProgress,
@@ -56,19 +57,22 @@ function buildSrc(opts: {
 }
 
 export function PuzzlesPage() {
+  const t = useT();
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const theme = search.get("theme");
   const seq = search.get("seq");
   const puzzle = search.get("puzzle");
-  const src = useMemo(() => {
-    const handoff = sessionStorage.getItem(PUZZLE_HANDOFF_KEY);
-    return buildSrc({ theme, seq, puzzle, handoff });
-  }, [theme, seq, puzzle]);
-
-  useEffect(() => {
-    sessionStorage.removeItem(PUZZLE_HANDOFF_KEY);
-  }, [src]);
+  // Capture once so React StrictMode remounts keep the same iframe #p= handoff.
+  const [handoff] = useState<string | null>(() => {
+    const raw = sessionStorage.getItem(PUZZLE_HANDOFF_KEY);
+    if (raw) sessionStorage.removeItem(PUZZLE_HANDOFF_KEY);
+    return raw;
+  });
+  const src = useMemo(
+    () => buildSrc({ theme, seq, puzzle, handoff }),
+    [theme, seq, puzzle, handoff],
+  );
 
   useEffect(() => {
     const expectedOrigin = relaxedOrigin();
@@ -95,15 +99,19 @@ export function PuzzlesPage() {
     <div className="puzzles-shell">
       <header className="puzzles-chrome">
         <Link className="back" to="/gym">
-          ← Gym
+          {t("puzzles.backGym")}
         </Link>
-        <p className="brand">Gym · Tactics trainer</p>
-        <p className="hint puzzles-chrome-hint">
-          Optional depth after Review — forced multi-move tactics, not your flashcard or Test queue.
-        </p>
+        <p className="brand">{t("puzzles.brand")}</p>
+        <p className="hint puzzles-chrome-hint">{t("puzzles.hint")}</p>
       </header>
       <div className="puzzles-embed">
-        <iframe key={src} title="Tactics trainer" src={src} className="puzzles-iframe" allow="autoplay" />
+        <iframe
+          key={src}
+          title={t("puzzles.iframeTitle")}
+          src={src}
+          className="puzzles-iframe"
+          allow="autoplay"
+        />
       </div>
     </div>
   );

@@ -1,8 +1,8 @@
-"""Shared demo deck plus per-browser personal cards.
+"""Shared curated packs plus per-browser personal cards.
 
-Demo cards load from seed JSON and are the same for every visitor.
-Personal cards (imports, creates, edits) are keyed by the session cookie and
-persisted in the database under user_id = s:{session_id}.
+Curated cards load from seed JSON (one file per pack) and are the same for every
+visitor. Personal cards (imports, creates, edits) are keyed by the session cookie
+and persisted in the database under user_id = s:{session_id}.
 """
 
 from __future__ import annotations
@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import re
 import threading
+import time
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -20,22 +22,24 @@ from fastapi import Request
 from sqlalchemy import DateTime
 
 from app import store
-from app.config import MAX_PERSONAL_CARDS
+from app.config import MAX_PERSONAL_CARDS, SESSION_CACHE_MAX, SESSION_CACHE_TTL_S
 from app.models import Card, Deck
 
 
 class CatalogFullError(RuntimeError):
     """Raised when a session would exceed the personal card cap."""
 
+
 COOKIE = "grc_session"
 DEMO_DECK_ID = "deck_demo"
 PACK_MORPHY = store.PACK_MORPHY
+PACK_WC1921 = store.PACK_WC1921
 _SID_RE = re.compile(r"^[a-f0-9]{32}$")
-_SEED = Path(__file__).resolve().parent / "seed" / "demo_cards.json"
+_SEED_DIR = Path(__file__).resolve().parent / "seed"
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 # Curated pack registry. Add entries here as new system packs ship.
-# `uses_demo_seed`: current Morphy cards from demo_cards.json (all `_demo_ids`).
+# `seed`: JSON under app/seed/ with { deck, cards } (optional until baked).
 _PACK_REGISTRY: Dict[str, dict] = {
     PACK_MORPHY: {
         "name": "Morphy tactics",
@@ -44,11 +48,26 @@ _PACK_REGISTRY: Dict[str, dict] = {
             "Enable to review; disable to hide from Cards and Review."
         ),
         "default_enabled": True,
-        "uses_demo_seed": True,
+        "seed": "demo_cards.json",
+    },
+    PACK_WC1921: {
+        "name": "World Championship 1921",
+        "description": (
+            "Capablanca vs Lasker, Havana 1921 — curated study cards from the match "
+            "(tactics where cook finds them; critical moments otherwise). "
+            "Not part of your personal collection."
+        ),
+        "default_enabled": True,
+        "seed": "wc1921_cards.json",
     },
 }
 
 _lock = threading.RLock()
+_curated_by_pack: Dict[str, List[Card]] = {}
+_curated_decks: Dict[str, Deck] = {}
+_card_to_pack: Dict[str, str] = {}
+_all_curated_ids: set[str] = set()
+# Backward-compatible aliases used across the codebase / tests.
 _demos: List[Card] = []
 _demo_ids: set[str] = set()
 _demo_deck: Optional[Deck] = None
@@ -61,30 +80,57 @@ class _Bucket:
     hidden: set[str] = field(default_factory=set)
     decks: Dict[str, Deck] = field(default_factory=dict)
     hydrated: bool = False
+    last_used: float = field(default_factory=time.monotonic)
 
 
-_sessions: Dict[str, _Bucket] = {}
+_sessions: OrderedDict[str, _Bucket] = OrderedDict()
 
 
 def _load() -> None:
-    global _loaded, _demo_deck
+    global _loaded, _demo_deck, _demos, _demo_ids
     with _lock:
         if _loaded:
             return
-        with _SEED.open(encoding="utf-8") as handle:
-            payload = json.load(handle)
-        deck = payload["deck"]
-        created = datetime.fromisoformat(deck["created_at"])
-        _demo_deck = Deck(
-            id=deck["id"],
-            user_id="local",
-            name=deck["name"],
-            created_at=created,
-        )
-        for raw in payload["cards"]:
-            card = _card_from_payload(raw)
-            _demos.append(card)
-            _demo_ids.add(card.id)
+        _curated_by_pack.clear()
+        _curated_decks.clear()
+        _card_to_pack.clear()
+        _all_curated_ids.clear()
+        all_cards: List[Card] = []
+        for pack_id, meta in _PACK_REGISTRY.items():
+            seed_name = meta.get("seed")
+            cards: List[Card] = []
+            deck: Optional[Deck] = None
+            if seed_name:
+                path = _SEED_DIR / str(seed_name)
+                if path.is_file():
+                    with path.open(encoding="utf-8") as handle:
+                        payload = json.load(handle)
+                    deck_raw = payload.get("deck") or {}
+                    created_raw = deck_raw.get("created_at")
+                    created = (
+                        datetime.fromisoformat(created_raw)
+                        if isinstance(created_raw, str)
+                        else datetime.now(timezone.utc)
+                    )
+                    deck = Deck(
+                        id=str(deck_raw.get("id") or f"deck_{pack_id}"),
+                        user_id="local",
+                        name=str(deck_raw.get("name") or meta["name"]),
+                        created_at=created,
+                    )
+                    for raw in payload.get("cards") or []:
+                        card = _card_from_payload(raw)
+                        cards.append(card)
+                        _card_to_pack[card.id] = pack_id
+                        _all_curated_ids.add(card.id)
+            _curated_by_pack[pack_id] = cards
+            if deck is not None:
+                _curated_decks[pack_id] = deck
+            all_cards.extend(cards)
+
+        _demos = list(all_cards)
+        _demo_ids = set(_all_curated_ids)
+        _demo_deck = _curated_decks.get(PACK_MORPHY)
         _loaded = True
 
 
@@ -134,6 +180,31 @@ def clear_sessions() -> None:
         _sessions.clear()
 
 
+def drop_session(session_id: str) -> None:
+    """Drop one in-memory session bucket (e.g. after guest→account claim)."""
+    with _lock:
+        _sessions.pop(session_id, None)
+
+
+def session_cache_size() -> int:
+    """Test helper — in-memory session bucket count."""
+    with _lock:
+        return len(_sessions)
+
+
+def _evict_sessions(now: float) -> None:
+    """Drop expired and LRU-overflow buckets. Caller must hold `_lock`."""
+    expired = [
+        sid
+        for sid, bucket in _sessions.items()
+        if now - bucket.last_used >= SESSION_CACHE_TTL_S
+    ]
+    for sid in expired:
+        _sessions.pop(sid, None)
+    while len(_sessions) > SESSION_CACHE_MAX:
+        _sessions.popitem(last=False)
+
+
 def _hydrate(bucket: _Bucket, session_id: str) -> None:
     if bucket.hydrated:
         return
@@ -146,28 +217,36 @@ def _hydrate(bucket: _Bucket, session_id: str) -> None:
 
 def _bucket(session_id: str) -> _Bucket:
     _load()
+    now = time.monotonic()
+    _evict_sessions(now)
     bucket = _sessions.get(session_id)
     if bucket is None:
-        bucket = _Bucket()
+        bucket = _Bucket(last_used=now)
         _sessions[session_id] = bucket
+    else:
+        bucket.last_used = now
+        _sessions.move_to_end(session_id)
     _hydrate(bucket, session_id)
+    _evict_sessions(now)
     return bucket
 
 
 def demo_count() -> int:
+    """Total curated cards across all packs (legacy name)."""
     _load()
-    return len(_demos)
+    return len(_all_curated_ids)
 
 
 def is_demo_id(card_id: str) -> bool:
+    """True if card_id belongs to any curated seed pack."""
     _load()
-    return card_id in _demo_ids
+    return card_id in _all_curated_ids
 
 
 def personal_count(session_id: str) -> int:
     with _lock:
         bucket = _bucket(session_id)
-        return sum(1 for card_id in bucket.cards if card_id not in _demo_ids)
+        return sum(1 for card_id in bucket.cards if card_id not in _all_curated_ids)
 
 
 def known_pack_ids() -> List[str]:
@@ -205,21 +284,23 @@ def set_morphy_pack(session_id: str, enabled: bool) -> bool:
     return set_pack(session_id, PACK_MORPHY, enabled)
 
 
-def _demo_seed_visible(session_id: str) -> bool:
-    """True if any enabled pack uses the shared demo seed."""
-    for pack_id, meta in _PACK_REGISTRY.items():
-        if meta.get("uses_demo_seed") and pack_enabled(session_id, pack_id):
-            return True
-    return False
+def _pack_for_card(card_id: str) -> Optional[str]:
+    _load()
+    return _card_to_pack.get(card_id)
+
+
+def _card_pack_visible(session_id: str, card_id: str) -> bool:
+    pack_id = _pack_for_card(card_id)
+    if pack_id is None:
+        return False
+    return pack_enabled(session_id, pack_id)
 
 
 def pack_card_count(pack_id: str) -> int:
-    meta = _PACK_REGISTRY.get(pack_id)
-    if not meta:
+    _load()
+    if pack_id not in _PACK_REGISTRY:
         return 0
-    if meta.get("uses_demo_seed"):
-        return demo_count()
-    return int(meta.get("card_count") or 0)
+    return len(_curated_by_pack.get(pack_id) or [])
 
 
 def list_packs_for_session(session_id: str) -> List[dict]:
@@ -239,23 +320,30 @@ def list_packs_for_session(session_id: str) -> List[dict]:
     return out
 
 
+def _iter_visible_curated(session_id: str):
+    _load()
+    for pack_id, cards in _curated_by_pack.items():
+        if not pack_enabled(session_id, pack_id):
+            continue
+        for card in cards:
+            yield card
+
+
 def visible_cards(session_id: str) -> List[Card]:
-    show_demos = _demo_seed_visible(session_id)
     with _lock:
         bucket = _bucket(session_id)
         out: List[Card] = []
-        if show_demos:
-            for demo in _demos:
-                if demo.id in bucket.hidden:
-                    continue
-                out.append(bucket.cards.get(demo.id, demo))
-        extras = [card for card in bucket.cards.values() if card.id not in _demo_ids]
+        for demo in _iter_visible_curated(session_id):
+            if demo.id in bucket.hidden:
+                continue
+            out.append(bucket.cards.get(demo.id, demo))
+        extras = [card for card in bucket.cards.values() if card.id not in _all_curated_ids]
         extras.sort(key=lambda card: _when(card.created_at), reverse=True)
         return extras + out
 
 
 def get_card(session_id: str, card_id: str) -> Optional[Card]:
-    if card_id in _demo_ids and not _demo_seed_visible(session_id):
+    if card_id in _all_curated_ids and not _card_pack_visible(session_id, card_id):
         return None
     with _lock:
         bucket = _bucket(session_id)
@@ -271,7 +359,7 @@ def get_card(session_id: str, card_id: str) -> Optional[Card]:
 
 def mutable_card(session_id: str, card_id: str) -> Optional[Card]:
     """Return a card this session may change. Demo cards are copied first."""
-    if card_id in _demo_ids and not _demo_seed_visible(session_id):
+    if card_id in _all_curated_ids and not _card_pack_visible(session_id, card_id):
         return None
     with _lock:
         bucket = _bucket(session_id)
@@ -291,14 +379,14 @@ def mutable_card(session_id: str, card_id: str) -> Optional[Card]:
 def remember(session_id: str, card: Card) -> Card:
     with _lock:
         bucket = _bucket(session_id)
-        is_new = card.id not in bucket.cards and card.id not in _demo_ids
+        is_new = card.id not in bucket.cards and card.id not in _all_curated_ids
         if is_new and store.personal_card_count(session_id) >= MAX_PERSONAL_CARDS:
             raise CatalogFullError(
                 f"Card library is full ({MAX_PERSONAL_CARDS} personal cards). Delete some first."
             )
         bucket.cards[card.id] = card
         bucket.hidden.discard(card.id)
-    if card.id not in _demo_ids:
+    if card.id not in _all_curated_ids:
         store.upsert_card(session_id, card)
     return card
 
@@ -308,14 +396,14 @@ def persist(session_id: str, card: Card) -> Card:
     with _lock:
         bucket = _bucket(session_id)
         bucket.cards[card.id] = card
-    if card.id not in _demo_ids:
+    if card.id not in _all_curated_ids:
         store.upsert_card(session_id, card)
     return card
 
 
 def delete_card(session_id: str, card_id: str) -> bool:
-    """Drop a personal card. Curated demo cards are pack-gated — use set_morphy_pack."""
-    if card_id in _demo_ids:
+    """Drop a personal card. Curated cards are pack-gated — use set_pack."""
+    if card_id in _all_curated_ids:
         return False
     with _lock:
         bucket = _bucket(session_id)
@@ -326,10 +414,10 @@ def delete_card(session_id: str, card_id: str) -> bool:
 
 
 def clear_personal_cards(session_id: str) -> int:
-    """Remove all personal cards for this session (curated pack unchanged)."""
+    """Remove all personal cards for this session (curated packs unchanged)."""
     with _lock:
         bucket = _bucket(session_id)
-        personal_ids = [cid for cid in list(bucket.cards) if cid not in _demo_ids]
+        personal_ids = [cid for cid in list(bucket.cards) if cid not in _all_curated_ids]
         for cid in personal_ids:
             bucket.cards.pop(cid, None)
     return store.clear_personal_cards(session_id)
@@ -371,13 +459,13 @@ def deck_named(session_id: str, name: str) -> Deck:
 
 
 def list_decks(session_id: str) -> List[Deck]:
-    show_demos = _demo_seed_visible(session_id)
     with _lock:
         _load()
         bucket = _bucket(session_id)
         decks: List[Deck] = []
-        if show_demos and _demo_deck is not None:
-            decks.append(_demo_deck)
+        for pack_id, deck in _curated_decks.items():
+            if pack_enabled(session_id, pack_id):
+                decks.append(deck)
         decks.extend(bucket.decks.values())
         return decks
 
@@ -389,6 +477,7 @@ def deck_card_count(session_id: str, deck_id: str) -> int:
 def get_deck(session_id: str, deck_id: str) -> Optional[Deck]:
     with _lock:
         _load()
-        if _demo_deck is not None and deck_id == _demo_deck.id:
-            return _demo_deck
+        for deck in _curated_decks.values():
+            if deck.id == deck_id:
+                return deck
         return _bucket(session_id).decks.get(deck_id)

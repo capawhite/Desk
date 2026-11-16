@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it } from "vitest";
-import { decodePuzzlePayload, takePuzzleFromHash } from "./payload";
+import { clearImportedPuzzle, decodePuzzlePayload, takePuzzleFromHash } from "./payload";
 import type { Puzzle } from "./types";
 
 const QUEEN_MATE_FEN = "7k/5K2/8/8/8/8/8/6Q1 w - - 0 1";
@@ -28,6 +28,7 @@ function basePuzzle(overrides: Partial<Puzzle> = {}): Puzzle {
 }
 
 afterEach(() => {
+  clearImportedPuzzle();
   window.history.replaceState(null, "", "/");
 });
 
@@ -94,5 +95,15 @@ describe("takePuzzleFromHash", () => {
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.puzzle.id).toBe("grc-demo");
     expect(window.location.hash).toBe("");
+  });
+
+  it("reuses the imported puzzle after StrictMode remount clears the hash", () => {
+    window.history.replaceState(null, "", `/#p=${encode(basePuzzle())}`);
+    const first = takePuzzleFromHash();
+    expect(first.ok).toBe(true);
+    expect(window.location.hash).toBe("");
+    const second = takePuzzleFromHash();
+    expect(second.ok).toBe(true);
+    if (second.ok) expect(second.puzzle.id).toBe("grc-demo");
   });
 });

@@ -61,7 +61,19 @@ def try_ocr_fen(_image_path: Path) -> str | None:
     return None
 
 
-def build_lesson(text: str, lesson_id: str, title: str, description: str) -> dict:
+# Default tabia for Caro-Kann Advance pack (page-1 diagram): 1.e4 c6 2.d4 d5 3.e5.
+CARO_INITIAL_FEN = "rnbqkbnr/pp2pppp/2p5/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3"
+# KIA presentation line: 1.e4 c5 2.Cf3 e6 3.d3
+KIA_INITIAL_FEN = "rnbqkbnr/pp1p1ppp/4p3/2p5/4P3/3P1N2/PPP2PPP/RNBQKB1R b KQkq - 0 3"
+
+
+def build_lesson(
+    text: str,
+    lesson_id: str,
+    title: str,
+    description: str,
+    initial_fen: str,
+) -> dict:
     clases = split_clases(text)
     chapters = []
     for num, ctitle, body in clases:
@@ -72,8 +84,7 @@ def build_lesson(text: str, lesson_id: str, title: str, description: str) -> dic
         "title": title,
         "description": description,
         "orientation": "white",
-        # Tabia after 1.e4 c6 2.d4 d5 3.e5 (page-1 diagram).
-        "initialFen": "rnbqkbnr/pp2pppp/2p5/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3",
+        "initialFen": initial_fen,
         "chapters": chapters,
     }
 
@@ -89,6 +100,11 @@ def main() -> None:
         "--description",
         default="EDAMI opening pack. Click a move to put it on the board. Play or analyze any position.",
     )
+    ap.add_argument(
+        "--initial-fen",
+        default=None,
+        help="Starting FEN for the lesson board (defaults by lesson id)",
+    )
     args = ap.parse_args()
     if args.text and args.text.is_file():
         text = args.text.read_text(encoding="utf-8")
@@ -101,7 +117,13 @@ def main() -> None:
         print(f"Cached text at {dump}", file=sys.stderr)
     else:
         sys.exit("Provide --pdf or --text")
-    lesson = build_lesson(text, args.id, args.title, args.description)
+    initial_fen = args.initial_fen
+    if not initial_fen:
+        if "indio" in args.id or "kia" in args.id.lower():
+            initial_fen = KIA_INITIAL_FEN
+        else:
+            initial_fen = CARO_INITIAL_FEN
+    lesson = build_lesson(text, args.id, args.title, args.description, initial_fen)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(lesson, ensure_ascii=False, indent=2), encoding="utf-8")
     n_ch = len(lesson["chapters"])

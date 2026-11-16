@@ -7,6 +7,7 @@ import { SaveCardSheet, type SaveCardDraft } from "../components/SaveCardSheet";
 import { lessonTag, videoCardFacing } from "../lib/lesson/saveCardContext";
 import { tryDropUci } from "../lib/lesson/tryDrop";
 import { getLesson } from "../lib/lesson/sampleLesson";
+import { episodeNeighbors, seriesForLesson } from "../lib/lesson/seriesCatalog";
 import {
   checkAttempt,
   demoPositionAt,
@@ -16,6 +17,7 @@ import {
 import type { ExerciseEvent } from "../lib/lesson/types";
 import { validateLesson } from "../lib/lesson/validate";
 import { uciToSan } from "../lib/uci";
+import { useT } from "../i18n";
 
 type Feedback = { kind: "correct" | "wrong" | "revealed"; text: string };
 
@@ -55,8 +57,14 @@ function sanForLastDemoMove(lesson: NonNullable<ReturnType<typeof getLesson>>, t
 }
 
 export function LessonPlayerPage() {
+  const t = useT();
   const { lessonId = "lesson-illescas-001" } = useParams();
   const lesson = useMemo(() => getLesson(lessonId), [lessonId]);
+  const series = useMemo(() => (lesson ? seriesForLesson(lesson.id) : null), [lesson]);
+  const neighbors = useMemo(
+    () => (series && lesson ? episodeNeighbors(series, lesson.id) : null),
+    [series, lesson],
+  );
   const videoRef = useRef<LessonVideoHandle>(null);
   const prevTimeRef = useRef(0);
   const uiTimeRef = useRef(0);
@@ -308,21 +316,47 @@ export function LessonPlayerPage() {
     });
   }
 
+  const backHref = series?.href ?? "/library";
+  const backLabel = series ? t("series.backToSeries") : t("series.backCourses");
+
   return (
     <main className="page lesson-page">
       <header className="lesson-header">
         <p className="brand">
-          <Link className="back" to="/library">
-            ← Courses
+          <Link className="back" to={backHref}>
+            {backLabel}
           </Link>
         </p>
         <h1 className="lesson-title">{lesson.title}</h1>
         <p className="lesson-desc muted">{lesson.description}</p>
+        {neighbors && neighbors.index >= 0 && (
+          <p className="muted series-episode-progress">
+            {t("series.episodeOf", { n: neighbors.index + 1, total: neighbors.total })}
+          </p>
+        )}
         <p className="home-tertiary-links">
-          <Link to="/gym">Review in Gym</Link>
+          <Link to="/gym">{t("common.backToGym")}</Link>
           {" · "}
-          <Link to="/library">All courses</Link>
+          <Link to="/library">{t("series.allCourses")}</Link>
         </p>
+        {neighbors && (
+          <nav className="series-episode-nav" aria-label={t("series.episodeNav")}>
+            {neighbors.prevId ? (
+              <Link className="ghost" to={`/lessons/${neighbors.prevId}`}>
+                {t("series.prevEpisode")}
+              </Link>
+            ) : (
+              <span className="ghost is-disabled">{t("series.prevEpisode")}</span>
+            )}
+            {neighbors.nextId ? (
+              <Link className="ghost" to={`/lessons/${neighbors.nextId}`}>
+                {t("series.nextEpisode")}
+              </Link>
+            ) : (
+              <span className="ghost is-disabled">{t("series.nextEpisode")}</span>
+            )}
+          </nav>
+        )}
       </header>
 
       <div className="lesson-layout">

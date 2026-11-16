@@ -145,6 +145,10 @@ export function sourceGroupKey(card: SourceCard): string {
 
 export function sourceGroupHeading(card: SourceCard): string {
   const owned = isCuratedSource(card.source) ? "Curated" : "Yours";
+  if (isCuratedSource(card.source)) {
+    const detail = sourceGroupDetail(card);
+    return detail ? `${owned} · ${detail}` : owned;
+  }
   if (isGameSource(card.source)) {
     return `${owned} · My games · ${sourceGroupDetail(card)}`;
   }

@@ -1,3 +1,5 @@
+import { ATAQUE_INDIO_EP01_LESSON } from "./ataqueIndioEp01Lesson";
+import { ATAQUE_INDIO_EP02_LESSON } from "./ataqueIndioEp02Lesson";
 import { ILLESCAS_LESSON } from "./illescasLesson";
 import type { Lesson } from "./types";
 
@@ -38,6 +40,8 @@ export const SAMPLE_LESSON: Lesson = {
 const BY_ID: Record<string, Lesson> = {
   [SAMPLE_LESSON.id]: SAMPLE_LESSON,
   [ILLESCAS_LESSON.id]: ILLESCAS_LESSON,
+  [ATAQUE_INDIO_EP01_LESSON.id]: ATAQUE_INDIO_EP01_LESSON,
+  [ATAQUE_INDIO_EP02_LESSON.id]: ATAQUE_INDIO_EP02_LESSON,
 };
 
 export function getLesson(id: string): Lesson | null {

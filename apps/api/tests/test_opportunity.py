@@ -86,11 +86,9 @@ def test_tiny_pgn_fixture_own_error_and_cook_moment():
     tagger = stub_tagger()
     for m in picked:
         tags = tagger.tag(m.fen, m.best_line, m)
+        assert "cook" not in tags
         if m.source == "cook":
-            assert "cook" in tags
             assert "after_opponent_error" in tags
-        else:
-            assert "cook" not in tags
 
 
 def test_cooked_puzzle_to_moment_rejects_wrong_side():
@@ -104,6 +102,37 @@ def test_cooked_puzzle_to_moment_rejects_wrong_side():
     )
     assert cooked_puzzle_to_moment(puzzle, player_color=chess.WHITE) is None
     assert cooked_puzzle_to_moment(puzzle, player_color=chess.BLACK) is not None
+
+
+def test_cooked_mate_in_one_is_excellent_not_brilliant():
+    """Mate-in-1 is a strong find, not Chess.com-style !! (no piece sac)."""
+    fen = "7k/6Q1/6K1/8/8/8/8/8 w - - 0 1"
+    puzzle = CookedPuzzle(
+        fen=fen,
+        moves=("g7h7",),
+        cp=999999999,
+        ply=10,
+        kind="mate",
+    )
+    cook = cooked_puzzle_to_moment(puzzle, player_color=chess.WHITE)
+    assert cook is not None
+    assert cook.source == "cook"
+    assert cook.severity == "excellent"
+
+
+def test_cooked_piece_sacrifice_is_brilliant():
+    """Cooked best move that hangs a piece for a tactic → brilliant."""
+    fen = "q3k3/8/8/8/r7/8/8/3QK3 w - - 0 1"
+    puzzle = CookedPuzzle(
+        fen=fen,
+        moves=("d1a4", "a8a4"),
+        cp=40,
+        ply=0,
+        kind="advantage",
+    )
+    cook = cooked_puzzle_to_moment(puzzle, player_color=chess.WHITE)
+    assert cook is not None
+    assert cook.severity == "brilliant"
 
 
 def test_qxe6_recapture_try_cook_rejects():

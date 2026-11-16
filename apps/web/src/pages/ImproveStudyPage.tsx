@@ -2,6 +2,7 @@ import { Chess } from "chess.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ChessBoard } from "../components/ChessBoard";
+import { useT } from "../i18n";
 import {
   evaluateMove,
   formatEngineScore,
@@ -10,12 +11,16 @@ import {
   type Card,
   type EvaluateResult,
 } from "../lib/api";
+import { displayTags, formatTagLabel } from "../lib/cardTags";
+import { watchBoardWidth } from "../lib/fitBoardWidth";
+import { motifWhy } from "../lib/motifWhy";
 import { practiceDeckTitle } from "../lib/practiceDecks";
 import { fenAfterUci, lastMoveSquares, uciLineToSan, uciToArrow } from "../lib/uci";
 
 type Phase = "play" | "result";
 
 export function ImproveStudyPage() {
+  const t = useT();
   const [searchParams] = useSearchParams();
   const tag = searchParams.get("tag")?.trim() || undefined;
   const limit = parseStudyLimit(searchParams.get("limit"));
@@ -66,12 +71,16 @@ export function ImproveStudyPage() {
     void load();
   }, [load]);
 
-  useEffect(() => {
-    const update = () => setBoardWidth(Math.min(440, Math.max(280, window.innerWidth - 48)));
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
+  useEffect(
+    () =>
+      watchBoardWidth(setBoardWidth, {
+        max: 420,
+        min: 240,
+        widthPad: 48,
+        heightChrome: 360,
+      }),
+    [],
+  );
 
   const card = queue[index] ?? null;
 
@@ -192,42 +201,46 @@ export function ImproveStudyPage() {
   }
 
   function resultHint(classification: EvaluateResult["classification"]): string | null {
-    if (classification === "BEST") return "That’s the best move.";
-    if (classification === "EQUIVALENT") return "As good as the top engine move.";
+    if (classification === "BEST") return t("test.hintBest");
+    if (classification === "EQUIVALENT") return t("test.hintEquivalent");
     if (classification === "REPEATED_MISTAKE") {
-      return `Same move as in the game (count ${result?.repeated_mistake_count ?? 0}).`;
+      return t("test.hintRepeated", { count: result?.repeated_mistake_count ?? 0 });
     }
-    return "A different move from the game and the best line.";
+    return t("test.hintOther");
   }
 
   if (loading) {
     return (
       <div className="page">
-        <p className="hint">Loading cards to test…</p>
+        <p className="hint">{t("test.loading")}</p>
       </div>
     );
   }
 
   const empty = done || !card;
-  const emptyTitle = finished ? "That's the set" : tag ? "Nothing in this deck" : "No cards yet";
-  const emptyHint = finished
-    ? "Nice work. Come back when more cards are due."
+  const emptyTitle = finished
+    ? t("test.emptyFinished")
     : tag
-      ? "No due cards in this deck right now."
-      : "Import games, then Test them on the board.";
+      ? t("test.emptyDeck")
+      : t("test.emptyNone");
+  const emptyHint = finished
+    ? t("test.hintFinished")
+    : tag
+      ? t("test.hintDeck")
+      : t("test.hintNone");
 
   return (
     <div className="page study-page">
       <header className="topbar">
         <div>
           <Link className="back" to="/gym">
-            ← Gym
+            {t("common.backGym")}
           </Link>
-          <p className="brand">Gym · Test Yourself</p>
-          <h1>{deckTitle ? `Test Yourself · ${deckTitle}` : "Test Yourself"}</h1>
-          {!empty && (
-            <p className="lede">Play the best move on the board to check what you’ve learned.</p>
-          )}
+          <p className="brand">{t("test.brand")}</p>
+          <h1>
+            {deckTitle ? t("test.titleDeck", { deck: deckTitle }) : t("test.title")}
+          </h1>
+          {!empty && <p className="lede">{t("test.lead")}</p>}
           {empty && !error && <p className="lede">{emptyHint}</p>}
         </div>
       </header>
@@ -241,28 +254,28 @@ export function ImproveStudyPage() {
             {finished ? (
               <>
                 <Link className="button-link" to="/gym">
-                  Back to Gym
+                  {t("common.backToGym")}
                 </Link>
                 <Link className="button-link ghost-link" to="/cards/review">
-                  Try Review
+                  {t("test.tryReview")}
                 </Link>
               </>
             ) : tag ? (
               <>
                 <Link className="button-link" to="/cards/decks">
-                  Browse decks
+                  {t("common.browseDecks")}
                 </Link>
                 <Link className="button-link ghost-link" to="/gym">
-                  Back to Gym
+                  {t("common.backToGym")}
                 </Link>
               </>
             ) : (
               <>
                 <Link className="button-link" to="/cards/upload">
-                  Import games
+                  {t("nav.importGames")}
                 </Link>
                 <Link className="button-link ghost-link" to="/gym">
-                  Back to Gym
+                  {t("common.backToGym")}
                 </Link>
               </>
             )}
@@ -284,21 +297,26 @@ export function ImproveStudyPage() {
               animationDuration={showBest ? 160 : 0}
             />
             <p className="study-progress">
-              Card {index + 1} / {queue.length}
-              {phase === "play" ? " · your move" : " · result"}
+              {phase === "play"
+                ? t("test.progressPlay", { current: index + 1, total: queue.length })
+                : t("test.progressResult", { current: index + 1, total: queue.length })}
             </p>
           </div>
 
           <div className="study-panel">
             {phase === "play" && (
               <>
-                <h2>Your move</h2>
+                <h2>{t("test.yourMove")}</h2>
                 <p className="hint">
-                  {card.side_to_move === "b" ? "Black" : "White"} to move
-                  {card.move_number ? ` · move ${card.move_number}` : ""}. Drag a piece to answer.
+                  {t("test.sideToMove", {
+                    side: card.side_to_move === "b" ? t("common.black") : t("common.white"),
+                    movePart: card.move_number
+                      ? t("test.movePart", { move: card.move_number })
+                      : "",
+                  })}
                 </p>
                 <label className="field">
-                  Annotation (optional, saved with attempt)
+                  {t("test.annotation")}
                   <textarea
                     rows={2}
                     value={annotation}
@@ -306,27 +324,35 @@ export function ImproveStudyPage() {
                     disabled={busy}
                   />
                 </label>
-                {busy && <p className="hint">Evaluating…</p>}
+                {busy && <p className="hint">{t("test.evaluating")}</p>}
               </>
             )}
 
             {phase === "result" && result && (
               <>
-                <h2>Result</h2>
+                <h2>{t("test.result")}</h2>
                 <span className={`classify-pill classify-${result.classification.toLowerCase()}`}>
                   {result.classification.replaceAll("_", " ")}
                 </span>
                 <p className="card-lines">
-                  You played <code>{uciLineToSan(card.fen, [result.uci]) || result.uci}</code>
+                  {t("test.youPlayed")}{" "}
+                  <code>{uciLineToSan(card.fen, [result.uci]) || result.uci}</code>
                   {result.winpct_after_attempt != null && (
-                    <span> → {result.winpct_after_attempt.toFixed(0)}% win</span>
+                    <span>{t("test.winPct", { pct: result.winpct_after_attempt.toFixed(0) })}</span>
                   )}
                 </p>
                 <p className="hint">{resultHint(result.classification)}</p>
+                {result.classification !== "BEST" &&
+                  result.classification !== "EQUIVALENT" &&
+                  (() => {
+                    const why = motifWhy(displayTags(card.tags));
+                    if (!why) return null;
+                    return <p className="hint motif-why">{why}</p>;
+                  })()}
 
                 <div className="actions">
                   <button type="button" className="ghost" onClick={tryAgain}>
-                    Try again
+                    {t("test.tryAgain")}
                   </button>
                   {result.classification !== "BEST" && result.classification !== "EQUIVALENT" && (
                     <button
@@ -337,11 +363,11 @@ export function ImproveStudyPage() {
                         setBestStep(1);
                       }}
                     >
-                      Show best line
+                      {t("test.showBest")}
                     </button>
                   )}
                   <button type="button" onClick={goNext}>
-                    Next card
+                    {t("test.nextCard")}
                   </button>
                 </div>
 
@@ -349,8 +375,8 @@ export function ImproveStudyPage() {
                   <>
                     <p className="card-lines">
                       {result.classification === "BEST" || result.classification === "EQUIVALENT"
-                        ? "Winning line: "
-                        : "Best: "}
+                        ? t("test.winningLine")
+                        : t("test.bestLine")}
                       <code>
                         {uciLineToSan(card.fen, card.best_line.slice(0, bestStep)) ||
                           result.best_uci ||
@@ -359,11 +385,13 @@ export function ImproveStudyPage() {
                     </p>
                     {result.line_scores?.[bestStep - 1] && (
                       <p className="engine-score">
-                        Engine <strong>{formatEngineScore(result.line_scores[bestStep - 1])}</strong>
+                        {t("test.engine")}{" "}
+                        <strong>{formatEngineScore(result.line_scores[bestStep - 1])}</strong>
                         {result.line_scores[bestStep - 1].winpct != null && (
                           <span className="engine-score-win">
-                            {" "}
-                            · {result.line_scores[bestStep - 1].winpct!.toFixed(0)}% win
+                            {t("test.engineWin", {
+                              pct: result.line_scores[bestStep - 1].winpct!.toFixed(0),
+                            })}
                           </span>
                         )}
                       </p>
@@ -373,39 +401,41 @@ export function ImproveStudyPage() {
                         type="button"
                         className="ghost"
                         disabled={bestStep <= 1}
-                        aria-label="Back"
+                        aria-label={t("test.back")}
                         onClick={() => setBestStep((s) => Math.max(1, s - 1))}
                       >
-                        ← Back
+                        {t("test.back")}
                       </button>
                       <button
                         type="button"
                         className="ghost"
                         disabled={bestStep >= card.best_line.length}
-                        aria-label="Forward"
+                        aria-label={t("test.forward")}
                         onClick={() => setBestStep((s) => Math.min(card.best_line.length, s + 1))}
                       >
-                        Forward →
+                        {t("test.forward")}
                       </button>
                     </div>
                   </>
                 )}
 
                 {card.annotation_text && (
-                  <p className="hint">
-                    Note: {card.annotation_text}
-                  </p>
+                  <p className="hint">{t("test.note", { text: card.annotation_text })}</p>
                 )}
 
-                {card.tags.length > 0 && (
-                  <div className="tag-row">
-                    {card.tags.map((t) => (
-                      <span key={t} className="tag">
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                {(() => {
+                  const tags = displayTags(card.tags);
+                  if (!tags.length) return null;
+                  return (
+                    <div className="tag-row">
+                      {tags.map((tagName) => (
+                        <span key={tagName} className="tag">
+                          {formatTagLabel(tagName)}
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })()}
               </>
             )}
           </div>

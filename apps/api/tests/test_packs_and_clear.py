@@ -23,10 +23,12 @@ def test_morphy_pack_default_on_and_clear_is_personal_only():
     req = _request(sid)
 
     packs = list_packs(req)
-    morph = packs["data"][0]
-    assert morph["id"] == "morphy"
+    by_id = {p["id"]: p for p in packs["data"]}
+    assert "morphy" in by_id
+    morph = by_id["morphy"]
     assert morph["enabled"] is True
     assert morph["card_count"] > 0
+    assert "wc1921" in by_id
 
     before = list_cards(req)
     demo_n = sum(1 for c in before["data"] if c.source == "demo")
@@ -44,7 +46,7 @@ def test_morphy_pack_default_on_and_clear_is_personal_only():
     assert all(c.source == "demo" for c in after["data"])
     assert not any(c.id == created.id for c in after["data"])
 
-    patch_pack("morphy", PackPatchIn(enabled=False), req)
-    hidden = list_packs(req)["data"][0]
-    assert hidden["enabled"] is False
+    for pack_id in by_id:
+        patch_pack(pack_id, PackPatchIn(enabled=False), req)
+    assert all(not p["enabled"] for p in list_packs(req)["data"])
     assert list_cards(req)["data"] == []

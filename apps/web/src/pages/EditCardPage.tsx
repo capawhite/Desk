@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ChessBoard } from "../components/ChessBoard";
 import { getCard, patchCard } from "../lib/api";
+import { displayTags } from "../lib/cardTags";
 import { EDITABLE_SOURCES } from "../lib/cardSource";
 
 export function EditCardPage() {
@@ -30,7 +31,7 @@ export function EditCardPage() {
         setFen(c.fen);
         setPlayed(c.played_line.join(" "));
         setBest(c.best_line.join(" "));
-        setTags(c.tags.join(", "));
+        setTags(displayTags(c.tags).join(", "));
         setAnnotation(c.annotation_text ?? "");
         setSeverity(c.severity ?? "");
         setSource(c.source === "games" ? "auto" : c.source);

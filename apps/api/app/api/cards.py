@@ -169,6 +169,8 @@ def _matches(
     job_id: Optional[str],
     deck_id: Optional[str],
     source: Optional[str],
+    phase: Optional[str] = None,
+    ownership: Optional[str] = None,
 ) -> bool:
     if severity and card.severity != severity:
         return False
@@ -183,8 +185,18 @@ def _matches(
                 return False
         elif card.source != want:
             return False
-    if tag and tag not in json.loads(card.tags_json or "[]"):
+    tags = json.loads(card.tags_json or "[]")
+    if tag and tag not in tags:
         return False
+    if phase and phase not in tags:
+        return False
+    if ownership:
+        want_own = ownership.strip().lower()
+        curated = card.source == "demo"
+        if want_own == "mine" and curated:
+            return False
+        if want_own == "curated" and not curated:
+            return False
     return True
 
 
@@ -196,6 +208,8 @@ def list_cards(
     job_id: Optional[str] = None,
     deck_id: Optional[str] = None,
     source: Optional[str] = None,
+    phase: Optional[str] = None,
+    ownership: Optional[str] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=2000)] = 100,
 ):
@@ -210,6 +224,8 @@ def list_cards(
             job_id=job_id,
             deck_id=deck_id,
             source=source,
+            phase=phase,
+            ownership=ownership,
         )
     ]
     total = len(matched)

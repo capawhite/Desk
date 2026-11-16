@@ -47,6 +47,36 @@ export async function getMeta(): Promise<{
   return api("/v1/meta");
 }
 
+export type AuthMe = {
+  authenticated: boolean;
+  email: string | null;
+  user_id: string;
+};
+
+export function getAuthMe() {
+  return api<AuthMe>("/v1/auth/me");
+}
+
+export function registerAccount(email: string, password: string) {
+  return api<AuthMe>("/v1/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function loginAccount(email: string, password: string) {
+  return api<AuthMe>("/v1/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function logoutAccount() {
+  return api<AuthMe>("/v1/auth/logout", { method: "POST" });
+}
+
 export type AnalyzeJob = {
   id: string;
   status: string;
@@ -264,6 +294,8 @@ export function listCards(opts?: {
   job_id?: string;
   deck_id?: string;
   source?: string;
+  phase?: string;
+  ownership?: string;
   limit?: number;
   offset?: number;
 }) {
@@ -273,6 +305,8 @@ export function listCards(opts?: {
   if (opts?.job_id) qs.set("job_id", opts.job_id);
   if (opts?.deck_id) qs.set("deck_id", opts.deck_id);
   if (opts?.source) qs.set("source", opts.source);
+  if (opts?.phase) qs.set("phase", opts.phase);
+  if (opts?.ownership) qs.set("ownership", opts.ownership);
   const limit =
     typeof opts?.limit === "number" && Number.isFinite(opts.limit)
       ? Math.min(2000, Math.max(1, Math.floor(opts.limit)))

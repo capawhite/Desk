@@ -1,18 +1,24 @@
+import { BoardPromise } from "./BoardPromise";
+import { FinalInvite } from "./FinalInvite";
 import { HomeFooter } from "./Footer";
 import { Hero } from "./Hero";
+import { HowYouTrain } from "./HowYouTrain";
+import { IllescasCred } from "./IllescasCred";
 import { LibraryPreview } from "./LibraryPreview";
 import { PracticeBridge } from "./PracticeBridge";
 import { ReturningStrip } from "./ReturningStrip";
-import { ThreeWaysIn } from "./ThreeWaysIn";
 
 export function LandingPage() {
   return (
     <div className="page home-landing">
       <ReturningStrip />
       <Hero />
-      <ThreeWaysIn />
+      <LibraryPreview tease limit={4} showBrowseLink />
+      <BoardPromise />
+      <HowYouTrain />
       <PracticeBridge />
-      <LibraryPreview tease limit={4} />
+      <IllescasCred />
+      <FinalInvite />
       <HomeFooter />
     </div>
   );

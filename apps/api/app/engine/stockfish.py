@@ -1,17 +1,19 @@
-"""Thin Stockfish MultiPV wrapper with optional FEN cache."""
+"""Thin Stockfish MultiPV wrapper with optional FEN cache and a shared engine."""
 
 from __future__ import annotations
 
+import atexit
 import json
+import threading
+import time
 from dataclasses import asdict, dataclass
+from typing import Optional
 
 import chess
 import chess.engine
-from typing import Optional
-
 from sqlalchemy.orm import Session
 
-from app.config import ENGINE_MOVETIME_MS, ENGINE_MULTIPV, STOCKFISH_PATH
+from app.config import ENGINE_AVAILABLE_TTL_S, ENGINE_MOVETIME_MS, ENGINE_MULTIPV, STOCKFISH_PATH
 from app.models import FenCache
 
 
@@ -34,13 +36,67 @@ class FenAnalysis:
     from_cache: bool
 
 
-def engine_available() -> bool:
+_lock = threading.Lock()
+_engine: chess.engine.SimpleEngine | None = None
+# (monotonic timestamp, available) — avoids spawning Stockfish on every health/meta hit.
+_avail_cache: tuple[float, bool] | None = None
+
+
+def _quit_engine_unlocked() -> None:
+    global _engine
+    if _engine is None:
+        return
     try:
-        eng = chess.engine.SimpleEngine.popen_uci(STOCKFISH_PATH)
-        eng.quit()
-        return True
+        _engine.quit()
     except Exception:
-        return False
+        pass
+    _engine = None
+
+
+def _get_engine() -> chess.engine.SimpleEngine:
+    """Return a live shared engine. Caller must hold `_lock`."""
+    global _engine, _avail_cache
+    if _engine is not None:
+        return _engine
+    try:
+        _engine = chess.engine.SimpleEngine.popen_uci(STOCKFISH_PATH)
+    except Exception as exc:
+        _avail_cache = (time.monotonic(), False)
+        raise EngineError(f"Cannot start Stockfish at {STOCKFISH_PATH!r}: {exc}") from exc
+    _avail_cache = (time.monotonic(), True)
+    return _engine
+
+
+def shutdown_engine() -> None:
+    """Quit the shared engine (lifespan / atexit / tests)."""
+    with _lock:
+        _quit_engine_unlocked()
+
+
+atexit.register(shutdown_engine)
+
+
+def engine_available() -> bool:
+    global _avail_cache
+    now = time.monotonic()
+    with _lock:
+        if _engine is not None:
+            return True
+        if _avail_cache is not None and now - _avail_cache[0] < ENGINE_AVAILABLE_TTL_S:
+            return _avail_cache[1]
+        try:
+            _get_engine()
+            return True
+        except EngineError:
+            return False
+
+
+def clear_engine_available_cache() -> None:
+    """Test helper — drop TTL cache and shared engine."""
+    global _avail_cache
+    with _lock:
+        _avail_cache = None
+        _quit_engine_unlocked()
 
 
 def _fen_key(fen: str) -> str:
@@ -68,16 +124,16 @@ def analyze_fen(
             return FenAnalysis(fen=fen, lines=lines, from_cache=True)
 
     board = chess.Board(fen)
-    try:
-        eng = chess.engine.SimpleEngine.popen_uci(STOCKFISH_PATH)
-    except Exception as exc:
-        raise EngineError(f"Cannot start Stockfish at {STOCKFISH_PATH!r}: {exc}") from exc
-
-    try:
-        limit = chess.engine.Limit(time=mt / 1000.0)
-        info = eng.analyse(board, limit, multipv=mpv)
-    finally:
-        eng.quit()
+    limit = chess.engine.Limit(time=mt / 1000.0)
+    with _lock:
+        eng = _get_engine()
+        try:
+            info = eng.analyse(board, limit, multipv=mpv)
+        except Exception:
+            # Engine may be dead; recreate once.
+            _quit_engine_unlocked()
+            eng = _get_engine()
+            info = eng.analyse(board, limit, multipv=mpv)
 
     if isinstance(info, dict):
         infos = [info]

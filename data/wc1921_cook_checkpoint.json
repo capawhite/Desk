@@ -1,0 +1,394 @@
+{
+  "next_index": 14,
+  "games": [
+    {
+      "meta": {
+        "game_index": 0,
+        "event": "World Championship 12th",
+        "site": "Havana",
+        "white": "Capablanca, Jose Raul",
+        "black": "Lasker, Emanuel",
+        "result": "1/2-1/2",
+        "date": "1921.??.??"
+      },
+      "cooked": [],
+      "moments": []
+    },
+    {
+      "meta": {
+        "game_index": 1,
+        "event": "World Championship 12th",
+        "site": "Havana",
+        "white": "Lasker, Emanuel",
+        "black": "Capablanca, Jose Raul",
+        "result": "1/2-1/2",
+        "date": "1921.??.??"
+      },
+      "cooked": [],
+      "moments": []
+    },
+    {
+      "meta": {
+        "game_index": 2,
+        "event": "World Championship 12th",
+        "site": "Havana",
+        "white": "Capablanca, Jose Raul",
+        "black": "Lasker, Emanuel",
+        "result": "1/2-1/2",
+        "date": "1921.??.??"
+      },
+      "cooked": [],
+      "moments": []
+    },
+    {
+      "meta": {
+        "game_index": 3,
+        "event": "World Championship 12th",
+        "site": "Havana",
+        "white": "Lasker, Emanuel",
+        "black": "Capablanca, Jose Raul",
+        "result": "1/2-1/2",
+        "date": "1921.??.??"
+      },
+      "cooked": [],
+      "moments": []
+    },
+    {
+      "meta": {
+        "game_index": 4,
+        "event": "World Championship 12th",
+        "site": "Havana",
+        "white": "Capablanca, Jose Raul",
+        "black": "Lasker, Emanuel",
+        "result": "1-0",
+        "date": "1921.??.??"
+      },
+      "cooked": [],
+      "moments": [
+        {
+          "fen": "5k2/p4p2/1p6/5R1p/6n1/1P2P3/P7/3q1QK1 b - - 4 41",
+          "side_to_move": "b",
+          "ply": 81,
+          "move_number": 41,
+          "played_uci": "d1d2",
+          "best_line": [
+            "d1d7",
+            "f1f3",
+            "g4e3",
+            "f5e5",
+            "e3g4",
+            "f3a8",
+            "f8g7",
+            "e5g5",
+            "g7f6",
+            "g5d5",
+            "d7c7",
+            "a8d8"
+          ],
+          "played_line": [
+            "d1d2"
+          ],
+          "eval_before_cp": -95,
+          "eval_before_mate": null,
+          "eval_after_played_cp": null,
+          "eval_after_played_mate": -12,
+          "eval_after_best_cp": -95,
+          "eval_after_best_mate": null,
+          "winpct_before": 41.34315034157369,
+          "winpct_after_played": 0.5,
+          "winpct_after_best": 41.34315034157369,
+          "winpct_loss": 40.84315034157369,
+          "severity": "blunder",
+          "findability": 0.0,
+          "multipv_gap": 4.038593463132727,
+          "kind": "own",
+          "preferred_mode": "review",
+          "opponent_swing": 0.0,
+          "source": "detect"
+        },
+        {
+          "fen": "8/pQ2kp2/1p6/7R/3q4/1P2n3/P7/6K1 b - - 5 45",
+          "side_to_move": "b",
+          "ply": 89,
+          "move_number": 45,
+          "played_uci": "e7f8",
+          "best_line": [
+            "e7d6",
+            "b7f3",
+            "e3d5",
+            "g1h2",
+            "d5f4",
+            "h5h6",
+            "d6e5",
+            "h6h8",
+            "d4d2",
+            "h2g3",
+            "d2e1",
+            "g3h2"
+          ],
+          "played_line": [
+            "e7f8"
+          ],
+          "eval_before_cp": 0,
+          "eval_before_mate": null,
+          "eval_after_played_cp": -597,
+          "eval_after_played_mate": null,
+          "eval_after_best_cp": 0,
+          "eval_after_best_mate": null,
+          "winpct_before": 50.0,
+          "winpct_after_played": 9.99120879297157,
+          "winpct_after_best": 50.0,
+          "winpct_loss": 40.00879120702843,
+          "severity": "blunder",
+          "findability": 0.05,
+          "multipv_gap": 0.0,
+          "kind": "own",
+          "preferred_mode": "review",
+          "opponent_swing": 0.0,
+          "source": "detect"
+        },
+        {
+          "fen": "6k1/p2n1p1p/1p4p1/2p5/3Pr3/4P2q/PP3PRP/2RQ1K2 b - - 5 23",
+          "side_to_move": "b",
+          "ply": 45,
+          "move_number": 23,
+          "played_uci": "d7f6",
+          "best_line": [
+            "c5d4",
+            "c1c8",
+            "d7f8",
+            "c8d8",
+            "d4e3",
+            "d1d6",
+            "h3h6",
+            "f2e3",
+            "e4e3",
+            "g2e2",
+            "e3f3",
+            "e2f2"
+          ],
+          "played_line": [
+            "d7f6"
+          ],
+          "eval_before_cp": 0,
+          "eval_before_mate": null,
+          "eval_after_played_cp": -150,
+          "eval_after_played_mate": null,
+          "eval_after_best_cp": 0,
+          "eval_after_best_mate": null,
+          "winpct_before": 50.0,
+          "winpct_after_played": 36.532817385496536,
+          "winpct_after_best": 50.0,
+          "winpct_loss": 13.467182614503464,
+          "severity": "inaccuracy",
+          "findability": 0.35,
+          "multipv_gap": 10.254366098530575,
+          "kind": "own",
+          "preferred_mode": "review",
+          "opponent_swing": 0.0,
+          "source": "detect"
+        }
+      ]
+    },
+    {
+      "meta": {
+        "game_index": 5,
+        "event": "World Championship 12th",
+        "site": "Havana",
+        "white": "Lasker, Emanuel",
+        "black": "Capablanca, Jose Raul",
+        "result": "1/2-1/2",
+        "date": "1921.??.??"
+      },
+      "cooked": [],
+      "moments": []
+    },
+    {
+      "meta": {
+        "game_index": 6,
+        "event": "World Championship 12th",
+        "site": "Havana",
+        "white": "Capablanca, Jose Raul",
+        "black": "Lasker, Emanuel",
+        "result": "1/2-1/2",
+        "date": "1921.??.??"
+      },
+      "cooked": [],
+      "moments": []
+    },
+    {
+      "meta": {
+        "game_index": 7,
+        "event": "World Championship 12th",
+        "site": "Havana",
+        "white": "Lasker, Emanuel",
+        "black": "Capablanca, Jose Raul",
+        "result": "1/2-1/2",
+        "date": "1921.??.??"
+      },
+      "cooked": [],
+      "moments": []
+    },
+    {
+      "meta": {
+        "game_index": 8,
+        "event": "World Championship 12th",
+        "site": "Havana",
+        "white": "Capablanca, Jose Raul",
+        "black": "Lasker, Emanuel",
+        "result": "1/2-1/2",
+        "date": "1921.??.??"
+      },
+      "cooked": [],
+      "moments": []
+    },
+    {
+      "meta": {
+        "game_index": 9,
+        "event": "World Championship 12th",
+        "site": "Havana",
+        "white": "Lasker, Emanuel",
+        "black": "Capablanca, Jose Raul",
+        "result": "0-1",
+        "date": "1921.??.??"
+      },
+      "cooked": [],
+      "moments": []
+    },
+    {
+      "meta": {
+        "game_index": 10,
+        "event": "World Championship 12th",
+        "site": "Havana",
+        "white": "Capablanca, Jose Raul",
+        "black": "Lasker, Emanuel",
+        "result": "1-0",
+        "date": "1921.??.??"
+      },
+      "cooked": [
+        {
+          "fen": "5n2/1Q5p/1p1qppk1/8/r1BP3P/6P1/5P2/4R1K1 w - - 7 43",
+          "moves": [
+            "h4h5",
+            "g6h6",
+            "b7f7",
+            "a4c4",
+            "f7f6",
+            "f8g6",
+            "h5g6"
+          ],
+          "cp": 413,
+          "ply": 84,
+          "kind": "advantage"
+        }
+      ],
+      "moments": [
+        {
+          "fen": "5n2/1Q5p/1p1qppk1/8/r1BP3P/6P1/5P2/4R1K1 w - - 7 43",
+          "side_to_move": "w",
+          "ply": 84,
+          "move_number": 43,
+          "played_uci": "h4h5",
+          "best_line": [
+            "h4h5",
+            "g6h6",
+            "b7f7",
+            "a4c4",
+            "f7f6",
+            "f8g6",
+            "h5g6"
+          ],
+          "played_line": [],
+          "eval_before_cp": 413,
+          "eval_before_mate": null,
+          "eval_after_played_cp": 413,
+          "eval_after_played_mate": null,
+          "eval_after_best_cp": 413,
+          "eval_after_best_mate": null,
+          "winpct_before": 85.0,
+          "winpct_after_played": 85.0,
+          "winpct_after_best": 85.0,
+          "winpct_loss": 0.0,
+          "severity": "excellent",
+          "findability": 0.75,
+          "multipv_gap": 35.0,
+          "kind": "opportunity",
+          "preferred_mode": "review",
+          "opponent_swing": 30.0,
+          "source": "cook"
+        }
+      ]
+    },
+    {
+      "meta": {
+        "game_index": 11,
+        "event": "World Championship 12th",
+        "site": "Havana",
+        "white": "Lasker, Emanuel",
+        "black": "Capablanca, Jose Raul",
+        "result": "1/2-1/2",
+        "date": "1921.??.??"
+      },
+      "cooked": [],
+      "moments": [
+        {
+          "fen": "3qn1k1/pp3pb1/2npb2p/8/4P2p/5P2/PPP3PP/1R1QRBK1 w - - 2 20",
+          "side_to_move": "w",
+          "ply": 38,
+          "move_number": 20,
+          "played_uci": "c2c3",
+          "best_line": [
+            "d1d2",
+            "e6a2"
+          ],
+          "played_line": [
+            "c2c3"
+          ],
+          "eval_before_cp": -37,
+          "eval_before_mate": null,
+          "eval_after_played_cp": -166,
+          "eval_after_played_mate": null,
+          "eval_after_best_cp": -37,
+          "eval_after_best_mate": null,
+          "winpct_before": 46.599334214366536,
+          "winpct_after_played": 35.17797456776559,
+          "winpct_after_best": 46.599334214366536,
+          "winpct_loss": 11.421359646600948,
+          "severity": "inaccuracy",
+          "findability": 0.15,
+          "multipv_gap": 6.853700312897111,
+          "kind": "own",
+          "preferred_mode": "review",
+          "opponent_swing": 0.0,
+          "source": "detect"
+        }
+      ]
+    },
+    {
+      "meta": {
+        "game_index": 12,
+        "event": "World Championship 12th",
+        "site": "Havana",
+        "white": "Capablanca, Jose Raul",
+        "black": "Lasker, Emanuel",
+        "result": "1/2-1/2",
+        "date": "1921.??.??"
+      },
+      "cooked": [],
+      "moments": []
+    },
+    {
+      "meta": {
+        "game_index": 13,
+        "event": "World Championship 12th",
+        "site": "Havana",
+        "white": "Lasker, Emanuel",
+        "black": "Capablanca, Jose Raul",
+        "result": "0-1",
+        "date": "1921.??.??"
+      },
+      "cooked": [],
+      "moments": []
+    }
+  ]
+}

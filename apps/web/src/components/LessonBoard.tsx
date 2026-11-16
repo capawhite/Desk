@@ -32,6 +32,8 @@ type Props = {
   boardWidth?: number;
   /** Hide Play/Analyze while an exercise (or similar) owns the board. */
   showPlayAnalyze?: boolean;
+  /** Start in color-pick / play / analyze (e.g. card → Play page). */
+  initialMode?: LessonBoardMode;
   watchFooter?: ReactNode;
   watchDraggable?: boolean;
   watchIsDraggablePiece?: (args: { piece: string; sourceSquare: string }) => boolean;
@@ -39,7 +41,7 @@ type Props = {
   onModeChange?: (mode: LessonBoardMode) => void;
   /** Pause video / freeze article when leaving watch. */
   onFreeze?: () => void;
-  /** Resume video / article when returning to watch. */
+  /** Resume video / article when returning to watch (also Cancel/End when started off-watch). */
   onResume?: () => void;
   /** Save the current play/analyze board position as a flashcard. */
   onSavePosition?: (req: LessonSaveRequest) => void;
@@ -51,6 +53,7 @@ export function LessonBoard({
   orientation,
   boardWidth = 400,
   showPlayAnalyze = true,
+  initialMode = "watch",
   watchFooter,
   watchDraggable = false,
   watchIsDraggablePiece,
@@ -62,7 +65,7 @@ export function LessonBoard({
 }: Props) {
   const engine = useEngine();
   const playGen = useRef(0);
-  const [mode, setMode] = useState<LessonBoardMode>("watch");
+  const [mode, setMode] = useState<LessonBoardMode>(initialMode);
   const [play, setPlay] = useState<PlaySession | null>(null);
   const [engineThinking, setEngineThinking] = useState(false);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);

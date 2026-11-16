@@ -30,6 +30,7 @@ from app.pipeline.detect import (
     cooked_puzzle_to_moment,
     pick_top_moments,
 )
+from app.game_identity import game_id_from_headers
 from app.pipeline.ingest import PlayerGame, parse_pgn_for_player
 from app.pipeline.puzzle_cook import find_puzzles_in_game
 from app import store
@@ -37,21 +38,12 @@ from app.tagging import get_tagger
 
 
 def game_id_for(game: PlayerGame) -> str:
-    """Stable id for import dedup: GameId → Site URL → players/date/result → index."""
-    headers = game.headers or {}
-    gid = (headers.get("GameId") or "").strip()
-    if gid:
-        return gid
-    site = (headers.get("Site") or "").strip()
-    if site:
-        return site
-    white = (headers.get("White") or "").strip()
-    black = (headers.get("Black") or "").strip()
-    date = (headers.get("UTCDate") or headers.get("Date") or "").strip()
-    result = (headers.get("Result") or "").strip()
-    if white or black:
-        return f"{white}|{black}|{date}|{result}|{len(game.moves)}"
-    return f"g{game.index}"
+    """Stable id for import dedup: GameId → Link → unique Site URL → composite → index."""
+    return game_id_from_headers(
+        game.headers or {},
+        move_count=len(game.moves),
+        index=game.index,
+    )
 
 
 def _ensure_inbox(db, user_id: str = "local") -> Deck:
@@ -134,9 +126,11 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
 
         known_ids: Set[str] = set()
         known_keys: Set[Tuple[str, str, int]] = set()
+        known_positions: Set[Tuple[str, int]] = set()
         if session_id:
             known_ids = store.known_game_ids(session_id)
             known_keys = store.known_card_keys(session_id)
+            known_positions = store.known_moment_positions(session_id)
 
         already_skipped: List[dict] = []
         new_games: List[PlayerGame] = []
@@ -358,8 +352,10 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
                 if cards_created >= room:
                     capped = True
                     break
-                key = (gid, moment.fen, int(moment.ply or 0))
-                if key in known_keys:
+                ply = int(moment.ply or 0)
+                key = (gid, moment.fen, ply)
+                pos = (moment.fen, ply)
+                if key in known_keys or pos in known_positions:
                     continue
                 tags = tagger.tag(moment.fen, moment.best_line, moment)
                 card = _persist_card(
@@ -380,6 +376,7 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
                         capped = True
                         break
                 known_keys.add(key)
+                known_positions.add(pos)
                 known_ids.add(gid)
                 cards_created += 1
                 card_summaries.append(

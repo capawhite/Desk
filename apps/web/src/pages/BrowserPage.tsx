@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CardTile } from "../components/CardTile";
+import { useT, type MessageKey } from "../i18n";
 import { clearPersonalCards, deleteCard, getHealth, listCards, type Card } from "../lib/api";
+import { displayTags, formatTagLabel, isDisplayTag } from "../lib/cardTags";
 import {
   BROWSE_SOURCES,
   fromFilterValue,
@@ -17,29 +19,26 @@ const PHASES = ["opening", "middlegame", "endgame"] as const;
 const SEVERITIES = ["brilliant", "excellent", "good", "blunder", "mistake", "inaccuracy"] as const;
 const PHASE_ORDER = ["opening", "middlegame", "endgame"];
 const PAGE_SIZE = 96;
+const MOTIF_OTHER_KEY = "__other__";
 
-type SortKey = "source" | "deck" | "swing" | "move" | "phase";
+const KNOWN_TAG_KEYS: Record<string, MessageKey> = {
+  opening: "cards.tagOpening",
+  middlegame: "cards.tagMiddlegame",
+  endgame: "cards.tagEndgame",
+  defensiveMove: "cards.tagDefensive",
+  quietMove: "cards.tagQuiet",
+  queenEndgame: "cards.tagQueenEndgame",
+};
+
+type SortKey = "motif" | "source" | "deck" | "swing" | "move" | "phase";
 type Ownership = "" | "mine" | "curated";
 
 function phaseOf(card: Card): string {
   return PHASES.find((phase) => card.tags.includes(phase)) ?? "";
 }
 
-function labelTag(tag: string): string {
-  const known: Record<string, string> = {
-    opening: "Opening",
-    middlegame: "Middlegame",
-    endgame: "Endgame",
-    missed_win: "Missed win",
-    missed_mate: "Missed mate",
-    only_move_ish: "Only move",
-    defensiveMove: "Defensive",
-    quietMove: "Quiet",
-    queenEndgame: "Queen endgame",
-  };
-  if (known[tag]) return known[tag];
-  const spaced = tag.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2");
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+function primaryMotif(card: Card): string {
+  return displayTags(card.tags, 1)[0] ?? MOTIF_OTHER_KEY;
 }
 
 function rank(order: string[], value: string): number {
@@ -47,9 +46,10 @@ function rank(order: string[], value: string): number {
   return index === -1 ? order.length : index;
 }
 
-type SourceSection = { key: string; heading: string; cards: Card[] };
+type BrowseSection = { key: string; heading: string; cards: Card[] };
 
 export function BrowserPage() {
+  const t = useT();
   const [params] = useSearchParams();
   const jobFilter = params.get("job") ?? undefined;
   const deckFilter = params.get("deck") ?? undefined;
@@ -61,41 +61,51 @@ export function BrowserPage() {
   const [source, setSource] = useState("");
   const [from, setFrom] = useState("");
   const [ownership, setOwnership] = useState<Ownership>("");
-  const [sort, setSort] = useState<SortKey>("source");
+  const [sort, setSort] = useState<SortKey>("motif");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
 
+  function labelTag(tagName: string): string {
+    const key = KNOWN_TAG_KEYS[tagName];
+    return key ? t(key) : formatTagLabel(tagName);
+  }
+
   useEffect(() => {
     let cancelled = false;
     getHealth()
       .then((health) => {
         if (!cancelled && health.status !== "ok") {
-          setError("The study server is offline. Start it, then refresh this page.");
+          setError(t("cards.offline"));
         }
       })
       .catch(() => {
-        if (!cancelled) setError("The study server is offline. Start it, then refresh this page.");
+        if (!cancelled) setError(t("cards.offline"));
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
 
   const fetchPage = useCallback(
     async (offset: number, append: boolean) => {
       const res = await listCards({
         job_id: jobFilter,
         deck_id: deckFilter,
+        severity: severity || undefined,
+        tag: tag || undefined,
+        source: source || undefined,
+        phase: phase || undefined,
+        ownership: ownership || undefined,
         limit: PAGE_SIZE,
         offset,
       });
       setCards((prev) => (append ? [...prev, ...res.data] : res.data));
       setTotal(typeof res.total === "number" ? res.total : res.count);
     },
-    [jobFilter, deckFilter],
+    [jobFilter, deckFilter, severity, tag, source, phase, ownership],
   );
 
   useEffect(() => {
@@ -129,9 +139,7 @@ export function BrowserPage() {
 
   async function onClearPersonal() {
     if (busy) return;
-    const ok = window.confirm(
-      "Clear all of your personal flashcards? Enabled curated packs stay available. This cannot be undone.",
-    );
+    const ok = window.confirm(`${t("cards.confirmClear")}\n\n${t("account.savePromptClear")}`);
     if (!ok) return;
     setBusy(true);
     setError(null);
@@ -158,34 +166,28 @@ export function BrowserPage() {
     const tags = new Set<string>();
     for (const card of cards) {
       for (const item of card.tags) {
-        if (!PHASES.includes(item as (typeof PHASES)[number]) && !SEVERITIES.includes(item as (typeof SEVERITIES)[number])) {
-          if (item.startsWith("lesson:")) continue;
-          tags.add(item);
-        }
+        if (isDisplayTag(item)) tags.add(item);
       }
     }
     return [...tags].sort((a, b) => labelTag(a).localeCompare(labelTag(b)));
-  }, [cards]);
+    // labelTag depends on locale via t; re-sort when t identity changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cards, t]);
 
+  // Server already applies severity/tag/source/phase/ownership; keep only from + sort client-side.
   const visible = useMemo(() => {
-    const filtered = cards.filter((card) => {
-      if (ownership === "mine" && isCuratedSource(card.source)) return false;
-      if (ownership === "curated" && !isCuratedSource(card.source)) return false;
-      if (source) {
-        if (source === "auto") {
-          if (card.source !== "auto" && card.source !== "games") return false;
-        } else if (card.source !== source) {
-          return false;
-        }
-      }
-      if (from && fromFilterValue(card) !== from) return false;
-      if (phase && phaseOf(card) !== phase) return false;
-      if (severity && card.severity !== severity) return false;
-      if (tag && !card.tags.includes(tag)) return false;
-      return true;
-    });
+    const filtered = from ? cards.filter((card) => fromFilterValue(card) === from) : cards;
     const indexed = filtered.map((card, index) => ({ card, index }));
     indexed.sort((a, b) => {
+      if (sort === "motif") {
+        const ma = primaryMotif(a.card);
+        const mb = primaryMotif(b.card);
+        const aOther = ma === MOTIF_OTHER_KEY;
+        const bOther = mb === MOTIF_OTHER_KEY;
+        if (aOther !== bOther) return aOther ? 1 : -1;
+        if (ma !== mb) return ma.localeCompare(mb);
+        return a.index - b.index;
+      }
       if (sort === "source") {
         const ha = sourceGroupHeading(a.card);
         const hb = sourceGroupHeading(b.card);
@@ -202,12 +204,23 @@ export function BrowserPage() {
       return a.index - b.index;
     });
     return indexed.map((item) => item.card);
-  }, [cards, phase, severity, tag, sort, source, ownership, from]);
+  }, [cards, sort, from]);
 
-  const sections = useMemo((): SourceSection[] | null => {
-    if (sort !== "source") return null;
-    const map = new Map<string, SourceSection>();
+  const sections = useMemo((): BrowseSection[] | null => {
+    if (sort !== "motif" && sort !== "source") return null;
+    const map = new Map<string, BrowseSection>();
     for (const card of visible) {
+      if (sort === "motif") {
+        const key = primaryMotif(card);
+        let section = map.get(key);
+        if (!section) {
+          const heading = key === MOTIF_OTHER_KEY ? t("cards.motifOther") : labelTag(key);
+          section = { key, heading, cards: [] };
+          map.set(key, section);
+        }
+        section.cards.push(card);
+        continue;
+      }
       const key = sourceGroupKey(card);
       let section = map.get(key);
       if (!section) {
@@ -216,15 +229,28 @@ export function BrowserPage() {
       }
       section.cards.push(card);
     }
-    return [...map.values()];
-  }, [visible, sort]);
+    const list = [...map.values()];
+    if (sort === "motif") {
+      list.sort((a, b) => {
+        const aOther = a.key === MOTIF_OTHER_KEY;
+        const bOther = b.key === MOTIF_OTHER_KEY;
+        if (aOther !== bOther) return aOther ? 1 : -1;
+        const byCount = b.cards.length - a.cards.length;
+        if (byCount !== 0) return byCount;
+        return a.heading.localeCompare(b.heading);
+      });
+    }
+    return list;
+    // labelTag / t used for motif headings
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, sort, t]);
 
   async function onDelete(id: string) {
-    if (!window.confirm("Delete this card?")) return;
+    if (!window.confirm(t("cards.confirmDelete"))) return;
     try {
       await deleteCard(id);
       setCards((prev) => prev.filter((c) => c.id !== id));
-      setTotal((t) => Math.max(0, t - 1));
+      setTotal((n) => Math.max(0, n - 1));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -239,11 +265,11 @@ export function BrowserPage() {
     const curated = isCuratedSource(c.source);
     return (
       <>
-        <Link to={`/cards/view/${c.id}`}>Open</Link>
-        <Link to={`/cards/edit/${c.id}`}>Edit</Link>
+        <Link to={`/cards/view/${c.id}`}>{t("cards.open")}</Link>
+        <Link to={`/cards/edit/${c.id}`}>{t("cards.edit")}</Link>
         {!curated && (
           <button type="button" onClick={() => onDelete(c.id)}>
-            Delete
+            {t("cards.delete")}
           </button>
         )}
       </>
@@ -256,42 +282,46 @@ export function BrowserPage() {
     <div className="page browse-page">
       <header className="topbar browse-head">
         <div>
-          <p className="brand">Cards</p>
-          <h1>Your cards</h1>
+          <p className="brand">{t("cards.brand")}</p>
+          <h1>{t("cards.title")}</h1>
           <p className="lede">
-            <strong>Yours</strong> are personal (imports, lessons, play).{" "}
-            <strong>Curated</strong> packs are system-wide — manage them separately, without owning
-            them.
+            {t("cards.leadBefore")}
+            <strong>{t("cards.leadYours")}</strong>
+            {t("cards.leadMid")}
+            <strong>{t("cards.leadCurated")}</strong>
+            {t("cards.leadAfter")}
           </p>
         </div>
         <div className="actions browse-library-actions">
           <Link className="home-cta" to="/cards/packs">
-            Manage packs
+            {t("cards.managePacks")}
           </Link>
           <button type="button" className="ghost" disabled={busy} onClick={() => void onClearPersonal()}>
-            Clear my cards
+            {t("cards.clearMine")}
           </button>
         </div>
         <p className="home-tertiary-links browse-more-links">
-          <Link to="/cards/create">Create card</Link>
+          <Link to="/cards/create">{t("cards.createCard")}</Link>
           <span aria-hidden="true"> · </span>
-          <Link to="/cards/stats">Stats</Link>
+          <Link to="/cards/stats">{t("cards.stats")}</Link>
+          <span aria-hidden="true"> · </span>
+          <Link to="/account">{t("account.savePrompt")}</Link>
         </p>
       </header>
 
       <div className="filter-row browse-filters">
         <label className="field inline">
-          Whose
+          {t("cards.whose")}
           <select value={ownership} onChange={(e) => setOwnership(e.target.value as Ownership)}>
-            <option value="">All</option>
-            <option value="mine">Yours</option>
-            <option value="curated">Curated</option>
+            <option value="">{t("common.all")}</option>
+            <option value="mine">{t("cards.yours")}</option>
+            <option value="curated">{t("cards.curated")}</option>
           </select>
         </label>
         <label className="field inline">
-          Source
+          {t("cards.source")}
           <select value={source} onChange={(e) => setSource(e.target.value)}>
-            <option value="">All</option>
+            <option value="">{t("common.all")}</option>
             {BROWSE_SOURCES.map((item) => (
               <option key={item.value} value={item.value}>
                 {item.label}
@@ -300,9 +330,9 @@ export function BrowserPage() {
           </select>
         </label>
         <label className="field inline">
-          From
+          {t("cards.from")}
           <select value={from} onChange={(e) => setFrom(e.target.value)}>
-            <option value="">All</option>
+            <option value="">{t("common.all")}</option>
             {fromOptions.map((item) => (
               <option key={item} value={item}>
                 {item}
@@ -311,9 +341,9 @@ export function BrowserPage() {
           </select>
         </label>
         <label className="field inline">
-          Phase
+          {t("cards.phase")}
           <select value={phase} onChange={(e) => setPhase(e.target.value)}>
-            <option value="">All</option>
+            <option value="">{t("common.all")}</option>
             {PHASES.map((item) => (
               <option key={item} value={item}>
                 {labelTag(item)}
@@ -322,9 +352,9 @@ export function BrowserPage() {
           </select>
         </label>
         <label className="field inline">
-          Tag
+          {t("cards.tag")}
           <select value={tag} onChange={(e) => setTag(e.target.value)}>
-            <option value="">All</option>
+            <option value="">{t("common.all")}</option>
             {tacticTags.map((item) => (
               <option key={item} value={item}>
                 {labelTag(item)}
@@ -333,9 +363,9 @@ export function BrowserPage() {
           </select>
         </label>
         <label className="field inline">
-          Severity
+          {t("cards.severity")}
           <select value={severity} onChange={(e) => setSeverity(e.target.value)}>
-            <option value="">All</option>
+            <option value="">{t("common.all")}</option>
             {SEVERITIES.map((item) => (
               <option key={item} value={item}>
                 {labelTag(item)}
@@ -344,28 +374,29 @@ export function BrowserPage() {
           </select>
         </label>
         <label className="field inline">
-          Sort
+          {t("cards.sort")}
           <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-            <option value="source">By source</option>
-            <option value="deck">Deck order</option>
-            <option value="swing">Biggest swing</option>
-            <option value="move">Move number</option>
-            <option value="phase">Phase</option>
+            <option value="motif">{t("cards.sortMotif")}</option>
+            <option value="source">{t("cards.sortSource")}</option>
+            <option value="deck">{t("cards.sortDeck")}</option>
+            <option value="swing">{t("cards.sortSwing")}</option>
+            <option value="move">{t("cards.sortMove")}</option>
+            <option value="phase">{t("cards.sortPhase")}</option>
           </select>
         </label>
         {!loading && (
           <span className="hint filter-count">
-            {visible.length} shown
-            {total > 0 ? ` · ${total} total` : ""}
+            {t("cards.shown", { count: visible.length })}
+            {total > 0 ? t("cards.total", { total }) : ""}
           </span>
         )}
-        {jobFilter && <span className="hint">Filtered to job {jobFilter}</span>}
-        {deckFilter && <span className="hint">Filtered to deck {deckFilter}</span>}
+        {jobFilter && <span className="hint">{t("cards.filteredJob", { id: jobFilter })}</span>}
+        {deckFilter && <span className="hint">{t("cards.filteredDeck", { id: deckFilter })}</span>}
       </div>
 
       {error && <p className="error">{error}</p>}
-      {loading && <p className="hint">Loading…</p>}
-      {!loading && visible.length === 0 && <p className="hint">No cards match these filters.</p>}
+      {loading && <p className="hint">{t("common.loading")}</p>}
+      {!loading && visible.length === 0 && <p className="hint">{t("cards.empty")}</p>}
 
       {sections
         ? sections.map((section) => (
@@ -392,7 +423,9 @@ export function BrowserPage() {
       {!loading && canLoadMore && (
         <div className="browse-load-more">
           <button type="button" className="home-cta" disabled={loadingMore} onClick={() => void loadMore()}>
-            {loadingMore ? "Loading…" : `Load more (${cards.length} of ${total})`}
+            {loadingMore
+              ? t("common.loading")
+              : t("cards.loadMore", { loaded: cards.length, total })}
           </button>
         </div>
       )}
