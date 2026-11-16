@@ -105,6 +105,8 @@ if (_DIST / "assets").is_dir():
 # Vite copies web/public/* into dist/; serve lesson media + Stockfish wasm (not under /assets).
 if (_DIST / "videos").is_dir():
     app.mount("/videos", StaticFiles(directory=_DIST / "videos"), name="videos")
+if (_DIST / "images").is_dir():
+    app.mount("/images", StaticFiles(directory=_DIST / "images"), name="images")
 if (_DIST / "engine").is_dir():
     app.mount("/engine", StaticFiles(directory=_DIST / "engine"), name="engine")
 
