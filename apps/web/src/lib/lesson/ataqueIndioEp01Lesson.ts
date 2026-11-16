@@ -5,7 +5,7 @@ export const ATAQUE_INDIO_EP01_LESSON: Lesson = {
   id: "series-ataque-indio-de-rey-ep01",
   title: "Ataque Indio de Rey — Episode 1",
   description: "Board follows timed FEN snapshots from the on-screen digital board (variations OK). Offline OCR draft — review recommended.",
-  videoUrl: "/videos/ataque_indio_de_rey_ep01.mp4",
+  videoUrl: "https://pub-e222e8bd3d1048f4afba26313646b102.r2.dev/ataque_indio_de_rey_ep01.mp4",
   durationHintSec: 2264,
   syncDelaySec: 2,
   initialFen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
