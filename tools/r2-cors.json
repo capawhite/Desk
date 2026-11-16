@@ -1,0 +1,17 @@
+{
+  "rules": [
+    {
+      "allowed": {
+        "origins": [
+          "https://game-review-cards.onrender.com",
+          "http://127.0.0.1:5174",
+          "http://localhost:5174"
+        ],
+        "methods": ["GET", "HEAD"],
+        "headers": ["Range", "Content-Type"]
+      },
+      "exposeHeaders": ["Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Content-Type"],
+      "maxAgeSeconds": 3600
+    }
+  ]
+}

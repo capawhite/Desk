@@ -69,12 +69,16 @@ export const LessonVideo = forwardRef<LessonVideoHandle, Props>(function LessonV
     },
   }));
 
-  // Probe once whether the asset exists (404 → synthetic only).
+  // Local/same-origin assets: HEAD probe (404 → synthetic scrubber).
+  // Cross-origin CDN URLs skip fetch — browsers block HEAD without bucket CORS,
+  // and a failed probe must not tear down a working <video>.
   useEffect(() => {
     let cancelled = false;
     setFileMissing(false);
     setMediaReady(false);
     setStreamError(null);
+    const absolute = /^https?:\/\//i.test(src);
+    if (absolute) return;
     fetch(src, { method: "HEAD" })
       .then((res) => {
         if (cancelled) return;
