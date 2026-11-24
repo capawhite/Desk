@@ -740,26 +740,26 @@ export function SolvePage() {
             shake={boardShake}
           />
           {exhausted && !offBook && (
-            <p className="solve-toast" role="status">
+            <p className="solve-banner" role="status">
               {sequenceMode
                 ? "Set done — next lesson unlocking on Desk…"
                 : "You've seen every puzzle in this set."}
             </p>
           )}
           {!exhausted && puzzleEnded && canAdvance && (
-            <p className="solve-toast" role="status">
+            <p className="solve-banner" role="status">
               Line finished — press <strong>Next</strong>
             </p>
           )}
           {!exhausted && puzzleEnded && !canAdvance && (
-            <p className="solve-toast" role="status">
+            <p className="solve-banner" role="status">
               {sequenceMode
                 ? "Last puzzle done — finish the set to unlock the next lesson."
                 : "All puzzles in this set completed."}
             </p>
           )}
           {offBook && !puzzleEnded && (
-            <p className="solve-toast solve-toast-top" role="status">
+            <p className="solve-banner solve-banner-off-book" role="status">
               Off the main line
             </p>
           )}

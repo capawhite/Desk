@@ -164,37 +164,33 @@ h1 {
 }
 
 .board-stage {
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
   width: fit-content;
   max-width: 100%;
 }
 
-.solve-toast {
-  position: absolute;
-  left: 50%;
-  bottom: 0.7rem;
-  z-index: 6;
-  transform: translateX(-50%);
+/* Status under the board — never overlaid on pieces. */
+.solve-banner {
   margin: 0;
-  padding: 0.45rem 0.85rem;
-  border-radius: 999px;
+  max-width: 100%;
+  padding: 0.4rem 0.75rem;
+  border-radius: 8px;
   border: 1px solid var(--line);
   background: var(--card);
   color: var(--ink);
   font-size: 0.92rem;
   font-weight: 600;
-  box-shadow: 0 8px 24px rgba(44, 42, 38, 0.18);
-  pointer-events: none;
-  white-space: nowrap;
+  text-align: center;
+  line-height: 1.35;
 }
 
-.solve-toast-top {
-  bottom: auto;
-  top: 0.65rem;
+.solve-banner-off-book {
   font-weight: 500;
   border-color: rgba(212, 168, 92, 0.45);
   background: var(--accent-soft);
-  color: var(--ink);
 }
 
 .board-frame {
@@ -651,14 +647,13 @@ html.ink-embed body {
   color: var(--ink);
 }
 
-.app-ink .solve-toast {
+.app-ink .solve-banner {
   background: #1a212b;
   border-color: rgba(212, 168, 92, 0.45);
   color: var(--ink);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 }
 
-.app-ink .solve-toast-top {
+.app-ink .solve-banner-off-book {
   background: rgba(26, 33, 43, 0.94);
   border-color: rgba(212, 168, 92, 0.5);
 }
