@@ -8,6 +8,7 @@ from app.engine.stockfish import FenAnalysis, PvLine
 from app.pipeline.detect import (
     KeyMoment,
     build_moment,
+    build_opportunity_moment,
     cooked_puzzle_to_moment,
     pick_top_moments,
 )
@@ -89,6 +90,82 @@ def test_tiny_pgn_fixture_own_error_and_cook_moment():
         assert "cook" not in tags
         if m.source == "cook":
             assert "after_opponent_error" in tags
+
+
+def test_import_loop_collects_opportunity_with_detect_and_cook():
+    """Mirror analyze_job: own error + missed punishment + cook → pick_top keeps opportunity."""
+    # Our STM after opp hung e5; we played a soft move instead of taking.
+    fen_our = "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 1 3"
+    fen_opp = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2"
+    board_our = chess.Board(fen_our)
+
+    before_opp = _analysis(
+        fen_opp,
+        [PvLine(rank=1, uci=["b8c6"], score_cp=0, score_mate=None)],
+    )
+    our_stm = _analysis(
+        fen_our,
+        [
+            PvLine(rank=1, uci=["f3e5"], score_cp=400, score_mate=None),
+            PvLine(rank=2, uci=["d2d3"], score_cp=0, score_mate=None),
+        ],
+    )
+    after_ours = _analysis(
+        "after_ours",
+        [PvLine(rank=1, uci=["e5e4"], score_cp=200, score_mate=None)],
+    )
+
+    moments: list[KeyMoment] = []
+    opportunity = build_opportunity_moment(
+        board_our,
+        our_stm,
+        before_opp,
+        opp_ply=3,
+        our_played=chess.Move.from_uci("d2d3"),
+        after_our_played=after_ours,
+    )
+    assert opportunity is not None
+    moments.append(opportunity)
+
+    # Separate earlier own blunder (detect path).
+    fen_early = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1"
+    own = build_moment(
+        chess.Board(fen_early),
+        _analysis(
+            fen_early,
+            [
+                PvLine(rank=1, uci=["d2d4"], score_cp=40, score_mate=None),
+                PvLine(rank=2, uci=["e2e4"], score_cp=10, score_mate=None),
+            ],
+        ),
+        _analysis(
+            "after_own",
+            [PvLine(rank=1, uci=["e7e5"], score_cp=250, score_mate=None)],
+        ),
+        chess.Move.from_uci("e2e4"),
+        ply=0,
+        min_findability=0.0,
+    )
+    assert own is not None
+    moments.append(own)
+
+    cook = cooked_puzzle_to_moment(
+        CookedPuzzle(
+            fen=fen_our,
+            moves=("f3e5", "b8c6", "e5c6"),
+            cp=350,
+            ply=4,
+            kind="advantage",
+        ),
+        player_color=chess.WHITE,
+    )
+    assert cook is not None
+    moments.append(cook)
+
+    picked = pick_top_moments(moments, cap=3)
+    assert any(m.kind == "opportunity" for m in picked)
+    assert any(m.source == "cook" for m in picked)
+    assert any(m.source == "detect" and m.kind != "opportunity" for m in picked)
 
 
 def test_cooked_puzzle_to_moment_rejects_wrong_side():

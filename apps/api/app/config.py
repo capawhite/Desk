@@ -31,8 +31,9 @@ COOKIE_SECURE = os.getenv("COOKIE_SECURE", "").lower() in ("1", "true", "yes") o
 MIN_CARD_SEVERITY = os.getenv("MIN_CARD_SEVERITY", "mistake")  # inaccuracy|mistake|blunder
 MIN_WINPCT_BEFORE = float(os.getenv("MIN_WINPCT_BEFORE", "10"))
 MAX_WINPCT_AFTER_PLAYED = float(os.getenv("MAX_WINPCT_AFTER_PLAYED", "90"))
-# Raised so soft hanging-piece "mistakes" without a clear only-move are dropped.
-MIN_FINDABILITY = float(os.getenv("MIN_FINDABILITY", "0.22"))
+# Soft hanging-piece "mistakes" without a clear only-move are still dropped;
+# 0.15 recovers clearer mistakes that scored just under the old 0.22 bar.
+MIN_FINDABILITY = float(os.getenv("MIN_FINDABILITY", "0.15"))
 EQUIVALENT_WINPCT_DELTA = float(os.getenv("EQUIVALENT_WINPCT_DELTA", "3"))
 
 # Article-lesson voice (OpenAI TTS). Empty key → /v1/tts returns 503; UI falls back to browser speech.

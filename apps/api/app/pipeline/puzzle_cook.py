@@ -25,7 +25,7 @@ UNIQUE_WIN_CHANCES_GAP = 0.35
 # Lichess swing trigger: 0.6. Kept for parity when PGN evals spike.
 SWING_WIN_CHANCES = 0.6
 # Blunder trigger: mover lost this much win_chances vs their best (deep-SF friendly).
-BLUNDER_WIN_CHANCES = 0.28
+BLUNDER_WIN_CHANCES = 0.20
 # Must be clearly winning to start / continue an advantage cook.
 MIN_ADVANTAGE_CP = 180
 # Already crushing before the opponent's blunder — not a puzzle start.
@@ -35,8 +35,8 @@ MATE_SOON = 15
 # Lichess skips any material lead (`diff > 0`). Morphy is often +pawn in the
 # middle of a combination — skip only when up a full minor or more.
 UP_MATERIAL_THRESHOLD = 2
-# Abort mild non-mate advantages below this cp when not down material (Lichess ~400).
-MILD_ADVANTAGE_ABORT_CP = 400
+# Abort mild non-mate advantages below this cp when not down material (was 400).
+MILD_ADVANTAGE_ABORT_CP = 300
 
 # Lichess win_chances multiplier (lila#11148).
 _LICHESS_K = -0.00368208

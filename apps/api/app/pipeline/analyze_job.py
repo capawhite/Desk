@@ -27,6 +27,7 @@ from app.models import Card, Deck, Job
 from app.pipeline.detect import (
     KeyMoment,
     build_moment,
+    build_opportunity_moment,
     cooked_puzzle_to_moment,
     pick_top_moments,
 )
@@ -292,6 +293,19 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
                     )
                     if moment:
                         moments_by_game[gidx].append(moment)
+                    # Missed punishment after opponent's swing (≥ mistake-band).
+                    if ply > 0:
+                        opportunity = build_opportunity_moment(
+                            board_before,
+                            before,
+                            analyses[ply - 1],
+                            opp_ply=ply - 1,
+                            our_played=played,
+                            after_our_played=after_played,
+                            min_before=MIN_WINPCT_BEFORE,
+                        )
+                        if opportunity:
+                            moments_by_game[gidx].append(opportunity)
 
                 # Cook-vetted positives only (Lichess-style unique tactics).
                 def _analyze(fen: str):
