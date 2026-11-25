@@ -30,7 +30,7 @@ RUN apt-get update \
     && SF_BIN="$(find /tmp/stockfish-extract -type f -name "${STOCKFISH_ASSET}" | head -n 1)" \
     && test -n "$SF_BIN" \
     && install -m 755 "$SF_BIN" /usr/local/bin/stockfish \
-    && /usr/local/bin/stockfish <<<'quit' >/dev/null \
+    && printf 'quit\n' | /usr/local/bin/stockfish >/dev/null \
     && rm -rf /tmp/stockfish.tar /tmp/stockfish-extract /var/lib/apt/lists/*
 WORKDIR /app
 COPY apps/api/requirements.txt apps/api/requirements.txt
