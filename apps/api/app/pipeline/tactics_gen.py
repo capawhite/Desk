@@ -148,9 +148,57 @@ class _PositionList:
         has_best = self._evaluate_best(depth)
         if self.player_turn:
             self._evaluate_legals(depth)
+            # engine.play can disagree with exhaustive legal ranking (esp. weak/apt SF).
+            # Always follow the legal-best move; otherwise we publish hanging-piece junk.
+            self._align_best_to_legals(depth)
         if has_best and not self.ambiguous() and not self._game_over():
             assert self.next_position is not None
             self.next_position.generate(depth)
+
+    def _align_best_to_legals(self, depth: int) -> None:
+        """If play() picked a worse move than legal analysis, retarget the line."""
+        if not self.analysed_legals or self.best_move is None:
+            return
+        top = self.analysed_legals[0]
+        if top.move == self.best_move:
+            return
+        # Opp-relative CP: lower is better for us. Large gap → play() was wrong.
+        play_idx = next(
+            (i for i, a in enumerate(self.analysed_legals) if a.move == self.best_move),
+            None,
+        )
+        top_cp = top.evaluation.score()
+        if top_cp is None:
+            # Mate / unusual — trust legal ranking.
+            self._retarget_best(top.move, depth)
+            return
+        if play_idx is None:
+            self._retarget_best(top.move, depth)
+            return
+        play_cp = self.analysed_legals[play_idx].evaluation.score()
+        if play_cp is None or (play_cp - top_cp) > 80:
+            self._retarget_best(top.move, depth)
+
+    def _retarget_best(self, move: chess.Move, depth: int) -> None:
+        self.best_move = move
+        # Re-score from solver STM via play on a board that only has this move choice:
+        # use negated opp-relative CP when available.
+        opp = next(a for a in self.analysed_legals if a.move == move).evaluation
+        if opp.score() is not None:
+            self.evaluation = chess.engine.Cp(-(opp.score() or 0))
+        elif opp.mate() is not None:
+            mate = opp.mate() or 0
+            # Mate for opp against us → negative for us; mate against opp → positive.
+            self.evaluation = chess.engine.Mate(-mate if mate else 0)
+        nxt = self.position.copy(stack=False)
+        nxt.push(move)
+        self.next_position = _PositionList(
+            nxt,
+            self.play,
+            self.analyse,
+            player_turn=not self.player_turn,
+            strict=self.strict,
+        )
 
     def _evaluate_best(self, depth: int) -> bool:
         move, score = self.play(self.position, depth)
@@ -259,6 +307,67 @@ def _default_analyse(board: chess.Board, depth: int) -> chess.engine.Score:
     return sf.analyse_depth_relative(board, depth)
 
 
+def _solution_is_sound(
+    fen: str,
+    moves: list[str],
+    analyse: AnalyzeScoreFn,
+    depth: int,
+) -> bool:
+    """Reject lines where the first move is not actually winning (e.g. hanging piece).
+
+    After the solver's first move, the opponent-to-move eval must show they are
+    clearly worse. Also reject lines that skip an obvious free bishop+ capture.
+    """
+    if not moves:
+        return False
+    try:
+        board = chess.Board(fen)
+        first = chess.Move.from_uci(moves[0])
+    except ValueError:
+        return False
+    if first not in board.legal_moves:
+        return False
+    board.push(first)
+    opp = analyse(board, depth)
+    opp_cp, opp_mate = opp.score(), opp.mate()
+    # Relative to opponent STM: they should be suffering (negative CP or being mated).
+    if opp_mate is not None:
+        if opp_mate > 0:
+            return False
+    elif opp_cp is None or opp_cp > -150:
+        return False
+
+    if len(moves) < 2:
+        return True
+    try:
+        reply = chess.Move.from_uci(moves[1])
+    except ValueError:
+        return False
+    if reply not in board.legal_moves:
+        return False
+
+    # Line declined a free bishop/rook/queen that refutes the "tactic".
+    hanging_takes = [
+        mv
+        for mv in board.legal_moves
+        if board.is_capture(mv)
+        and board.piece_type_at(mv.to_square) is not None
+        and (board.piece_type_at(mv.to_square) or 0) >= chess.BISHOP
+    ]
+    if hanging_takes and reply not in hanging_takes:
+        for mv in hanging_takes:
+            probe = board.copy(stack=False)
+            probe.push(mv)
+            sc = analyse(probe, depth)
+            sc_cp = sc.score()
+            # solver STM after being taken: strongly negative ⇒ capture was correct
+            if sc_cp is not None and sc_cp <= -150:
+                return False
+            if sc.mate() is not None and (sc.mate() or 0) < 0:
+                return False
+    return True
+
+
 def try_build_tactic(
     board_before: chess.Board,
     blunder: chess.Move,
@@ -296,6 +405,8 @@ def try_build_tactic(
             ok = True
             min_moves = 1
     if not ok or len(moves) < min_moves:
+        return None
+    if not _solution_is_sound(after.fen(), moves, analyse, depth):
         return None
     return Tactic(
         fen=after.fen(),

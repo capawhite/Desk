@@ -39,9 +39,9 @@ EQUIVALENT_WINPCT_DELTA = float(os.getenv("EQUIVALENT_WINPCT_DELTA", "3"))
 TACTICS_DEPTH = int(os.getenv("TACTICS_DEPTH", "8"))
 # false = Desk gap-based only-move (needed for Morphy/master games); true = vitogit exact.
 TACTICS_STRICT = os.getenv("TACTICS_STRICT", "false").lower() in ("1", "true", "yes")
-# Investigate swing thresholds (vitogit defaults 200 / 110). Lower → more candidates.
-TACTICS_WIN_CP = int(os.getenv("TACTICS_WIN_CP", "100"))
-TACTICS_EVEN_CP = int(os.getenv("TACTICS_EVEN_CP", "180"))
+# Investigate swing thresholds (vitogit defaults 200 / 110). Soft floor caused junk cards.
+TACTICS_WIN_CP = int(os.getenv("TACTICS_WIN_CP", "180"))
+TACTICS_EVEN_CP = int(os.getenv("TACTICS_EVEN_CP", "120"))
 
 # Article-lesson voice (OpenAI TTS). Empty key → /v1/tts returns 503; UI falls back to browser speech.
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()

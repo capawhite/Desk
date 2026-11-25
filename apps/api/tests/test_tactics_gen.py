@@ -58,6 +58,47 @@ def test_investigate_accepts_custom_thresholds():
     assert investigate(chess.engine.Cp(20), chess.engine.Cp(160), board, win_cp=200, even_cp=110) is False
 
 
+def test_try_build_rejects_hanging_piece_solution():
+    """Bc7-style: play() claims a win but legal analysis / soundness must reject."""
+    before = chess.Board("r2qkbnr/ppp2p2/4p1bp/3p4/3P1BP1/1QNPPP2/PP6/R3K1NR b KQkq - 0 12")
+    root = before.copy()
+    root.push(chess.Move.from_uci("b7b6"))
+    root_fen = root.board_fen()
+
+    def play(b: chess.Board, depth: int):
+        if b.board_fen() == root_fen and b.turn == chess.WHITE:
+            return chess.Move.from_uci("f4c7"), chess.engine.Cp(250)
+        # After Bc7, prefer the blunder reply Qd7 (not taking)
+        if b.piece_at(chess.C7) and b.piece_at(chess.C7).piece_type == chess.BISHOP:
+            if chess.Move.from_uci("d8d7") in b.legal_moves:
+                return chess.Move.from_uci("d8d7"), chess.engine.Cp(50)
+        return next(iter(b.legal_moves)), chess.engine.Cp(0)
+
+    def analyse(b: chess.Board, depth: int):
+        # After white Bc7, black to move is winning (can take the bishop).
+        if b.turn == chess.BLACK and b.piece_at(chess.C7) and b.piece_at(chess.C7).color == chess.WHITE:
+            return chess.engine.Cp(280)
+        # After Qxc7, white is worse.
+        if b.turn == chess.WHITE and b.piece_at(chess.C7) and b.piece_at(chess.C7).piece_type == chess.QUEEN:
+            return chess.engine.Cp(-250)
+        # Nb5-style good move leaves black suffering.
+        if b.turn == chess.BLACK:
+            return chess.engine.Cp(-220)
+        return chess.engine.Cp(200)
+
+    assert (
+        try_build_tactic(
+            before,
+            chess.Move.from_uci("b7b6"),
+            depth=4,
+            strict=False,
+            play=play,
+            analyse=analyse,
+        )
+        is None
+    )
+
+
 def test_find_tactics_filters_player_color_and_dedupes_boards():
     """Forced mate-ish sequence with stub engine — only white-to-move tactics kept."""
     # Scholar's mate style fragment
