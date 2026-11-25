@@ -209,6 +209,19 @@ export function ImproveStudyPage() {
     return t("test.hintOther");
   }
 
+  const testAgainHref = useMemo(() => {
+    const params = new URLSearchParams();
+    if (tag) params.set("tag", tag);
+    if (limit != null) params.set("limit", String(limit));
+    const q = params.toString();
+    return q ? `/cards/test?${q}` : "/cards/test";
+  }, [tag, limit]);
+
+  const reviewThemeHref = useMemo(() => {
+    if (!tag) return "/cards/review";
+    return `/cards/review?tag=${encodeURIComponent(tag)}`;
+  }, [tag]);
+
   if (loading) {
     return (
       <div className="page">
@@ -235,19 +248,6 @@ export function ImproveStudyPage() {
         : tag
           ? t("test.hintDeck")
           : t("test.hintNone");
-
-  const testAgainHref = useMemo(() => {
-    const params = new URLSearchParams();
-    if (tag) params.set("tag", tag);
-    if (limit != null) params.set("limit", String(limit));
-    const q = params.toString();
-    return q ? `/cards/test?${q}` : "/cards/test";
-  }, [tag, limit]);
-
-  const reviewThemeHref = useMemo(() => {
-    if (!tag) return "/cards/review";
-    return `/cards/review?tag=${encodeURIComponent(tag)}`;
-  }, [tag]);
 
   return (
     <div className="page study-page">
