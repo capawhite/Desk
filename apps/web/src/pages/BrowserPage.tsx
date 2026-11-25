@@ -284,15 +284,12 @@ export function BrowserPage() {
         <div>
           <p className="brand">{t("cards.brand")}</p>
           <h1>{t("cards.title")}</h1>
-          <p className="lede">
-            {t("cards.leadBefore")}
-            <strong>{t("cards.leadYours")}</strong>
-            {t("cards.leadMid")}
-            <strong>{t("cards.leadCurated")}</strong>
-            {t("cards.leadAfter")}
-          </p>
+          <p className="lede">{t("cards.lead")}</p>
         </div>
         <div className="actions browse-library-actions">
+          <Link className="home-cta home-cta-primary" to="/cards/upload">
+            {t("nav.importGames")}
+          </Link>
           <Link className="home-cta" to="/cards/packs">
             {t("cards.managePacks")}
           </Link>

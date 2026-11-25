@@ -2111,6 +2111,27 @@ h1 {
   color: var(--ink);
 }
 
+.flash-graded-explain {
+  margin: 0.35rem 0 0;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--muted, #8a93a0);
+  max-width: 28rem;
+}
+
+.flash-verify {
+  margin: 0.35rem 0 0.15rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.flash-verify .ghost.is-on {
+  border-color: var(--accent, #d4a85c);
+  color: var(--accent, #d4a85c);
+}
+
 .flash-tertiary {
   margin-top: 0.1rem;
   position: relative;

@@ -16,10 +16,6 @@ const GYM_TOOLS = [
   { to: "/puzzles", labelKey: "nav.tacticsTrainer" as const, end: true },
 ];
 
-const LIBRARY_TOOLS = [
-  { to: "/cards/upload", labelKey: "nav.importGames" as const, end: false },
-];
-
 function inLearn(pathname: string) {
   return (
     pathname === "/library" ||
@@ -47,13 +43,9 @@ function inLibrary(pathname: string) {
   if (inGym(pathname) || inLearn(pathname)) return false;
   return (
     pathname === "/cards" ||
-    pathname.startsWith("/cards/browse") ||
-    pathname.startsWith("/cards/upload") ||
-    pathname.startsWith("/cards/packs") ||
-    pathname.startsWith("/cards/stats") ||
-    pathname.startsWith("/cards/create") ||
-    pathname.startsWith("/cards/edit/") ||
-    pathname.startsWith("/cards/view/")
+    pathname.startsWith("/cards/") ||
+    pathname.startsWith("/analyze") ||
+    pathname.startsWith("/play")
   );
 }
 
@@ -71,7 +63,6 @@ export function SiteNav() {
   const { pathname } = useLocation();
   const { t, locale, setLocale } = useI18n();
   const showGymTools = inGym(pathname);
-  const showLibraryTools = inLibrary(pathname);
   const [me, setMe] = useState<AuthMe | null>(null);
 
   useEffect(() => {
@@ -158,20 +149,6 @@ export function SiteNav() {
         </div>
       )}
 
-      {showLibraryTools && (
-        <div className="site-tool-links" role="navigation" aria-label={t("nav.yourCards")}>
-          {LIBRARY_TOOLS.map((link) => (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              end={link.end}
-              className={({ isActive }) => `site-tool${isActive ? " is-active" : ""}`}
-            >
-              {t(link.labelKey)}
-            </NavLink>
-          ))}
-        </div>
-      )}
     </nav>
   );
 }
