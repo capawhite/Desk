@@ -25,7 +25,7 @@ from app.models import Card, Deck, Job
 from app.pipeline.detect import KeyMoment
 from app.game_identity import game_id_from_headers
 from app.pipeline.ingest import PlayerGame, parse_pgn_for_player
-from app.pipeline.tactics_gen import board_key, find_tactics_in_game, tactic_to_moment
+from app.pipeline.tactics_gen import board_key, find_cards_in_game
 from app import store
 from app.tagging import get_tagger
 
@@ -211,17 +211,17 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
             if not job:
                 return
             try:
-                tactics = find_tactics_in_game(
+                moments_by_game[game.index] = find_cards_in_game(
                     game.board_root.fen(),
                     list(game.moves),
                     player_color=game.player_color,
                     depth=TACTICS_DEPTH,
                     strict=TACTICS_STRICT,
-                    max_tactics=CARDS_PER_GAME,
+                    max_cards=CARDS_PER_GAME,
                     win_cp=TACTICS_WIN_CP,
                     even_cp=TACTICS_EVEN_CP,
+                    include_own_errors=True,
                 )
-                moments_by_game[game.index] = [tactic_to_moment(t) for t in tactics]
             except EngineError as exc:
                 job.status = "failed"
                 job.error = str(exc)
@@ -232,7 +232,7 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
             games_done += 1
             job.positions_done = games_done
             job.progress = 0.05 + 0.80 * (games_done / max(1, len(new_games)))
-            job.message = f"Tactics scan {games_done}/{len(new_games)} game(s)…"
+            job.message = f"Scanning mistakes and tactics {games_done}/{len(new_games)} game(s)…"
             db.commit()
 
         job = db.get(Job, job_id)

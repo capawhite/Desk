@@ -17,7 +17,7 @@ import chess
 import chess.engine
 
 from app.engine import stockfish as sf
-from app.pipeline.detect import KeyMoment
+from app.pipeline.detect import KeyMoment, build_moment
 from app.pipeline.winpct import score_to_winpct
 
 logger = logging.getLogger(__name__)
@@ -431,26 +431,140 @@ def find_tactics_in_game(
     play: Optional[PlayFn] = None,
     analyse: Optional[AnalyzeScoreFn] = None,
 ) -> list[Tactic]:
-    """Scan a game for vitogit tactics where the solver is `player_color`."""
+    """Scan a game for vitogit opportunity tactics (solver = `player_color`)."""
+    moments = find_cards_in_game(
+        root_fen,
+        moves,
+        player_color=player_color,
+        depth=depth,
+        strict=strict,
+        max_cards=max_tactics,
+        win_cp=win_cp,
+        even_cp=even_cp,
+        play=play,
+        analyse=analyse,
+        include_own_errors=False,
+    )
+    out: list[Tactic] = []
+    for m in moments:
+        if m.kind != "opportunity" or not m.best_line:
+            continue
+        out.append(
+            Tactic(
+                fen=m.fen,
+                blunder_uci=m.played_uci or "",
+                moves=list(m.best_line),
+                category="Mate" if m.severity == "brilliant" else "Material",
+                ply=m.ply,
+                strict=strict,
+            )
+        )
+    return out
+
+
+def _own_error_moment(
+    before: chess.Board,
+    move: chess.Move,
+    ply: int,
+    depth: int,
+) -> Optional[KeyMoment]:
+    """Build a Review card for the player's own swinging move."""
+    after = before.copy(stack=False)
+    after.push(move)
+    try:
+        before_fa = sf.analyze_board_depth(before, depth, multipv=3)
+        after_fa = sf.analyze_board_depth(after, depth, multipv=1)
+    except Exception:
+        logger.exception("own-error MultiPV failed at ply %s", ply)
+        return None
+    return build_moment(
+        before,
+        before_fa,
+        after_fa,
+        move,
+        ply,
+        min_severity="inaccuracy",
+    )
+
+
+def _mix_card_cap(moments: list[KeyMoment], max_cards: int) -> list[KeyMoment]:
+    """Prefer largest own losses, then fill with opportunities."""
+    if max_cards <= 0 or not moments:
+        return []
+    errors = sorted(
+        (m for m in moments if m.kind == "own"),
+        key=lambda m: (m.winpct_loss, m.findability),
+        reverse=True,
+    )
+    opps = sorted(
+        (m for m in moments if m.kind != "own"),
+        key=lambda m: (len(m.best_line), m.opponent_swing, m.findability),
+        reverse=True,
+    )
+    picked: list[KeyMoment] = []
+    seen: set[str] = set()
+    for m in errors + opps:
+        if len(picked) >= max_cards:
+            break
+        key = board_key(m.fen)
+        if key in seen:
+            continue
+        seen.add(key)
+        picked.append(m)
+    return picked
+
+
+def find_cards_in_game(
+    root_fen: str,
+    moves: list[chess.Move],
+    *,
+    player_color: chess.Color,
+    depth: int = 8,
+    strict: bool = True,
+    max_cards: int = 10,
+    win_cp: int = 200,
+    even_cp: int = 110,
+    play: Optional[PlayFn] = None,
+    analyse: Optional[AnalyzeScoreFn] = None,
+    include_own_errors: bool = True,
+) -> list[KeyMoment]:
+    """One eval walk: own errors (you swung) + opportunities (opponent swung)."""
     play = play or _default_play
     analyse = analyse or _default_analyse
     board = chess.Board(root_fen)
     prev_score = chess.engine.Cp(0)
-    candidates: list[tuple[int, chess.Board, chess.Move]] = []
+    candidates: list[tuple[int, chess.Board, chess.Move, bool]] = []
 
     for ply, move in enumerate(moves):
         before = board.copy(stack=False)
+        mover_is_player = before.turn == player_color
         board.push(move)
         cur_score = analyse(board, depth)
         if investigate(prev_score, cur_score, before, win_cp=win_cp, even_cp=even_cp):
-            candidates.append((ply, before, move))
+            candidates.append((ply, before, move, mover_is_player))
         prev_score = cur_score
 
-    out: list[Tactic] = []
+    moments: list[KeyMoment] = []
     seen: set[str] = set()
-    for ply, before, move in candidates:
-        if len(out) >= max_tactics:
-            break
+
+    for ply, before, move, mover_is_player in candidates:
+        if mover_is_player:
+            if not include_own_errors:
+                continue
+            try:
+                moment = _own_error_moment(before, move, ply, depth)
+            except Exception:
+                logger.exception("own-error build failed at ply %s", ply)
+                continue
+            if moment is None:
+                continue
+            key = board_key(moment.fen)
+            if key in seen:
+                continue
+            seen.add(key)
+            moments.append(moment)
+            continue
+
         try:
             tactic = try_build_tactic(
                 before, move, depth=depth, strict=strict, play=play, analyse=analyse
@@ -471,8 +585,9 @@ def find_tactics_in_game(
             continue
         seen.add(key)
         tactic.ply = ply
-        out.append(tactic)
-    return out
+        moments.append(tactic_to_moment(tactic))
+
+    return _mix_card_cap(moments, max_cards)
 
 
 def tactic_to_moment(tactic: Tactic) -> KeyMoment:
@@ -489,7 +604,8 @@ def tactic_to_moment(tactic: Tactic) -> KeyMoment:
         move_number=tactic.ply // 2 + 1,
         played_uci=tactic.blunder_uci,
         best_line=list(tactic.moves),
-        played_line=[tactic.blunder_uci],
+        # Opponent's blunder is not "your move" — leave played empty for Review.
+        played_line=[],
         eval_before_cp=None,
         eval_before_mate=None,
         eval_after_played_cp=None,

@@ -218,16 +218,36 @@ export function ImproveStudyPage() {
   }
 
   const empty = done || !card;
-  const emptyTitle = finished
-    ? t("test.emptyFinished")
-    : tag
-      ? t("test.emptyDeck")
-      : t("test.emptyNone");
-  const emptyHint = finished
-    ? t("test.hintFinished")
-    : tag
-      ? t("test.hintDeck")
-      : t("test.hintNone");
+  const themeName = deckTitle ?? tag ?? "";
+  const emptyTitle =
+    finished && themeName
+      ? t("test.emptyFinishedTheme", { deck: themeName })
+      : finished
+        ? t("test.emptyFinished")
+        : tag
+          ? t("test.emptyDeck")
+          : t("test.emptyNone");
+  const emptyHint =
+    finished && themeName
+      ? t("test.hintFinishedTheme", { deck: themeName })
+      : finished
+        ? t("test.hintFinished")
+        : tag
+          ? t("test.hintDeck")
+          : t("test.hintNone");
+
+  const testAgainHref = useMemo(() => {
+    const params = new URLSearchParams();
+    if (tag) params.set("tag", tag);
+    if (limit != null) params.set("limit", String(limit));
+    const q = params.toString();
+    return q ? `/cards/test?${q}` : "/cards/test";
+  }, [tag, limit]);
+
+  const reviewThemeHref = useMemo(() => {
+    if (!tag) return "/cards/review";
+    return `/cards/review?tag=${encodeURIComponent(tag)}`;
+  }, [tag]);
 
   return (
     <div className="page study-page">
@@ -254,19 +274,26 @@ export function ImproveStudyPage() {
             {finished ? (
               <>
                 <Link className="button-link" to="/gym">
-                  {t("common.backToGym")}
+                  {t("common.moreThemes")}
                 </Link>
-                <Link className="button-link ghost-link" to="/cards/review">
-                  {t("test.tryReview")}
+                <Link className="button-link ghost-link" to={testAgainHref}>
+                  {themeName
+                    ? t("common.testThemeAgain", { deck: themeName })
+                    : t("common.testAgain")}
                 </Link>
+                {tag ? (
+                  <Link className="button-link ghost-link" to={reviewThemeHref}>
+                    {t("common.reviewTheme")}
+                  </Link>
+                ) : null}
               </>
             ) : tag ? (
               <>
-                <Link className="button-link" to="/cards/decks">
-                  {t("common.browseDecks")}
+                <Link className="button-link" to="/gym">
+                  {t("common.moreThemes")}
                 </Link>
-                <Link className="button-link ghost-link" to="/gym">
-                  {t("common.backToGym")}
+                <Link className="button-link ghost-link" to="/cards/upload">
+                  {t("nav.importGames")}
                 </Link>
               </>
             ) : (
@@ -275,7 +302,7 @@ export function ImproveStudyPage() {
                   {t("nav.importGames")}
                 </Link>
                 <Link className="button-link ghost-link" to="/gym">
-                  {t("common.backToGym")}
+                  {t("common.moreThemes")}
                 </Link>
               </>
             )}

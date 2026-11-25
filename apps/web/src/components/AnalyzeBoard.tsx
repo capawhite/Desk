@@ -30,6 +30,8 @@ export function AnalyzeBoard({
   const [sessionMove, setSessionMove] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [showHint, setShowHint] = useState(Boolean(suggestedBestUci));
+  /** Remount board after undo/reset so react-chessboard syncs external FEN. */
+  const [boardEpoch, setBoardEpoch] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,6 +89,7 @@ export function AnalyzeBoard({
     setSessionFen(game.fen());
     setSessionMove(last);
     if (nextHist.length === 0) setShowHint(Boolean(suggestedBestUci));
+    setBoardEpoch((n) => n + 1);
   }
 
   function onReset() {
@@ -94,6 +97,7 @@ export function AnalyzeBoard({
     setSessionFen(startFen);
     setSessionMove(null);
     setShowHint(Boolean(suggestedBestUci));
+    setBoardEpoch((n) => n + 1);
   }
 
   const bestLineSan =
@@ -106,6 +110,7 @@ export function AnalyzeBoard({
   return (
     <section className="lesson-board-col analyze-board" aria-label="Analysis board">
       <ChessBoard
+        key={boardEpoch}
         fen={sessionFen}
         boardOrientation={orientation}
         boardWidth={boardWidth}

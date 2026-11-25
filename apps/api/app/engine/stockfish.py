@@ -203,6 +203,52 @@ def analyse_depth_relative(board: chess.Board, depth: int) -> chess.engine.Score
     return score.relative
 
 
+def analyze_board_depth(
+    board: chess.Board,
+    depth: int,
+    *,
+    multipv: int = 3,
+) -> FenAnalysis:
+    """MultiPV analysis at fixed depth (own-error cards from the tactics scan)."""
+    limit = chess.engine.Limit(depth=max(1, int(depth)))
+    mpv = max(1, int(multipv))
+    with _lock:
+        eng = _get_engine()
+        try:
+            info = eng.analyse(board, limit, multipv=mpv)
+        except Exception:
+            _quit_engine_unlocked()
+            eng = _get_engine()
+            info = eng.analyse(board, limit, multipv=mpv)
+
+    if isinstance(info, dict):
+        infos = [info]
+    else:
+        infos = list(info)
+
+    lines: list[PvLine] = []
+    for i, row in enumerate(infos):
+        score = row.get("score")
+        cp: int | None = None
+        mate: int | None = None
+        if score is not None:
+            pov = score.pov(board.turn)
+            if pov.is_mate():
+                mate = pov.mate()
+            else:
+                cp = pov.score()
+        pv = row.get("pv") or []
+        lines.append(
+            PvLine(
+                rank=i + 1,
+                uci=[m.uci() for m in pv[:16]],
+                score_cp=cp,
+                score_mate=mate,
+            )
+        )
+    return FenAnalysis(fen=board.fen(), lines=lines, from_cache=False)
+
+
 def play_depth(
     board: chess.Board, depth: int
 ) -> tuple[chess.Move | None, chess.engine.Score | None]:

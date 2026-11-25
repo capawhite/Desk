@@ -74,6 +74,8 @@ export function LessonBoard({
   const [frozenFen, setFrozenFen] = useState(fen);
   const [sessionFen, setSessionFen] = useState(fen);
   const [sessionMove, setSessionMove] = useState<string | null>(lastMoveUci);
+  /** Remount board after analyze undo so react-chessboard syncs external FEN. */
+  const [boardEpoch, setBoardEpoch] = useState(0);
 
   const setBoardMode = useCallback(
     (next: LessonBoardMode) => {
@@ -256,6 +258,7 @@ export function LessonBoard({
     setAnalyzeHistory(nextHist);
     setSessionFen(game.fen());
     setSessionMove(last);
+    setBoardEpoch((n) => n + 1);
   }
 
   const playStatus =
@@ -291,6 +294,7 @@ export function LessonBoard({
         </div>
       )}
       <ChessBoard
+        key={boardEpoch}
         fen={displayFen}
         boardOrientation={boardOrientation}
         boardWidth={boardWidth}

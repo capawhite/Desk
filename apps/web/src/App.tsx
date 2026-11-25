@@ -4,7 +4,6 @@ import { SiteNav } from "./components/SiteNav";
 import { isArticleLessonId } from "./lib/lesson/articleCatalog";
 import { BrowserPage } from "./pages/BrowserPage";
 import { CreateCardPage } from "./pages/CreateCardPage";
-import { DecksPage } from "./pages/DecksPage";
 import { EditCardPage } from "./pages/EditCardPage";
 import { GymPage } from "./pages/GymPage";
 import { HomePage } from "./pages/HomePage";
@@ -19,7 +18,6 @@ import { PacksPage } from "./pages/PacksPage";
 import { PlayPage } from "./pages/PlayPage";
 import { PuzzlesPage } from "./pages/PuzzlesPage";
 import { ReviewStudyPage } from "./pages/ReviewStudyPage";
-import { StatsPage } from "./pages/StatsPage";
 import { UploadPage } from "./pages/UploadPage";
 
 function TestRedirect() {
@@ -56,8 +54,8 @@ export function App() {
         <Route path="/cards/packs" element={<PacksPage />} />
         <Route path="/cards/create" element={<CreateCardPage />} />
         <Route path="/cards/edit/:cardId" element={<EditCardPage />} />
-        <Route path="/cards/decks" element={<DecksPage />} />
-        <Route path="/cards/stats" element={<StatsPage />} />
+        <Route path="/cards/decks" element={<Navigate to="/gym" replace />} />
+        <Route path="/cards/stats" element={<Navigate to="/gym" replace />} />
         <Route path="/cards/review" element={<ReviewStudyPage />} />
         <Route path="/cards/view/:cardId" element={<ReviewStudyPage />} />
         <Route path="/cards/test" element={<ImproveStudyPage />} />

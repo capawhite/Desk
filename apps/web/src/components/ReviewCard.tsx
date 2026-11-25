@@ -55,14 +55,16 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
   const [exploring, setExploring] = useState(false);
   const [exploreFen, setExploreFen] = useState(card.fen);
   const [exploreStack, setExploreStack] = useState<string[]>([]);
+  /** Remount board after try-moves undo/reset so react-chessboard syncs external FEN. */
+  const [boardEpoch, setBoardEpoch] = useState(0);
   const moreRef = useRef<HTMLDivElement>(null);
 
   const puzzleWorthy = useMemo(() => isPuzzleWorthy(card), [card]);
 
-  const gradeButtons: Array<{ grade: Grade; label: string; className: string }> = [
-    { grade: "missed", label: t("flash.missed"), className: "grade-missed" },
-    { grade: "partly", label: t("flash.partly"), className: "grade-partly" },
-    { grade: "got_it", label: t("flash.gotIt"), className: "grade-got" },
+  const gradeButtons: Array<{ grade: Grade; label: string; className: string; key: string }> = [
+    { grade: "missed", label: t("flash.missed"), className: "grade-missed", key: "1" },
+    { grade: "partly", label: t("flash.partly"), className: "grade-partly", key: "2" },
+    { grade: "got_it", label: t("flash.gotIt"), className: "grade-got", key: "3" },
   ];
 
   function cardTitle(): string | null {
@@ -136,6 +138,7 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
   function resetExplore() {
     setExploreFen(card.fen);
     setExploreStack([]);
+    setBoardEpoch((n) => n + 1);
   }
 
   function undoExplore() {
@@ -143,6 +146,7 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
       if (!stack.length) return stack;
       const next = stack.slice(0, -1);
       setExploreFen(next.length ? next[next.length - 1] : card.fen);
+      setBoardEpoch((n) => n + 1);
       return next;
     });
   }
@@ -238,7 +242,8 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
     !exploring && shown.length
       ? uciToArrow(shown[shown.length - 1], reveal === "played" ? PLAYED_ARROW : BEST_ARROW)
       : null;
-  const playedSan = uciLineToSan(card.fen, card.played_line);
+  const hasPlayedLine = (card.played_line?.length ?? 0) > 0;
+  const playedSan = hasPlayedLine ? uciLineToSan(card.fen, card.played_line) : "";
   const bestSan = uciLineToSan(card.fen, card.best_line);
   const shownSan = uciLineToSan(card.fen, shown);
   const sideLabel = card.side_to_move === "b" ? t("common.black") : t("common.white");
@@ -293,6 +298,7 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
         front={
           <div className="flash-front-body">
             <ChessBoard
+              key={boardEpoch}
               fen={fen}
               boardOrientation={orientation}
               boardWidth={boardWidth}
@@ -305,33 +311,35 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
         }
         back={
           <div className="flash-back-body">
-            <section className="flash-answer-block">
-              <h3>{t("flash.youPlayed")}</h3>
-              <p className="flash-answer-line">
-                <code>{playedSan || "—"}</code>
+            {hasPlayedLine && (
+              <section className="flash-answer-block">
+                <h3>{t("flash.youPlayed")}</h3>
+                <p className="flash-answer-line">
+                  <code>{playedSan || "—"}</code>
+                </p>
+                {card.winpct_after_played != null && (
+                  <p className="flash-answer-meta">
+                    {t("flash.afterYourMove", { pct: card.winpct_after_played.toFixed(0) })}
+                  </p>
+                )}
+                {card.winpct_loss != null && card.winpct_loss > 0.5 && (
+                  <p className="flash-answer-meta">
+                    {card.severity ? (
+                      <>
+                        <strong className="flash-sev">{card.severity}</strong>
+                        {" — "}
+                      </>
+                    ) : null}
+                    {t("flash.worseThanBest", { pct: card.winpct_loss.toFixed(0) })}
+                  </p>
+                )}
+              </section>
+            )}
+            {!hasPlayedLine && card.severity && (
+              <p className="flash-answer-meta">
+                <strong className="flash-sev">{card.severity}</strong>
               </p>
-              {card.winpct_after_played != null && (
-                <p className="flash-answer-meta">
-                  {t("flash.afterYourMove", { pct: card.winpct_after_played.toFixed(0) })}
-                </p>
-              )}
-              {card.winpct_loss != null && card.winpct_loss > 0.5 && (
-                <p className="flash-answer-meta">
-                  {card.severity ? (
-                    <>
-                      <strong className="flash-sev">{card.severity}</strong>
-                      {" — "}
-                    </>
-                  ) : null}
-                  {t("flash.worseThanBest", { pct: card.winpct_loss.toFixed(0) })}
-                </p>
-              )}
-              {card.winpct_loss != null && card.winpct_loss <= 0.5 && card.severity && (
-                <p className="flash-answer-meta">
-                  <strong className="flash-sev">{card.severity}</strong>
-                </p>
-              )}
-            </section>
+            )}
 
             <section className="flash-answer-block">
               <h3>{t("flash.bestLine")}</h3>
@@ -375,13 +383,15 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
       <div className="flash-chrome">
         {!exploring && (
           <div className="actions flash-reveal" role="group" aria-label={t("flash.revealAria")}>
-            <button
-              type="button"
-              className={`move-toggle move-played${reveal === "played" ? " is-on" : ""}`}
-              onClick={() => show("played")}
-            >
-              {t("flash.myMove")}
-            </button>
+            {hasPlayedLine && (
+              <button
+                type="button"
+                className={`move-toggle move-played${reveal === "played" ? " is-on" : ""}`}
+                onClick={() => show("played")}
+              >
+                {t("flash.myMove")}
+              </button>
+            )}
             <button
               type="button"
               className={`move-toggle move-best${reveal === "best" ? " is-on" : ""}`}
@@ -456,13 +466,14 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
                   type="button"
                   className={btn.className}
                   disabled={grading}
+                  title={t("flash.shortcut", { key: btn.key })}
+                  aria-keyshortcuts={btn.key}
                   onClick={() => void submitGrade(btn.grade)}
                 >
                   {btn.label}
                 </button>
               ))}
             </div>
-            <p className="hint flash-grade-keys">{t("flash.gradeKeys")}</p>
 
             <div className="actions flash-tertiary">
               <button

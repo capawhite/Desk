@@ -5,7 +5,9 @@ from __future__ import annotations
 import chess
 import chess.engine
 
+from app.pipeline.detect import KeyMoment
 from app.pipeline.tactics_gen import (
+    _mix_card_cap,
     board_key,
     find_tactics_in_game,
     investigate,
@@ -157,3 +159,58 @@ def test_find_tactics_filters_player_color_and_dedupes_boards():
         assert moment.source == "tactics"
         assert moment.severity in ("excellent", "brilliant")
         assert moment.best_line
+        assert moment.played_line == []
+        assert moment.kind == "opportunity"
+
+
+def _km(**kwargs) -> KeyMoment:
+    base = dict(
+        fen="8/8/8/8/8/8/8/4K2k w - - 0 1",
+        side_to_move="w",
+        ply=10,
+        move_number=6,
+        played_uci="e2e4",
+        best_line=["e2e4"],
+        played_line=["e2e4"],
+        eval_before_cp=0,
+        eval_before_mate=None,
+        eval_after_played_cp=-200,
+        eval_after_played_mate=None,
+        eval_after_best_cp=50,
+        eval_after_best_mate=None,
+        winpct_before=50.0,
+        winpct_after_played=30.0,
+        winpct_after_best=55.0,
+        winpct_loss=20.0,
+        severity="mistake",
+        findability=0.5,
+        multipv_gap=10.0,
+        kind="own",
+        preferred_mode="review",
+        opponent_swing=0.0,
+        source="detect",
+    )
+    base.update(kwargs)
+    return KeyMoment(**base)
+
+
+def test_mix_card_cap_prefers_own_errors_then_opportunities():
+    moments = [
+        _km(fen="8/8/8/8/8/8/4P3/4K2k w - - 0 1", winpct_loss=15.0, kind="own"),
+        _km(fen="8/8/8/8/8/8/3P4/4K2k w - - 0 1", winpct_loss=40.0, kind="own", severity="blunder"),
+        _km(
+            fen="8/8/8/8/8/8/2P5/4K2k w - - 0 1",
+            kind="opportunity",
+            winpct_loss=0.0,
+            severity="excellent",
+            played_line=[],
+            opponent_swing=75.0,
+            source="tactics",
+        ),
+    ]
+    picked = _mix_card_cap(moments, max_cards=2)
+    assert len(picked) == 2
+    assert picked[0].winpct_loss == 40.0
+    assert picked[1].kind == "own"
+    picked3 = _mix_card_cap(moments, max_cards=3)
+    assert [m.kind for m in picked3] == ["own", "own", "opportunity"]

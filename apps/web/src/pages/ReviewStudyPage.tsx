@@ -99,24 +99,29 @@ export function ReviewStudyPage() {
   }
 
   const empty = (done || !card) && !error;
+  const themeName = deckTitle ?? tag ?? "";
   const emptyTitle = cardId
     ? t("review.emptyNotFound")
-    : finished
-      ? t("review.emptyFinished")
-      : tag
-        ? t("review.emptyDeck")
-        : t("review.emptyNone");
+    : finished && themeName
+      ? t("review.emptyFinishedTheme", { deck: themeName })
+      : finished
+        ? t("review.emptyFinished")
+        : tag
+          ? t("review.emptyDeck")
+          : t("review.emptyNone");
   const emptyHint = cardId
     ? t("review.hintNotFound")
-    : finished
-      ? t("review.hintFinished")
-      : includeNotDue
-        ? tag
-          ? t("review.hintDeckEmpty")
-          : t("review.hintLibraryEmpty")
-        : tag
-          ? t("review.hintDeckNotDue")
-          : t("review.hintNotDue");
+    : finished && themeName
+      ? t("review.hintFinishedTheme", { deck: themeName })
+      : finished
+        ? t("review.hintFinished")
+        : includeNotDue
+          ? tag
+            ? t("review.hintDeckEmpty")
+            : t("review.hintLibraryEmpty")
+          : tag
+            ? t("review.hintDeckNotDue")
+            : t("review.hintNotDue");
 
   return (
     <div className="page study-page">
@@ -146,35 +151,35 @@ export function ReviewStudyPage() {
           <div className="actions">
             {cardId ? (
               <Link className="button-link" to="/gym">
-                {t("common.backToGym")}
+                {t("common.moreThemes")}
               </Link>
             ) : finished ? (
               <>
                 <Link className="button-link" to="/gym">
-                  {t("common.backToGym")}
+                  {t("common.moreThemes")}
                 </Link>
-                {!includeNotDue && (
-                  <Link className="button-link ghost-link" to={againHref}>
-                    {t("common.studyAgain")}
-                  </Link>
-                )}
+                <Link className="button-link ghost-link" to={againHref}>
+                  {themeName
+                    ? t("common.studyThemeAgain", { deck: themeName })
+                    : t("common.studyAgain")}
+                </Link>
               </>
             ) : !includeNotDue ? (
               <>
                 <Link className="button-link" to={againHref}>
                   {t("common.studyAgain")}
                 </Link>
-                <Link className="button-link ghost-link" to={tag ? "/cards/decks" : "/cards/upload"}>
-                  {tag ? t("common.browseDecks") : t("nav.importGames")}
+                <Link className="button-link ghost-link" to="/gym">
+                  {t("common.moreThemes")}
                 </Link>
               </>
             ) : tag ? (
               <>
-                <Link className="button-link" to="/cards/decks">
-                  {t("common.browseDecks")}
+                <Link className="button-link" to="/gym">
+                  {t("common.moreThemes")}
                 </Link>
-                <Link className="button-link ghost-link" to="/gym">
-                  {t("common.backToGym")}
+                <Link className="button-link ghost-link" to="/cards/upload">
+                  {t("nav.importGames")}
                 </Link>
               </>
             ) : (
@@ -183,7 +188,7 @@ export function ReviewStudyPage() {
                   {t("nav.importGames")}
                 </Link>
                 <Link className="button-link ghost-link" to="/gym">
-                  {t("common.backToGym")}
+                  {t("common.moreThemes")}
                 </Link>
               </>
             )}

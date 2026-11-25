@@ -12,8 +12,6 @@ const PRIMARY = [
 const GYM_TOOLS = [
   { to: "/cards/review", labelKey: "nav.review" as const, end: false },
   { to: "/cards/test", labelKey: "nav.testYourself" as const, end: false },
-  { to: "/cards/decks", labelKey: "nav.decks" as const, end: false },
-  { to: "/puzzles", labelKey: "nav.tacticsTrainer" as const, end: true },
 ];
 
 function inLearn(pathname: string) {
@@ -33,7 +31,6 @@ function inGym(pathname: string) {
     pathname.startsWith("/cards/test") ||
     pathname.startsWith("/cards/practice") ||
     pathname.startsWith("/cards/improve") ||
-    pathname.startsWith("/cards/decks") ||
     pathname === "/puzzles" ||
     pathname.startsWith("/puzzles/")
   );
@@ -136,12 +133,7 @@ export function SiteNav() {
               key={link.to}
               to={link.to}
               end={link.end}
-              className={({ isActive }) => {
-                const onPuzzles =
-                  link.to === "/puzzles" &&
-                  (pathname === "/puzzles" || pathname.startsWith("/puzzles/"));
-                return `site-tool${isActive || onPuzzles ? " is-active" : ""}`;
-              }}
+              className={({ isActive }) => `site-tool${isActive ? " is-active" : ""}`}
             >
               {t(link.labelKey)}
             </NavLink>

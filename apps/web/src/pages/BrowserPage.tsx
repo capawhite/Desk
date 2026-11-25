@@ -297,13 +297,6 @@ export function BrowserPage() {
             {t("cards.clearMine")}
           </button>
         </div>
-        <p className="home-tertiary-links browse-more-links">
-          <Link to="/cards/create">{t("cards.createCard")}</Link>
-          <span aria-hidden="true"> · </span>
-          <Link to="/cards/stats">{t("cards.stats")}</Link>
-          <span aria-hidden="true"> · </span>
-          <Link to="/account">{t("account.savePrompt")}</Link>
-        </p>
       </header>
 
       <div className="filter-row browse-filters">
