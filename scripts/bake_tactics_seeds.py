@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Bake Morphy + WC1921 Review seeds with vitogit-style tactics_gen.
+"""Bake Morphy + WC1921 Review seeds with the current card generator.
 
-  TACTICS_DEPTH=8 python scripts/bake_tactics_seeds.py --pack wc1921
-  TACTICS_DEPTH=8 python scripts/bake_tactics_seeds.py --pack morphy --games 30
-  TACTICS_DEPTH=8 python scripts/bake_tactics_seeds.py --pack both
+  TACTICS_DEPTH=12 python scripts/bake_tactics_seeds.py --pack both
+  TACTICS_DEPTH=8 python scripts/bake_tactics_seeds.py --pack morphy --games 5
 """
 
 from __future__ import annotations
@@ -29,7 +28,8 @@ from app.config import (  # noqa: E402
     TACTICS_WIN_CP,
 )
 from app.engine.stockfish import engine_available, shutdown_engine  # noqa: E402
-from app.pipeline.tactics_gen import find_tactics_in_game, tactic_to_moment  # noqa: E402
+from app.pipeline.detect import KeyMoment  # noqa: E402
+from app.pipeline.tactics_gen import board_key, find_cards_in_game  # noqa: E402
 from app.tagging import get_tagger  # noqa: E402
 
 CREATED = datetime.now(timezone.utc)
@@ -40,7 +40,7 @@ def _headers(game: chess.pgn.Game) -> dict[str, str]:
 
 
 def _player_colors(game: chess.pgn.Game, name_substr: str | None) -> list[chess.Color]:
-    """Colors to extract tactics for. `None` / `*` → both sides (WC match packs)."""
+    """Colors to extract cards for. `None` / `*` → both sides (WC match packs)."""
     if not name_substr or name_substr.strip() in ("*", "both", "any"):
         return [chess.WHITE, chess.BLACK]
     needle = name_substr.lower()
@@ -52,8 +52,14 @@ def _player_colors(game: chess.pgn.Game, name_substr: str | None) -> list[chess.
     return out
 
 
-def _card_from_tactic(tactic, *, index: int, deck_id: str, meta: dict[str, str], tags: list[str]) -> dict[str, Any]:
-    moment = tactic_to_moment(tactic)
+def _card_from_moment(
+    moment: KeyMoment,
+    *,
+    index: int,
+    deck_id: str,
+    meta: dict[str, str],
+    tags: list[str],
+) -> dict[str, Any]:
     return {
         "id": f"{deck_id.replace('deck_', '')}_{index:03d}",
         "user_id": "local",
@@ -74,9 +80,9 @@ def _card_from_tactic(tactic, *, index: int, deck_id: str, meta: dict[str, str],
         "best_line": moment.best_line,
         "severity": moment.severity,
         "tags_json": json.dumps(tags),
-        "preferred_mode": "review",
-        "findability_score": 1.0,
-        "winpct_loss": 0.0,
+        "preferred_mode": moment.preferred_mode or "review",
+        "findability_score": moment.findability,
+        "winpct_loss": moment.winpct_loss,
         "winpct_before": moment.winpct_before,
         "winpct_after_played": moment.winpct_after_played,
         "winpct_after_best": moment.winpct_after_best,
@@ -123,34 +129,36 @@ def bake_pack(
             moves = [node.move for node in game.mainline() if node.move]
             print(
                 f"[{deck_id}] game {games_done} {game.headers.get('White')} vs "
-                f"{game.headers.get('Black')} plies={len(moves)} colors={len(colors)}"
+                f"{game.headers.get('Black')} plies={len(moves)} colors={len(colors)} "
+                f"cards={len(cards)}",
+                flush=True,
             )
             meta = _headers(game)
-            from app.pipeline.tactics_gen import board_key
 
             for color in colors:
                 if len(cards) >= max_cards:
                     break
-                tactics = find_tactics_in_game(
+                room = max_cards - len(cards)
+                moments = find_cards_in_game(
                     board.fen(),
                     moves,
                     player_color=color,
                     depth=TACTICS_DEPTH,
                     strict=TACTICS_STRICT,
-                    max_tactics=CARDS_PER_GAME,
+                    max_cards=min(CARDS_PER_GAME, room),
                     win_cp=TACTICS_WIN_CP,
                     even_cp=TACTICS_EVEN_CP,
+                    include_own_errors=True,
                 )
-                for t in tactics:
-                    key = board_key(t.fen)
+                for moment in moments:
+                    key = board_key(moment.fen)
                     if key in seen_boards:
                         continue
                     seen_boards.add(key)
-                    moment = tactic_to_moment(t)
                     tags = tagger.tag(moment.fen, moment.best_line, moment)
                     cards.append(
-                        _card_from_tactic(
-                            t,
+                        _card_from_moment(
+                            moment,
                             index=len(cards) + 1,
                             deck_id=deck_id,
                             meta=meta,
@@ -171,7 +179,7 @@ def bake_pack(
     }
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    print(f"Wrote {len(cards)} cards → {out_path}")
+    print(f"Wrote {len(cards)} cards → {out_path}", flush=True)
     return len(cards)
 
 
@@ -189,7 +197,7 @@ def main() -> None:
                 player_name="Morphy",
                 deck_id="deck_demo",
                 deck_name="Morphy classics",
-                description="Tactics from Paul Morphy’s games (vitogit-style generator).",
+                description="Mistakes and tactics from Paul Morphy’s games.",
                 out_path=ROOT / "apps" / "api" / "app" / "seed" / "demo_cards.json",
                 max_games=args.games,
                 max_cards=args.max_cards,
@@ -200,7 +208,7 @@ def main() -> None:
                 player_name="*",  # both sides — positional match, thin yield
                 deck_id="deck_wc1921",
                 deck_name="World Championship 1921",
-                description="Tactics from Capablanca–Lasker, Havana 1921 (vitogit-style).",
+                description="Mistakes and tactics from Capablanca–Lasker, Havana 1921.",
                 out_path=ROOT / "apps" / "api" / "app" / "seed" / "wc1921_cards.json",
                 max_games=args.games,
                 max_cards=args.max_cards,
