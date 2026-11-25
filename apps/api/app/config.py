@@ -14,6 +14,9 @@ STOCKFISH_PATH = os.getenv("STOCKFISH_PATH", "stockfish")
 # Longer searches cut false one-movers / wrong PVs (was 500ms demo default).
 ENGINE_MOVETIME_MS = int(os.getenv("ENGINE_MOVETIME_MS", "1500"))
 ENGINE_MULTIPV = int(os.getenv("ENGINE_MULTIPV", "3"))
+# Shared UCI engine options (Render Starter–friendly defaults).
+ENGINE_THREADS = int(os.getenv("ENGINE_THREADS", "2"))
+ENGINE_HASH_MB = int(os.getenv("ENGINE_HASH_MB", "128"))
 CARDS_PER_GAME = int(os.getenv("CARDS_PER_GAME", "8"))
 MAX_LICHESS_GAMES = int(os.getenv("MAX_LICHESS_GAMES", "30"))
 MAX_PERSONAL_CARDS = int(os.getenv("MAX_PERSONAL_CARDS", "400"))
@@ -35,8 +38,8 @@ MAX_WINPCT_AFTER_PLAYED = float(os.getenv("MAX_WINPCT_AFTER_PLAYED", "90"))
 # 0.15 recovers clearer mistakes that scored just under the old 0.22 bar.
 MIN_FINDABILITY = float(os.getenv("MIN_FINDABILITY", "0.15"))
 EQUIVALENT_WINPCT_DELTA = float(os.getenv("EQUIVALENT_WINPCT_DELTA", "3"))
-# Vitogit-style tactics generator (import + seed bake). Depth 8 ≈ seconds/game.
-TACTICS_DEPTH = int(os.getenv("TACTICS_DEPTH", "8"))
+# Vitogit-style tactics generator (import + seed bake). Depth 12 ≈ quality over speed.
+TACTICS_DEPTH = int(os.getenv("TACTICS_DEPTH", "12"))
 # false = Desk gap-based only-move (needed for Morphy/master games); true = vitogit exact.
 TACTICS_STRICT = os.getenv("TACTICS_STRICT", "false").lower() in ("1", "true", "yes")
 # Investigate swing thresholds (vitogit defaults 200 / 110). Soft floor caused junk cards.

@@ -13,7 +13,14 @@ import chess
 import chess.engine
 from sqlalchemy.orm import Session
 
-from app.config import ENGINE_AVAILABLE_TTL_S, ENGINE_MOVETIME_MS, ENGINE_MULTIPV, STOCKFISH_PATH
+from app.config import (
+    ENGINE_AVAILABLE_TTL_S,
+    ENGINE_HASH_MB,
+    ENGINE_MOVETIME_MS,
+    ENGINE_MULTIPV,
+    ENGINE_THREADS,
+    STOCKFISH_PATH,
+)
 from app.models import FenCache
 
 
@@ -60,8 +67,16 @@ def _get_engine() -> chess.engine.SimpleEngine:
         return _engine
     try:
         _engine = chess.engine.SimpleEngine.popen_uci(STOCKFISH_PATH)
+        threads = max(1, int(ENGINE_THREADS))
+        hash_mb = max(16, int(ENGINE_HASH_MB))
+        try:
+            _engine.configure({"Threads": threads, "Hash": hash_mb})
+        except chess.engine.EngineError:
+            # Older builds may reject unknown options; engine still usable.
+            pass
     except Exception as exc:
         _avail_cache = (time.monotonic(), False)
+        _quit_engine_unlocked()
         raise EngineError(f"Cannot start Stockfish at {STOCKFISH_PATH!r}: {exc}") from exc
     _avail_cache = (time.monotonic(), True)
     return _engine
