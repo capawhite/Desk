@@ -1,12 +1,11 @@
-"""Lichess-puzzler-style forced-tactic cooking.
+"""Lichess-puzzler-style forced-tactic cooking (legacy).
+
+Import and seed cards now use ``tactics_gen`` (vitogit). This module remains for
+unit tests and historical reference; it is not on the import path.
 
 Port of the uniqueness + cook loop from
 `reference/lichess-puzzler/generator/generator.py` (ornicar/lichess-puzzler),
 adapted to our FenAnalysis / Stockfish wrapper.
-
-Import positives (excellent/brilliant) come *only* from this cook path.
-`detect.py` keeps own-error study cards (mistake/blunder). A real swing into a
-unique multi-ply win becomes both a Review card and a Solve handoff candidate.
 """
 
 from __future__ import annotations

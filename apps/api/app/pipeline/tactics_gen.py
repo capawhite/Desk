@@ -1,0 +1,399 @@
+"""Vitogit/pgn-tactics-generator–style tactics from PGN games.
+
+Port of https://github.com/vitogit/pgn-tactics-generator (clarkerubber lineage):
+investigate eval swings → generate non-ambiguous continuations → complete puzzles.
+
+Used as the sole import / seed card generator (replaces detect + Lichess cook).
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from operator import methodcaller
+from typing import Callable, List, Optional
+
+import chess
+import chess.engine
+
+from app.engine import stockfish as sf
+from app.pipeline.detect import KeyMoment
+from app.pipeline.winpct import score_to_winpct
+
+logger = logging.getLogger(__name__)
+
+AnalyzeScoreFn = Callable[[chess.Board, int], chess.engine.Score]
+PlayFn = Callable[[chess.Board, int], tuple[Optional[chess.Move], Optional[chess.engine.Score]]]
+
+
+def board_key(fen: str) -> str:
+    """Placement + side-to-move — one card per solving board."""
+    parts = fen.split()
+    if len(parts) >= 2:
+        return f"{parts[0]} {parts[1]}"
+    return fen
+
+
+def _sign(a: int) -> int:
+    return (a > 0) - (a < 0)
+
+
+def _material_value(board: chess.Board) -> float:
+    return sum(
+        v * (len(board.pieces(pt, True)) + len(board.pieces(pt, False)))
+        for v, pt in zip([0, 3, 3, 5.5, 9], chess.PIECE_TYPES)
+    )
+
+
+def _material_count(board: chess.Board) -> int:
+    return chess.popcount(board.occupied)
+
+
+def investigate(
+    a: chess.engine.Score,
+    b: chess.engine.Score,
+    board: chess.Board,
+    *,
+    win_cp: int = 200,
+    even_cp: int = 110,
+) -> bool:
+    """Whether the A→B eval change is worth building a tactic (vitogit).
+
+    `win_cp` / `even_cp` default to vitogit (200 / 110). Seed/import can lower
+    them so quiet matches (e.g. WC 1921) still yield candidates.
+    """
+    a_cp, a_mate = a.score(), a.mate()
+    b_cp, b_mate = b.score(), b.mate()
+    win = abs(int(win_cp))
+    even = abs(int(even_cp))
+
+    if a_cp is not None and b_cp is not None:
+        if (
+            (
+                (-even < a_cp < 850 and win < b_cp < 850)
+                or (-850 < a_cp < even and -win > b_cp > -850)
+            )
+            and _material_value(board) > 3
+            and _material_count(board) > 6
+        ):
+            return True
+    elif a_cp is not None and b_mate is not None and _material_value(board) > 3:
+        if (a_cp < even and _sign(b_mate) == -1) or (a_cp > -even and _sign(b_mate) == 1):
+            return True
+    elif a_mate is not None and b_mate is not None:
+        if _sign(a_mate) == _sign(b_mate):  # vitogit: treated as opposite sides
+            return True
+    return False
+
+
+class _Analysed:
+    def __init__(self, move: chess.Move, evaluation: chess.engine.Score):
+        self.move = move
+        self.evaluation = evaluation
+
+    def sort_val(self) -> float:
+        if self.evaluation.score() is not None:
+            return float(self.evaluation.score())
+        if self.evaluation.is_mate():
+            mate = self.evaluation.mate() or 0
+            return _sign(mate) * (abs(100 + mate)) * 10000
+        return 0.0
+
+
+class _PositionList:
+    def __init__(
+        self,
+        position: chess.Board,
+        play: PlayFn,
+        analyse: AnalyzeScoreFn,
+        *,
+        player_turn: bool = True,
+        best_move: Optional[chess.Move] = None,
+        evaluation: Optional[chess.engine.Score] = None,
+        strict: bool = True,
+    ):
+        self.position = position.copy(stack=False)
+        self.play = play
+        self.analyse = analyse
+        self.player_turn = player_turn
+        self.best_move = best_move
+        self.evaluation = evaluation
+        self.next_position: Optional[_PositionList] = None
+        self.analysed_legals: list[_Analysed] = []
+        self.strict = strict
+
+    def move_list(self) -> list[str]:
+        if (
+            self.next_position is None
+            or self.next_position.ambiguous()
+            or self.next_position.position.is_game_over()
+        ):
+            if self.best_move is not None:
+                return [self.best_move.uci()]
+            return []
+        return [self.best_move.uci()] + self.next_position.move_list()  # type: ignore[union-attr]
+
+    def category(self) -> str:
+        if self.next_position is None:
+            return "Mate" if self.position.is_game_over() else "Material"
+        return self.next_position.category()
+
+    def material_difference(self) -> float:
+        return sum(
+            v * (len(self.position.pieces(pt, True)) - len(self.position.pieces(pt, False)))
+            for v, pt in zip([0, 3, 3, 5.5, 9], chess.PIECE_TYPES)
+        )
+
+    def generate(self, depth: int) -> None:
+        has_best = self._evaluate_best(depth)
+        if self.player_turn:
+            self._evaluate_legals(depth)
+        if has_best and not self.ambiguous() and not self._game_over():
+            assert self.next_position is not None
+            self.next_position.generate(depth)
+
+    def _evaluate_best(self, depth: int) -> bool:
+        move, score = self.play(self.position, depth)
+        if move is None or score is None:
+            return False
+        self.best_move = move
+        self.evaluation = score
+        nxt = self.position.copy(stack=False)
+        nxt.push(move)
+        self.next_position = _PositionList(
+            nxt,
+            self.play,
+            self.analyse,
+            player_turn=not self.player_turn,
+            strict=self.strict,
+        )
+        return True
+
+    def _evaluate_legals(self, depth: int) -> None:
+        self.analysed_legals = []
+        for move in self.position.legal_moves:
+            copy = self.position.copy(stack=False)
+            copy.push(move)
+            self.analysed_legals.append(_Analysed(move, self.analyse(copy, depth)))
+        self.analysed_legals.sort(key=methodcaller("sort_val"))
+
+    def ambiguous(self) -> bool:
+        """Reject positions without a clear only-move.
+
+        strict=True: exact vitogit thresholds (harsh on Morphy-style crush positions).
+        strict=False: require a clear best by CP gap so master games still produce cards.
+        """
+        move_number = 1 if self.strict else 2
+        if len(self.analysed_legals) <= 1:
+            return False
+        a0, a1 = self.analysed_legals[0], self.analysed_legals[1]
+        if a0.evaluation.score() is not None and a1.evaluation.score() is not None:
+            second = self.analysed_legals[min(move_number, len(self.analysed_legals) - 1)]
+            best = a0.evaluation.score() or 0
+            alt = second.evaluation.score() or 0
+            if self.strict:
+                if best > -210 or alt < -90:
+                    return True
+            else:
+                # Must be clearly winning for the solver after the move (opp POV).
+                if best > -180:
+                    return True
+                # Ambiguous only when the next candidate is close to the best.
+                if (alt - best) < 50:
+                    return True
+        if a0.evaluation.mate() is not None and a1.evaluation.mate() is not None:
+            if (a0.evaluation.mate() or 0) < 1 and (a1.evaluation.mate() or 0) < 1:
+                return True
+        if a0.evaluation.is_mate() and not a1.evaluation.is_mate():
+            if (a1.evaluation.score() or 0) < -200:
+                return True
+        return False
+
+    def _game_over(self) -> bool:
+        return self.next_position is not None and self.next_position.position.is_game_over()
+
+    def is_complete(self, category: str, color: bool, first_node: bool, first_val: float) -> bool:
+        if self.next_position is not None:
+            if (category == "Mate" and not self.ambiguous()) or (
+                category == "Material" and self.next_position.next_position is not None
+            ):
+                return self.next_position.is_complete(category, color, False, first_val)
+
+        if category == "Material":
+            if self.evaluation is None:
+                return False
+            diff = self.material_difference()
+            if color:
+                return (
+                    diff > 0.2
+                    and abs(diff - first_val) > 0.1
+                    and first_val < 2
+                    and self.evaluation.mate() is None
+                    and _material_count(self.position) > 6
+                )
+            return (
+                diff < -0.2
+                and abs(diff - first_val) > 0.1
+                and first_val > -2
+                and self.evaluation.mate() is None
+                and _material_count(self.position) > 6
+            )
+        return self.position.is_game_over() and _material_count(self.position) > 6
+
+
+@dataclass
+class Tactic:
+    fen: str
+    blunder_uci: str
+    moves: list[str]
+    category: str
+    ply: int
+    strict: bool
+
+
+def _default_play(board: chess.Board, depth: int) -> tuple[Optional[chess.Move], Optional[chess.engine.Score]]:
+    return sf.play_depth(board, depth)
+
+
+def _default_analyse(board: chess.Board, depth: int) -> chess.engine.Score:
+    return sf.analyse_depth_relative(board, depth)
+
+
+def try_build_tactic(
+    board_before: chess.Board,
+    blunder: chess.Move,
+    *,
+    depth: int,
+    strict: bool = True,
+    play: Optional[PlayFn] = None,
+    analyse: Optional[AnalyzeScoreFn] = None,
+) -> Optional[Tactic]:
+    """Build a vitogit puzzle after `blunder` from `board_before`."""
+    play = play or _default_play
+    analyse = analyse or _default_analyse
+    after = board_before.copy(stack=False)
+    after.push(blunder)
+    positions = _PositionList(after, play, analyse, strict=strict)
+    positions.generate(depth)
+    category = positions.category()
+    color = after.turn  # solver STM after blunder
+    complete = positions.is_complete(category, color, True, positions.material_difference())
+    moves = positions.move_list()
+    # Vitogit requires >2 plies for all; Desk also accepts short mates (mate-in-1/2).
+    min_moves = 1 if category == "Mate" else 3
+    ok = complete and not positions.ambiguous() and len(moves) >= min_moves
+    # strict=False: positional conversions (no material change) still make flashcards
+    # when the only-move is clearly winning — vitogit Material never completes these.
+    if not ok and not strict and not positions.ambiguous() and positions.best_move is not None:
+        ev = positions.evaluation  # relative to solver STM
+        winning = False
+        if ev is not None and ev.mate() is not None and (ev.mate() or 0) > 0:
+            winning = True
+            category = "Mate"
+        elif ev is not None and ev.score() is not None and ev.score() >= 200:
+            winning = True
+        if winning and moves:
+            ok = True
+            min_moves = 1
+    if not ok or len(moves) < min_moves:
+        return None
+    return Tactic(
+        fen=after.fen(),
+        blunder_uci=blunder.uci(),
+        moves=moves,
+        category=category,
+        ply=0,
+        strict=strict,
+    )
+
+
+def find_tactics_in_game(
+    root_fen: str,
+    moves: list[chess.Move],
+    *,
+    player_color: chess.Color,
+    depth: int = 8,
+    strict: bool = True,
+    max_tactics: int = 10,
+    win_cp: int = 200,
+    even_cp: int = 110,
+    play: Optional[PlayFn] = None,
+    analyse: Optional[AnalyzeScoreFn] = None,
+) -> list[Tactic]:
+    """Scan a game for vitogit tactics where the solver is `player_color`."""
+    play = play or _default_play
+    analyse = analyse or _default_analyse
+    board = chess.Board(root_fen)
+    prev_score = chess.engine.Cp(0)
+    candidates: list[tuple[int, chess.Board, chess.Move]] = []
+
+    for ply, move in enumerate(moves):
+        before = board.copy(stack=False)
+        board.push(move)
+        cur_score = analyse(board, depth)
+        if investigate(prev_score, cur_score, before, win_cp=win_cp, even_cp=even_cp):
+            candidates.append((ply, before, move))
+        prev_score = cur_score
+
+    out: list[Tactic] = []
+    seen: set[str] = set()
+    for ply, before, move in candidates:
+        if len(out) >= max_tactics:
+            break
+        try:
+            tactic = try_build_tactic(
+                before, move, depth=depth, strict=strict, play=play, analyse=analyse
+            )
+        except Exception:
+            logger.exception("tactic build failed at ply %s", ply)
+            continue
+        if tactic is None:
+            continue
+        try:
+            stm_board = chess.Board(tactic.fen)
+        except ValueError:
+            continue
+        if stm_board.turn != player_color:
+            continue
+        key = board_key(tactic.fen)
+        if key in seen:
+            continue
+        seen.add(key)
+        tactic.ply = ply
+        out.append(tactic)
+    return out
+
+
+def tactic_to_moment(tactic: Tactic) -> KeyMoment:
+    """Map a vitogit tactic to a Review KeyMoment (solver to move after blunder)."""
+    board = chess.Board(tactic.fen)
+    side = "w" if board.turn == chess.WHITE else "b"
+    severity = "brilliant" if tactic.category == "Mate" else "excellent"
+    # Approximate “win you should convert” for SRS sorting.
+    win_best = 95.0 if tactic.category == "Mate" else 75.0
+    return KeyMoment(
+        fen=tactic.fen,
+        side_to_move=side,
+        ply=tactic.ply,
+        move_number=tactic.ply // 2 + 1,
+        played_uci=tactic.blunder_uci,
+        best_line=list(tactic.moves),
+        played_line=[tactic.blunder_uci],
+        eval_before_cp=None,
+        eval_before_mate=None,
+        eval_after_played_cp=None,
+        eval_after_played_mate=None,
+        eval_after_best_cp=None,
+        eval_after_best_mate=1 if tactic.category == "Mate" else None,
+        winpct_before=score_to_winpct(0, None),
+        winpct_after_played=score_to_winpct(0, None),
+        winpct_after_best=win_best,
+        winpct_loss=0.0,
+        severity=severity,
+        findability=1.0,
+        multipv_gap=0.0,
+        kind="opportunity",
+        preferred_mode="review",
+        opponent_swing=win_best,
+        source="tactics",
+    )

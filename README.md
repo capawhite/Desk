@@ -120,7 +120,7 @@ python tools/lesson_extract/extract_pdf.py \
 One cook path writes Review cards and puzzle seed in-repo:
 
 ```bash
-ENGINE_MOVETIME_MS=1000 python scripts/bake_morphy_cook.py
+TACTICS_DEPTH=8 python scripts/bake_tactics_seeds.py --pack both
 # → apps/api/app/seed/demo_cards.json
 # → apps/puzzles/data/seed/grc_morphy.json  (--relaxed-out)
 ```

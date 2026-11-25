@@ -169,3 +169,39 @@ def analyze_fen(
         db.commit()
 
     return FenAnalysis(fen=fen, lines=lines, from_cache=False)
+
+
+def analyse_depth_relative(board: chess.Board, depth: int) -> chess.engine.Score:
+    """Single-PV relative score at fixed depth (vitogit investigate / generate)."""
+    limit = chess.engine.Limit(depth=max(1, int(depth)))
+    with _lock:
+        eng = _get_engine()
+        try:
+            info = eng.analyse(board, limit)
+        except Exception:
+            _quit_engine_unlocked()
+            eng = _get_engine()
+            info = eng.analyse(board, limit)
+    score = info.get("score")
+    if score is None:
+        return chess.engine.Cp(0)
+    return score.relative
+
+
+def play_depth(
+    board: chess.Board, depth: int
+) -> tuple[chess.Move | None, chess.engine.Score | None]:
+    """Best move + relative score at fixed depth (vitogit line building)."""
+    limit = chess.engine.Limit(depth=max(1, int(depth)))
+    with _lock:
+        eng = _get_engine()
+        try:
+            result = eng.play(board, limit, info=chess.engine.INFO_ALL)
+        except Exception:
+            _quit_engine_unlocked()
+            eng = _get_engine()
+            result = eng.play(board, limit, info=chess.engine.INFO_ALL)
+    move = result.move
+    score_info = (result.info or {}).get("score")
+    relative = score_info.relative if score_info is not None else None
+    return move, relative

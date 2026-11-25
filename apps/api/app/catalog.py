@@ -44,7 +44,7 @@ _PACK_REGISTRY: Dict[str, dict] = {
     PACK_MORPHY: {
         "name": "Morphy tactics",
         "description": (
-            "Curated system pack from Morphy games — not part of your personal collection. "
+            "Vitogit-style tactics from Morphy games — not part of your personal collection. "
             "Enable to review; disable to hide from Cards and Review."
         ),
         "default_enabled": True,
@@ -53,8 +53,8 @@ _PACK_REGISTRY: Dict[str, dict] = {
     PACK_WC1921: {
         "name": "World Championship 1921",
         "description": (
-            "Capablanca vs Lasker, Havana 1921 — curated study cards from the match "
-            "(tactics where cook finds them; critical moments otherwise). "
+            "Capablanca vs Lasker, Havana 1921 — vitogit-style tactics from the match "
+            "(quiet positional games, so the pack stays small). "
             "Not part of your personal collection."
         ),
         "default_enabled": True,

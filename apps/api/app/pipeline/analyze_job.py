@@ -10,30 +10,22 @@ from uuid import uuid4
 
 logger = logging.getLogger(__name__)
 
-import chess
-
 from app import catalog
 from app.config import (
     CARDS_PER_GAME,
     MAX_PERSONAL_CARDS,
-    MAX_WINPCT_AFTER_PLAYED,
-    MIN_CARD_SEVERITY,
-    MIN_FINDABILITY,
-    MIN_WINPCT_BEFORE,
+    TACTICS_DEPTH,
+    TACTICS_EVEN_CP,
+    TACTICS_STRICT,
+    TACTICS_WIN_CP,
 )
 from app.db import SessionLocal
-from app.engine.stockfish import EngineError, analyze_fen, engine_available
+from app.engine.stockfish import EngineError, engine_available
 from app.models import Card, Deck, Job
-from app.pipeline.detect import (
-    KeyMoment,
-    build_moment,
-    build_opportunity_moment,
-    cooked_puzzle_to_moment,
-    pick_top_moments,
-)
+from app.pipeline.detect import KeyMoment
 from app.game_identity import game_id_from_headers
 from app.pipeline.ingest import PlayerGame, parse_pgn_for_player
-from app.pipeline.puzzle_cook import find_puzzles_in_game
+from app.pipeline.tactics_gen import board_key, find_tactics_in_game, tactic_to_moment
 from app import store
 from app.tagging import get_tagger
 
@@ -126,12 +118,10 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
         job.games_total = len(ingest.games) + len(ingest.skipped)
 
         known_ids: Set[str] = set()
-        known_keys: Set[Tuple[str, str, int]] = set()
-        known_positions: Set[Tuple[str, int]] = set()
+        known_boards: Set[str] = set()
         if session_id:
             known_ids = store.known_game_ids(session_id)
-            known_keys = store.known_card_keys(session_id)
-            known_positions = store.known_moment_positions(session_id)
+            known_boards = store.known_board_keys(session_id)
 
         already_skipped: List[dict] = []
         new_games: List[PlayerGame] = []
@@ -186,25 +176,11 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
             return
 
         games_by_index: Dict[int, PlayerGame] = {g.index: g for g in new_games}
-        # Analyze every ply (player + opponent) so we can detect opportunity swings.
-        # (game_index, list of before-move FENs, final FEN after last move, moves)
-        game_fens: List[Tuple[int, List[str], str, List[chess.Move]]] = []
-        positions_total = 0
-        for g in new_games:
-            board = g.board_root.copy(stack=False)
-            befores: List[str] = []
-            for move in g.moves:
-                befores.append(board.fen())
-                board.push(move)
-            final_fen = board.fen()
-            game_fens.append((g.index, befores, final_fen, list(g.moves)))
-            # Unique analyses: each before-move FEN + terminal position
-            positions_total += len(befores) + (1 if g.moves else 0)
-
+        positions_total = sum(len(g.moves) for g in new_games)
         job.positions_total = positions_total
         already_n = len(already_skipped)
         job.message = (
-            f"Analyzing {positions_total} positions across {len(new_games)} game(s)…"
+            f"Finding tactics in {len(new_games)} game(s)…"
             + (f" (skipped {already_n} already imported)" if already_n else "")
         )
         job.progress = 0.05
@@ -228,107 +204,24 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
             db.commit()
             return
 
-        cache_hits = 0
-        positions_done = 0
         moments_by_game: Dict[int, List[KeyMoment]] = {g.index: [] for g in new_games}
-
-        for gidx, befores, final_fen, moves in game_fens:
+        games_done = 0
+        for game in new_games:
             job = db.get(Job, job_id)
             if not job:
                 return
-            game = games_by_index[gidx]
             try:
-                analyses = []
-                for fen in befores:
-                    a = analyze_fen(fen, db)
-                    if a.from_cache:
-                        cache_hits += 1
-                    analyses.append(a)
-                    positions_done += 1
-                    job.positions_done = positions_done
-                    job.progress = 0.05 + 0.80 * (positions_done / max(1, positions_total))
-                    job.message = (
-                        f"Analyzed {positions_done}/{positions_total} positions (Stockfish)"
-                    )
-                    if positions_done % 10 == 0 or positions_done == positions_total:
-                        db.commit()
-
-                final_analysis = None
-                if moves:
-                    final_analysis = analyze_fen(final_fen, db)
-                    if final_analysis.from_cache:
-                        cache_hits += 1
-                    positions_done += 1
-                    job.positions_done = positions_done
-                    job.progress = 0.05 + 0.80 * (positions_done / max(1, positions_total))
-                    job.message = (
-                        f"Analyzed {positions_done}/{positions_total} positions (Stockfish)"
-                    )
-                    if positions_done % 10 == 0 or positions_done == positions_total:
-                        db.commit()
-
-                def _after(ply: int):
-                    if ply + 1 < len(analyses):
-                        return analyses[ply + 1]
-                    return final_analysis
-
-                for ply, played in enumerate(moves):
-                    before = analyses[ply]
-                    after_played = _after(ply)
-                    if after_played is None:
-                        continue
-                    board_before = chess.Board(befores[ply])
-                    if board_before.turn != game.player_color:
-                        continue
-                    moment = build_moment(
-                        board_before,
-                        before,
-                        after_played,
-                        played,
-                        ply,
-                        min_severity=MIN_CARD_SEVERITY,
-                        min_before=MIN_WINPCT_BEFORE,
-                        max_after_played=MAX_WINPCT_AFTER_PLAYED,
-                        min_findability=MIN_FINDABILITY,
-                    )
-                    if moment:
-                        moments_by_game[gidx].append(moment)
-                    # Missed punishment after opponent's swing (≥ mistake-band).
-                    if ply > 0:
-                        opportunity = build_opportunity_moment(
-                            board_before,
-                            before,
-                            analyses[ply - 1],
-                            opp_ply=ply - 1,
-                            our_played=played,
-                            after_our_played=after_played,
-                            min_before=MIN_WINPCT_BEFORE,
-                        )
-                        if opportunity:
-                            moments_by_game[gidx].append(opportunity)
-
-                # Cook-vetted positives only (Lichess-style unique tactics).
-                def _analyze(fen: str):
-                    nonlocal cache_hits
-                    result = analyze_fen(fen, db)
-                    if result.from_cache:
-                        cache_hits += 1
-                    return result
-
-                cooked = find_puzzles_in_game(
+                tactics = find_tactics_in_game(
                     game.board_root.fen(),
-                    moves,
-                    _analyze,
-                    max_puzzles=CARDS_PER_GAME,
-                    allow_mate_in_one=True,
-                    min_player_plies=2,
+                    list(game.moves),
+                    player_color=game.player_color,
+                    depth=TACTICS_DEPTH,
+                    strict=TACTICS_STRICT,
+                    max_tactics=CARDS_PER_GAME,
+                    win_cp=TACTICS_WIN_CP,
+                    even_cp=TACTICS_EVEN_CP,
                 )
-                for puzzle in cooked:
-                    cook_moment = cooked_puzzle_to_moment(
-                        puzzle, player_color=game.player_color
-                    )
-                    if cook_moment:
-                        moments_by_game[gidx].append(cook_moment)
+                moments_by_game[game.index] = [tactic_to_moment(t) for t in tactics]
             except EngineError as exc:
                 job.status = "failed"
                 job.error = str(exc)
@@ -336,6 +229,11 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
                 job.finished_at = datetime.now(timezone.utc)
                 db.commit()
                 return
+            games_done += 1
+            job.positions_done = games_done
+            job.progress = 0.05 + 0.80 * (games_done / max(1, len(new_games)))
+            job.message = f"Tactics scan {games_done}/{len(new_games)} game(s)…"
+            db.commit()
 
         job = db.get(Job, job_id)
         if not job:
@@ -362,14 +260,12 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
                 break
             game = games_by_index[gidx]
             gid = game_id_for(game)
-            for moment in pick_top_moments(moments, CARDS_PER_GAME):
+            for moment in moments[:CARDS_PER_GAME]:
                 if cards_created >= room:
                     capped = True
                     break
-                ply = int(moment.ply or 0)
-                key = (gid, moment.fen, ply)
-                pos = (moment.fen, ply)
-                if key in known_keys or pos in known_positions:
+                bkey = board_key(moment.fen)
+                if bkey in known_boards:
                     continue
                 tags = tagger.tag(moment.fen, moment.best_line, moment)
                 card = _persist_card(
@@ -389,8 +285,7 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
                     except catalog.CatalogFullError:
                         capped = True
                         break
-                known_keys.add(key)
-                known_positions.add(pos)
+                known_boards.add(bkey)
                 known_ids.add(gid)
                 cards_created += 1
                 card_summaries.append(
@@ -415,8 +310,7 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
         job.progress = 1.0
         already_n = len(already_skipped)
         job.message = (
-            f"Done — {cards_created} card(s) from {positions_total} positions"
-            + (f", {cache_hits} cache hits" if cache_hits else "")
+            f"Done — {cards_created} card(s) from {len(new_games)} game(s)"
             + (f", skipped {already_n} already imported" if already_n else "")
             + (" (card limit reached)" if capped else "")
         )
@@ -437,7 +331,7 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
                     for g in new_games
                 ],
                 "analyses_count": positions_total,
-                "cache_hits": cache_hits,
+                "tactics_depth": TACTICS_DEPTH,
                 "engine": True,
                 "cards_created": cards_created,
                 "card_limit_reached": capped,

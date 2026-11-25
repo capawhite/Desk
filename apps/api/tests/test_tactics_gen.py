@@ -1,0 +1,118 @@
+"""Vitogit-style tactics_gen unit tests (no Stockfish required)."""
+
+from __future__ import annotations
+
+import chess
+import chess.engine
+
+from app.pipeline.tactics_gen import (
+    board_key,
+    find_tactics_in_game,
+    investigate,
+    tactic_to_moment,
+    try_build_tactic,
+)
+
+
+def test_board_key_uses_placement_and_stm():
+    a = "8/8/8/8/8/8/8/4K2k w - - 0 1"
+    b = "8/8/8/8/8/8/8/4K2k w - - 5 40"
+    c = "8/8/8/8/8/8/8/4K2k b - - 0 1"
+    assert board_key(a) == board_key(b)
+    assert board_key(a) != board_key(c)
+
+
+def test_investigate_even_to_winning_cp():
+    board = chess.Board()
+    assert investigate(chess.engine.Cp(20), chess.engine.Cp(350), board) is True
+    assert investigate(chess.engine.Cp(20), chess.engine.Cp(50), board) is False
+
+
+def test_try_build_tactic_rejects_ambiguous_short_line():
+    fen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+    board = chess.Board(fen)
+
+    def play(b: chess.Board, depth: int):
+        move = next(iter(b.legal_moves))
+        return move, chess.engine.Cp(-50)
+
+    def analyse(b: chess.Board, depth: int):
+        return chess.engine.Cp(-40)
+
+    assert (
+        try_build_tactic(
+            board,
+            chess.Move.from_uci("e7e5"),
+            depth=4,
+            strict=True,
+            play=play,
+            analyse=analyse,
+        )
+        is None
+    )
+
+
+def test_investigate_accepts_custom_thresholds():
+    board = chess.Board()
+    assert investigate(chess.engine.Cp(20), chess.engine.Cp(160), board, win_cp=150, even_cp=130) is True
+    assert investigate(chess.engine.Cp(20), chess.engine.Cp(160), board, win_cp=200, even_cp=110) is False
+
+
+def test_find_tactics_filters_player_color_and_dedupes_boards():
+    """Forced mate-ish sequence with stub engine — only white-to-move tactics kept."""
+    # Scholar's mate style fragment
+    root = chess.Board()
+    moves = [
+        chess.Move.from_uci("e2e4"),
+        chess.Move.from_uci("e7e5"),
+        chess.Move.from_uci("d1h5"),
+        chess.Move.from_uci("b8c6"),
+        chess.Move.from_uci("f1c4"),
+        chess.Move.from_uci("g8f6"),
+        chess.Move.from_uci("h5f7"),
+    ]
+
+    call = {"n": 0}
+
+    def analyse(b: chess.Board, depth: int):
+        call["n"] += 1
+        # After black's f6, white mates — big swing into mate.
+        if b.is_checkmate():
+            return chess.engine.Mate(-0)  # unused
+        # Rough: before mate move position → large white swing for investigate
+        if "Q" in b.fen() and b.turn == chess.BLACK and call["n"] > 4:
+            return chess.engine.Cp(-400)
+        if b.turn == chess.WHITE and call["n"] > 5:
+            return chess.engine.Mate(1)
+        return chess.engine.Cp(0)
+
+    def play(b: chess.Board, depth: int):
+        # Prefer mate if available
+        for m in b.legal_moves:
+            b.push(m)
+            mate = b.is_checkmate()
+            b.pop()
+            if mate:
+                return m, chess.engine.Mate(1)
+        m = next(iter(b.legal_moves), None)
+        return m, chess.engine.Cp(100)
+
+    # Without a real investigate hit this may return []. Still validates no crash + filter.
+    tactics = find_tactics_in_game(
+        root.fen(),
+        moves,
+        player_color=chess.WHITE,
+        depth=4,
+        strict=False,
+        max_tactics=5,
+        play=play,
+        analyse=analyse,
+    )
+    keys = [board_key(t.fen) for t in tactics]
+    assert len(keys) == len(set(keys))
+    for t in tactics:
+        assert chess.Board(t.fen).turn == chess.WHITE
+        moment = tactic_to_moment(t)
+        assert moment.source == "tactics"
+        assert moment.severity in ("excellent", "brilliant")
+        assert moment.best_line

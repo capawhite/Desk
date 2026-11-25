@@ -65,13 +65,20 @@ def known_card_keys(session_id: str) -> set[tuple[str, str, int]]:
 
 
 def known_moment_positions(session_id: str) -> set[tuple[str, int]]:
-    """(fen, ply) for personal cards — secondary skip when game_id scheme changes."""
+    """Legacy (fen, ply) pairs — prefer known_board_keys for dedupe."""
     out: set[tuple[str, int]] = set()
     for c in load_cards(session_id):
         if not c.fen:
             continue
         out.add((c.fen, int(c.ply or 0)))
     return out
+
+
+def known_board_keys(session_id: str) -> set[str]:
+    """Placement+STM keys for personal cards — one tactic card per board."""
+    from app.pipeline.tactics_gen import board_key
+
+    return {board_key(c.fen) for c in load_cards(session_id) if c.fen}
 
 
 def personal_card_count(session_id: str) -> int:

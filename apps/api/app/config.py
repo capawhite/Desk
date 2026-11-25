@@ -35,6 +35,13 @@ MAX_WINPCT_AFTER_PLAYED = float(os.getenv("MAX_WINPCT_AFTER_PLAYED", "90"))
 # 0.15 recovers clearer mistakes that scored just under the old 0.22 bar.
 MIN_FINDABILITY = float(os.getenv("MIN_FINDABILITY", "0.15"))
 EQUIVALENT_WINPCT_DELTA = float(os.getenv("EQUIVALENT_WINPCT_DELTA", "3"))
+# Vitogit-style tactics generator (import + seed bake). Depth 8 ≈ seconds/game.
+TACTICS_DEPTH = int(os.getenv("TACTICS_DEPTH", "8"))
+# false = Desk gap-based only-move (needed for Morphy/master games); true = vitogit exact.
+TACTICS_STRICT = os.getenv("TACTICS_STRICT", "false").lower() in ("1", "true", "yes")
+# Investigate swing thresholds (vitogit defaults 200 / 110). Lower → more candidates.
+TACTICS_WIN_CP = int(os.getenv("TACTICS_WIN_CP", "100"))
+TACTICS_EVEN_CP = int(os.getenv("TACTICS_EVEN_CP", "180"))
 
 # Article-lesson voice (OpenAI TTS). Empty key → /v1/tts returns 503; UI falls back to browser speech.
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
