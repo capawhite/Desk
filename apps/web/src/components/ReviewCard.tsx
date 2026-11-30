@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Link, useNavigate } from "react-router-dom";
 import { ChessBoard } from "./ChessBoard";
 import { FlashCard } from "./FlashCard";
+import { MoveNav } from "./MoveNav";
 import { useT, type TFunction } from "../i18n";
 import { stashAnalyzeHandoff } from "../lib/analyzeHandoff";
 import { gradeCard, patchCard, type Card, type Grade, type GradeResult } from "../lib/api";
@@ -10,13 +11,18 @@ import { tryDropUci } from "../lib/lesson/tryDrop";
 import { stashPlayHandoff } from "../lib/playHandoff";
 import { cardToPuzzle, encodePuzzlePayload, PUZZLE_HANDOFF_KEY } from "../lib/puzzle/cardToPuzzle";
 import { isPuzzleWorthy } from "../lib/puzzle/puzzleFilter";
-import { fenAfterUci, uciLineToSan, uciToArrow } from "../lib/uci";
+import {
+  answerArrows,
+  BEST_ARROW_COLOR,
+  fenAfterUci,
+  PLAYED_ARROW_COLOR,
+  uciLineToNumberedSan,
+  uciLineToSan,
+  uciToArrow,
+} from "../lib/uci";
 
 type Side = "front" | "back";
 type Reveal = "played" | "best";
-
-const PLAYED_ARROW = "rgba(255, 143, 122, 0.95)";
-const BEST_ARROW = "rgba(212, 168, 92, 0.95)";
 
 function formatDueWhen(dueAt: string | null, intervalDays: number, t: TFunction): string {
   if (dueAt) {
@@ -237,26 +243,32 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
   const line = reveal === "played" ? card.played_line : reveal === "best" ? card.best_line : [];
   const shown = line.slice(0, ply);
   const reviewFen = shown.length ? fenAfterUci(card.fen, shown) : card.fen;
-  const fen = exploring ? exploreFen : reviewFen;
-  const arrow =
-    !exploring && shown.length
-      ? uciToArrow(shown[shown.length - 1], reveal === "played" ? PLAYED_ARROW : BEST_ARROW)
+  /** Prompt face stays at the starting position; reveal/ply only drive the answer face. */
+  const fen = exploring ? exploreFen : card.fen;
+  const stepArrow =
+    reveal && shown.length
+      ? uciToArrow(
+          shown[shown.length - 1],
+          reveal === "played" ? PLAYED_ARROW_COLOR : BEST_ARROW_COLOR,
+        )
       : null;
   const hasPlayedLine = (card.played_line?.length ?? 0) > 0;
-  const playedSan = hasPlayedLine ? uciLineToSan(card.fen, card.played_line) : "";
-  const bestSan = uciLineToSan(card.fen, card.best_line);
+  const playedNumbered = hasPlayedLine ? uciLineToNumberedSan(card.fen, card.played_line) : "";
+  const bestNumbered = card.best_line?.length
+    ? uciLineToNumberedSan(card.fen, card.best_line)
+    : "";
   const shownSan = uciLineToSan(card.fen, shown);
   const sideLabel = card.side_to_move === "b" ? t("common.black") : t("common.white");
   const visibleTags = displayTags(card.tags);
+  const dualAnswerArrows = answerArrows(card.played_line?.[0], card.best_line?.[0]);
+  const stepping = Boolean(reveal && ply > 0);
+  const backFen = stepping ? reviewFen : card.fen;
+  const backArrows = stepping ? (stepArrow ? [stepArrow] : []) : dualAnswerArrows;
+  const backBoardWidth = Math.max(180, Math.round(boardWidth * 0.72));
 
   function show(which: Reveal) {
     if (exploring) stopExplore();
     const moves = which === "played" ? card.played_line : card.best_line;
-    setSide("front");
-    if (reveal === which && ply < moves.length) {
-      setPly(ply + 1);
-      return;
-    }
     if (reveal === which) {
       setReveal(null);
       setPly(0);
@@ -264,6 +276,19 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
     }
     setReveal(which);
     setPly(moves.length ? 1 : 0);
+  }
+
+  function flipCard() {
+    if (exploring) return;
+    if (side === "front") {
+      setSide("back");
+      setReveal(null);
+      setPly(0);
+    } else {
+      setSide("front");
+      setReveal(null);
+      setPly(0);
+    }
   }
 
   async function saveNote() {
@@ -291,10 +316,7 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
       <FlashCard
         side={side}
         boardWidth={boardWidth}
-        onFlip={() => {
-          if (exploring) return;
-          setSide((current) => (current === "front" ? "back" : "front"));
-        }}
+        onFlip={flipCard}
         front={
           <div className="flash-front-body">
             <ChessBoard
@@ -302,136 +324,132 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
               fen={fen}
               boardOrientation={orientation}
               boardWidth={boardWidth}
-              customArrows={arrow ? [arrow] : undefined}
+              customArrows={undefined}
               arePiecesDraggable={exploring}
               onPieceDrop={exploring ? onExploreDrop : undefined}
             />
-            <p className="flash-front-hint">{caption}</p>
+            <div className="flash-front-caption">
+              {card.severity ? (
+                <span className={`sev sev-${card.severity} flash-sev-pill`}>{card.severity}</span>
+              ) : null}
+              <p className="flash-front-hint">{caption}</p>
+            </div>
           </div>
         }
         back={
           <div className="flash-back-body">
-            {hasPlayedLine && (
-              <section className="flash-answer-block">
-                <h3>{t("flash.youPlayed")}</h3>
-                <p className="flash-answer-line">
-                  <code>{playedSan || "—"}</code>
-                </p>
-                {card.winpct_after_played != null && (
-                  <p className="flash-answer-meta">
-                    {t("flash.afterYourMove", { pct: card.winpct_after_played.toFixed(0) })}
-                  </p>
-                )}
-                {card.winpct_loss != null && card.winpct_loss > 0.5 && (
-                  <p className="flash-answer-meta">
-                    {card.severity ? (
-                      <>
-                        <strong className="flash-sev">{card.severity}</strong>
-                        {" — "}
-                      </>
-                    ) : null}
-                    {t("flash.worseThanBest", { pct: card.winpct_loss.toFixed(0) })}
-                  </p>
-                )}
-              </section>
-            )}
-            {!hasPlayedLine && card.severity && (
-              <p className="flash-answer-meta">
-                <strong className="flash-sev">{card.severity}</strong>
-              </p>
-            )}
-
-            <section className="flash-answer-block">
-              <h3>{t("flash.bestLine")}</h3>
+            <ChessBoard
+              fen={backFen}
+              boardOrientation={orientation}
+              boardWidth={backBoardWidth}
+              customArrows={backArrows.length ? backArrows : undefined}
+              arePiecesDraggable={false}
+              animationDuration={0}
+            />
+            <div className="flash-back-caption">
+              {(card.severity || playedNumbered) && (
+                <div className="flash-played-row">
+                  {card.severity ? (
+                    <span className={`sev sev-${card.severity} flash-sev-pill`}>{card.severity}</span>
+                  ) : null}
+                  {playedNumbered ? (
+                    <p className="flash-played-inline">
+                      <span className="flash-answer-kicker">{t("flash.youPlayed")}</span>{" "}
+                      <code className="played-move">{playedNumbered}</code>
+                    </p>
+                  ) : null}
+                </div>
+              )}
+              <p className="flash-answer-kicker">{t("flash.bestLine")}</p>
               <p className="flash-answer-line">
-                <code>{bestSan || "—"}</code>
+                <code className="best-move">{bestNumbered || "—"}</code>
               </p>
               {card.winpct_after_best != null && (
                 <p className="flash-answer-meta">
                   {t("flash.afterBest", { pct: card.winpct_after_best.toFixed(0) })}
                 </p>
               )}
-            </section>
-
-            <section className="flash-answer-block">
-              <h3>{t("flash.notes")}</h3>
-              <textarea
-                className="flash-annotation"
-                rows={2}
-                value={annotation}
-                onChange={(e) => setAnnotation(e.target.value)}
-                onBlur={() => void saveNote()}
-                placeholder={t("flash.notePlaceholder")}
-                data-no-flip
-                onClick={(e) => e.stopPropagation()}
-              />
-            </section>
-
-            {visibleTags.length > 0 && (
-              <div className="tag-row flash-tags">
-                {visibleTags.map((tag) => (
-                  <span key={tag} className="tag">
-                    {formatTagLabel(tag)}
-                  </span>
-                ))}
-              </div>
-            )}
+              {card.winpct_loss != null && card.winpct_loss > 0.5 && (
+                <p className="flash-answer-meta">
+                  {t("flash.worseThanBest", { pct: card.winpct_loss.toFixed(0) })}
+                </p>
+              )}
+              {visibleTags.length > 0 && (
+                <div className="tag-row flash-tags">
+                  {visibleTags.map((tag) => (
+                    <span key={tag} className="tag">
+                      {formatTagLabel(tag)}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <section className="flash-notes-block">
+                <h3>{t("flash.notes")}</h3>
+                <textarea
+                  className="flash-annotation"
+                  rows={2}
+                  value={annotation}
+                  onChange={(e) => setAnnotation(e.target.value)}
+                  onBlur={() => void saveNote()}
+                  placeholder={t("flash.notePlaceholder")}
+                  data-no-flip
+                  onClick={(e) => e.stopPropagation()}
+                />
+              </section>
+            </div>
           </div>
         }
       />
 
       <div className="flash-chrome">
-        {!exploring && (
-          <div className="actions flash-reveal" role="group" aria-label={t("flash.revealAria")}>
-            {hasPlayedLine && (
-              <button
-                type="button"
-                className={`move-toggle move-played${reveal === "played" ? " is-on" : ""}`}
-                onClick={() => show("played")}
-              >
-                {t("flash.myMove")}
-              </button>
-            )}
+        {exploring && (
+          <div className="actions flash-explore" role="group" aria-label={t("flash.titleTryMoves")}>
+            <button type="button" className="ghost is-on" onClick={stopExplore}>
+              {t("flash.exitTryMoves")}
+            </button>
+            <button type="button" className="ghost" disabled={!exploreStack.length} onClick={undoExplore}>
+              {t("flash.undoMove")}
+            </button>
+            <button type="button" className="ghost" disabled={!exploreStack.length} onClick={resetExplore}>
+              {t("flash.resetPosition")}
+            </button>
             <button
               type="button"
-              className={`move-toggle move-best${reveal === "best" ? " is-on" : ""}`}
-              onClick={() => show("best")}
+              className="ghost"
+              disabled={!hasFen}
+              title={t("flash.titleAnalyze")}
+              onClick={() => openAnalyze(exploreFen)}
             >
-              {t("flash.bestMove")}
+              {t("flash.analyze")}
             </button>
           </div>
         )}
 
-        <div className="actions flash-verify" role="group" aria-label={t("flash.titleAnalyze")}>
-          <button
-            type="button"
-            className={`home-cta${exploring ? "" : " home-cta-primary"}`}
-            disabled={!hasFen || grading}
-            title={t("flash.titleAnalyze")}
-            onClick={() => openAnalyze(exploring ? exploreFen : undefined)}
-          >
-            {t("flash.analyze")}
-          </button>
-          <button
-            type="button"
-            className={`ghost${exploring ? " is-on" : ""}`}
-            disabled={!hasFen || grading}
-            title={t("flash.titleTryMoves")}
-            onClick={() => (exploring ? stopExplore() : startExplore())}
-          >
-            {exploring ? t("flash.exitTryMoves") : t("flash.tryMoves")}
-          </button>
-          {exploring && (
-            <>
-              <button type="button" className="ghost" disabled={!exploreStack.length} onClick={undoExplore}>
-                {t("flash.undoMove")}
+        {!exploring && (side === "back" || reveal) && (
+          <div className="flash-line-tools">
+            <div className="actions flash-reveal" role="group" aria-label={t("flash.revealAria")}>
+              {hasPlayedLine && (
+                <button
+                  type="button"
+                  className={`move-toggle move-played${reveal === "played" ? " is-on" : ""}`}
+                  onClick={() => show("played")}
+                >
+                  {t("flash.myMove")}
+                </button>
+              )}
+              <button
+                type="button"
+                className={`move-toggle move-best${reveal === "best" ? " is-on" : ""}`}
+                onClick={() => show("best")}
+              >
+                {t("flash.bestMove")}
               </button>
-              <button type="button" className="ghost" disabled={!exploreStack.length} onClick={resetExplore}>
-                {t("flash.resetPosition")}
-              </button>
-            </>
-          )}
-        </div>
+            </div>
+            {reveal && line.length > 0 && (
+              <MoveNav ply={ply} min={0} max={line.length} onChange={setPly} />
+            )}
+          </div>
+        )}
 
         {gradeOk ? (
           <div className="flash-graded" role="status">
@@ -443,13 +461,15 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
                   {t("flash.nextCard")}
                 </button>
               ) : (
-                <Link className="home-cta home-cta-primary" to="/gym">
-                  {t("common.backToGym")}
+                <Link className="home-cta home-cta-primary" to="/cards/browse">
+                  {t("nav.yourCards")}
                 </Link>
               )}
-              <Link className="ghost" to="/cards/browse">
-                {t("nav.yourCards")}
-              </Link>
+              {onNext && (
+                <Link className="ghost" to="/cards/browse">
+                  {t("nav.yourCards")}
+                </Link>
+              )}
               {!onNext && (
                 <button type="button" className="ghost" onClick={() => setGradeOk(null)}>
                   {t("flash.gradeAgain")}
@@ -459,45 +479,33 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
           </div>
         ) : (
           <>
-            <div className="grade-actions" role="group" aria-label={t("flash.gradeAria")}>
-              {gradeButtons.map((btn) => (
-                <button
-                  key={btn.grade}
-                  type="button"
-                  className={btn.className}
-                  disabled={grading}
-                  title={t("flash.shortcut", { key: btn.key })}
-                  aria-keyshortcuts={btn.key}
-                  onClick={() => void submitGrade(btn.grade)}
-                >
-                  {btn.label}
-                </button>
-              ))}
-            </div>
+            {!exploring && (
+              <div className="grade-actions" role="group" aria-label={t("flash.gradeAria")}>
+                {gradeButtons.map((btn) => (
+                  <button
+                    key={btn.grade}
+                    type="button"
+                    className={btn.className}
+                    disabled={grading}
+                    title={t("flash.shortcut", { key: btn.key })}
+                    aria-keyshortcuts={btn.key}
+                    onClick={() => void submitGrade(btn.grade)}
+                  >
+                    {btn.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className="actions flash-tertiary">
-              <button
-                type="button"
-                className="ghost"
-                disabled={exploring}
-                onClick={() => setSide((current) => (current === "front" ? "back" : "front"))}
-              >
+              <button type="button" className="ghost" disabled={exploring} onClick={flipCard}>
                 {side === "front" ? t("flash.flipCard") : t("flash.flipFront")}
               </button>
               {onNext && (
-                <button type="button" className="ghost" disabled={grading} onClick={onNext}>
+                <button type="button" className="ghost" disabled={grading || exploring} onClick={onNext}>
                   {t("flash.skip")}
                 </button>
               )}
-              <button
-                type="button"
-                className="ghost"
-                disabled={!hasFen || grading}
-                title={t("flash.titlePlay")}
-                onClick={openPlay}
-              >
-                {t("flash.playComputer")}
-              </button>
               <div className={`flash-more${moreOpen ? " is-open" : ""}`} ref={moreRef}>
                 <button
                   type="button"
@@ -511,6 +519,46 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
                 </button>
                 {moreOpen && (
                   <div className="flash-more-menu" role="menu">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="ghost"
+                      disabled={!hasFen}
+                      title={t("flash.titleAnalyze")}
+                      onClick={() => {
+                        setMoreOpen(false);
+                        openAnalyze(exploring ? exploreFen : undefined);
+                      }}
+                    >
+                      {t("flash.analyze")}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="ghost"
+                      disabled={!hasFen}
+                      title={t("flash.titleTryMoves")}
+                      onClick={() => {
+                        setMoreOpen(false);
+                        if (exploring) stopExplore();
+                        else startExplore();
+                      }}
+                    >
+                      {exploring ? t("flash.exitTryMoves") : t("flash.tryMoves")}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="ghost"
+                      disabled={!hasFen}
+                      title={t("flash.titlePlay")}
+                      onClick={() => {
+                        setMoreOpen(false);
+                        openPlay();
+                      }}
+                    >
+                      {t("flash.playComputer")}
+                    </button>
                     <Link
                       role="menuitem"
                       className="ghost"

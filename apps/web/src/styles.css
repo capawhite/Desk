@@ -88,9 +88,32 @@ a {
   max-width: 42rem;
 }
 
-@media (max-height: 860px) {
+@media (max-height: 1000px) {
   .study-page .lede {
     display: none;
+  }
+}
+
+@media (max-height: 900px) {
+  .study-page {
+    padding-top: 0.45rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .study-page .topbar {
+    margin-bottom: 0.25rem;
+  }
+
+  .study-page .topbar h1 {
+    font-size: clamp(1.2rem, 2.4vw, 1.45rem);
+  }
+
+  .flash-study {
+    gap: 0.35rem;
+  }
+
+  .flash-chrome {
+    gap: 0.3rem;
   }
 }
 
@@ -1379,13 +1402,13 @@ h1 {
 }
 
 .card-source-badge {
-  display: inline-block;
-  max-width: 7rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: inline;
   font-size: 0.68rem;
+  line-height: 1.3;
   color: var(--muted);
+  white-space: normal;
+  overflow: visible;
+  word-break: break-word;
 }
 
 .card-grid {
@@ -1570,7 +1593,7 @@ h1 {
 }
 
 .card-tile-flip {
-  /* Board fills tile width; caption sits under — was fixed 214px (too small). */
+  /* Same shell both sides — elegant flip; answer text scrolls in the caption band. */
   height: auto;
   aspect-ratio: 1 / 1.32;
   perspective: 800px;
@@ -1594,21 +1617,61 @@ h1 {
   inset: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.25rem;
+  overflow: hidden;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
 
+.card-tile-face .board-thumb {
+  flex: 0 0 auto;
+  width: 100%;
+  max-height: 72%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.card-tile-face .card-tile-caption {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .card-tile-backface {
   transform: rotateY(180deg);
-  overflow: auto;
-  justify-content: center;
-  gap: 0.15rem;
+}
+
+.card-tile-played-row {
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.5rem;
+}
+
+.card-tile-played-inline {
+  margin: 0;
+  min-width: 0;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-tile-played-inline .card-tile-answer-label {
+  margin: 0;
+  display: inline;
+}
+
+.card-tile-played-inline code.played-move {
+  color: #ff8f7a;
+  font-size: 0.72rem;
 }
 
 .card-tile-answer-label {
-  margin: 0.35rem 0 0;
-  font-size: 0.62rem;
+  margin: 0.1rem 0 0;
+  font-size: 0.58rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -1616,9 +1679,13 @@ h1 {
 
 .card-tile-answer {
   margin: 0;
-  font-size: 0.78rem;
-  line-height: 1.3;
+  font-size: 0.72rem;
+  line-height: 1.25;
   word-break: break-word;
+}
+
+.card-tile-answer code.best-move {
+  color: var(--accent);
 }
 
 .card-tile-caption {
@@ -1631,6 +1698,18 @@ h1 {
   gap: 0.35rem;
   font-size: 0.78rem;
   color: var(--muted);
+}
+
+.card-tile-meta {
+  margin: 0.1rem 0 0;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.card-tile-prompt {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+  color: var(--ink);
 }
 
 .card-tile-moves {
@@ -1856,10 +1935,129 @@ h1 {
   font-size: 0.9rem;
 }
 
+.study-line-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg1) 88%, transparent);
+}
+
+.study-line-label {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.study-line-dock .test-best-notation {
+  margin: 0;
+}
+
+.study-line-dock .engine-score {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
 .study-panel h2 {
   margin: 0 0 0.45rem;
   font-family: var(--font-display);
   font-size: 1.15rem;
+}
+
+.move-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+}
+
+.move-nav-btn {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-radius: 8px;
+  background: var(--bg1);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.move-nav-btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg1));
+  color: var(--accent);
+}
+
+.move-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  color: var(--muted);
+}
+
+.actions .move-nav-btn {
+  flex: 1 1 0;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  background: var(--bg1);
+  color: var(--ink);
+}
+
+.actions .move-nav-btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg1));
+  color: var(--accent);
+}
+
+.flash-chrome .move-nav {
+  margin-top: 0.45rem;
+  max-width: 16rem;
+}
+
+.test-best-notation {
+  margin: 0 0 0.75rem;
+  line-height: 1.55;
+  font-size: 1rem;
+}
+
+.test-best-notation code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.98rem;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.test-best-notation .is-played {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.test-best-notation .is-rest {
+  color: var(--muted);
+}
+
+.test-wrong-hint {
+  color: color-mix(in srgb, #b45309 70%, var(--ink));
+}
+
+.test-result-actions {
+  width: 100%;
+}
+
+.test-result-actions > button {
+  flex: 1 1 8rem;
+}
+
+.test-play-hint {
+  margin-top: 0.15rem;
 }
 
 .engine-score {
@@ -1881,19 +2079,20 @@ h1 {
 
 .grade-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
-  gap: 0.55rem;
+  gap: 0.45rem;
   width: 100%;
   margin-top: 0.15rem;
 }
 
 .grade-actions button {
-  flex: 1 1 5.5rem;
-  min-width: 5.5rem;
-  min-height: 2.65rem;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 2.45rem;
+  padding: 0.45rem 0.65rem;
   font-weight: 700;
-  font-size: 0.98rem;
+  font-size: 0.95rem;
 }
 
 .grade-missed {
@@ -1944,7 +2143,7 @@ h1 {
   width: 100%;
   min-height: calc(var(--board-size, 360px) + 3.1rem);
   transform-style: preserve-3d;
-  transition: transform 0.45s ease;
+  transition: transform 0.45s ease, min-height 0.25s ease;
   cursor: pointer;
   border: none;
   padding: 0;
@@ -1953,6 +2152,8 @@ h1 {
 
 .flash-card.is-flipped {
   transform: rotateY(180deg);
+  /* Extra caption band so You played + Best line stay visible (CardTile-style). */
+  min-height: calc(var(--board-size, 360px) + 10rem);
 }
 
 .flash-face {
@@ -1981,15 +2182,32 @@ h1 {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 0.4rem;
   padding: 0.65rem 0.65rem 0.7rem;
+  min-height: 0;
+  overflow: hidden;
 }
 
-.flash-front-body .board-frame {
+.flash-front-body .board-frame,
+.flash-back-body .board-frame {
+  flex: 0 0 auto;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
   border-radius: 4px;
   overflow: hidden;
+}
+
+.flash-back-body .board-frame {
+  max-width: 72%;
+  max-height: 72%;
+}
+
+.flash-front-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem 0.5rem;
 }
 
 .flash-front-hint {
@@ -2001,18 +2219,49 @@ h1 {
 
 .flash-back-body {
   flex: 1;
-  padding: 0.85rem 0.95rem 0.95rem;
-  overflow: auto;
+  padding: 0.55rem 0.7rem 0.7rem;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  align-items: center;
+  gap: 0.4rem;
   text-align: left;
+  min-height: 0;
 }
 
-.flash-answer-block h3 {
-  margin: 0 0 0.3rem;
+.flash-back-caption {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.flash-played-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.5rem;
+}
+
+.flash-played-inline {
+  margin: 0;
+  min-width: 0;
+  font-size: 0.88rem;
+  line-height: 1.3;
+}
+
+.flash-played-inline code.played-move {
+  color: #c45c48;
+  font-weight: 600;
+}
+
+.flash-answer-kicker {
+  margin: 0.15rem 0 0;
   font-family: var(--font-display);
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--card-muted);
@@ -2020,29 +2269,42 @@ h1 {
 
 .flash-answer-line {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 0.95rem;
+  line-height: 1.35;
   word-break: break-word;
 }
 
-.flash-answer-line code {
-  color: var(--card-ink);
+.flash-answer-line code.best-move {
+  color: color-mix(in srgb, #8a5a1a 70%, var(--card-ink));
   font-weight: 600;
 }
 
 .flash-answer-meta {
-  margin: 0.35rem 0 0;
-  font-size: 0.82rem;
-  line-height: 1.4;
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
   color: var(--card-muted);
 }
 
-.flash-answer-meta strong {
-  color: var(--card-ink);
-  font-weight: 650;
+.flash-notes-block {
+  margin-top: 0.25rem;
+}
+
+.flash-notes-block h3 {
+  margin: 0 0 0.25rem;
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--card-muted);
 }
 
 .flash-sev {
   text-transform: capitalize;
+}
+
+.flash-sev-pill {
+  text-transform: uppercase;
 }
 
 .study-board .flash-scene {
@@ -2051,6 +2313,10 @@ h1 {
 
 .study-board .flash-card {
   min-height: calc(var(--board-size, 360px) + 3.1rem);
+}
+
+.study-board .flash-card.is-flipped {
+  min-height: calc(var(--board-size, 360px) + 10rem);
 }
 
 .flash-annotation {
@@ -2135,20 +2401,25 @@ h1 {
   max-width: 28rem;
 }
 
-.flash-verify {
-  margin: 0.35rem 0 0.15rem;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.4rem;
+.flash-line-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
 }
 
-.flash-verify .ghost.is-on {
+.flash-explore {
+  margin: 0.15rem 0;
+}
+
+.flash-explore .ghost.is-on {
   border-color: var(--accent, #d4a85c);
   color: var(--accent, #d4a85c);
 }
 
 .flash-tertiary {
-  margin-top: 0.1rem;
+  margin-top: 0.15rem;
   position: relative;
 }
 
@@ -2161,6 +2432,7 @@ h1 {
   left: 50%;
   bottom: calc(100% + 0.35rem);
   transform: translateX(-50%);
+  z-index: 5;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -2170,7 +2442,6 @@ h1 {
   border: 1px solid var(--line-soft);
   background: color-mix(in srgb, var(--panel, #1a2430) 92%, black);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-  z-index: 5;
 }
 
 .flash-more-menu .ghost {

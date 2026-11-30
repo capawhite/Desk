@@ -114,8 +114,9 @@ export function sourceModeBadge(card: SourceCard): string {
   return sourceKindLabel(card.source);
 }
 
-/** Full badge when not grouping by source. */
+/** Full badge when not grouping by source — event / players, no hard truncate. */
 export function sourceBadge(card: SourceCard): string {
+  const players = playersLabel(card);
   if (isGameSource(card.source)) {
     const detail = sourceGroupDetail(card);
     return detail ? `My games · ${detail}` : "My games";
@@ -123,11 +124,14 @@ export function sourceBadge(card: SourceCard): string {
   if (isLessonSource(card.source)) {
     const detail = sourceGroupDetail(card);
     const mode = sourceKindLabel(card.source);
-    return detail ? `${mode} · ${detail}` : mode;
+    const base = detail ? `${mode} · ${detail}` : mode;
+    return players && detail !== players ? `${base} · ${players}` : base;
   }
   const kind = sourceKindLabel(card.source);
   const detail = sourceGroupDetail(card);
-  return detail ? `${kind} · ${detail}` : kind;
+  const parts = [kind, detail, players && detail !== players ? players : ""].filter(Boolean);
+  // Prefer "Curated · Event · White vs Black" when both exist.
+  return parts.join(" · ");
 }
 
 /** Stable group key for browse sections. */

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { LessonBoard, type LessonBoardMode, type LessonSaveRequest } from "../components/LessonBoard";
+import { MoveNav } from "../components/MoveNav";
 import { SaveCardSheet, type SaveCardDraft } from "../components/SaveCardSheet";
 import { watchBoardWidth } from "../lib/fitBoardWidth";
 import { loadArticleLesson } from "../lib/lesson/articleCatalog";
-import { mainlineStep, occurrenceIndex } from "../lib/lesson/articleNav";
+import { mainlineStep, occurrenceIndex, resolveMainlineCursor } from "../lib/lesson/articleNav";
 import { useLessonSpeech, type SpeechChunk } from "../lib/lesson/lessonSpeech";
 import { articleCardFacing, lessonTag } from "../lib/lesson/saveCardContext";
 import type { ArticleBlock, ArticleInline, ArticleLesson, ArticleMoveNode } from "../lib/lesson/types";
@@ -182,17 +183,24 @@ export function ArticleLessonPage() {
     selectNode(block, nodeId, inlineIndex);
   }
 
+  const resolveNavBlock = useCallback(() => {
+    if (!lesson) return null;
+    let block = findBlock(lesson, navRef.current.blockId);
+    if (!block || !mainlineOf(block)?.length) {
+      block = firstGameBlock(chapterFromQuery) ?? firstGameBlock(lesson.chapters[0] ?? null);
+    }
+    if (!block) return null;
+    const line = mainlineOf(block);
+    if (!line?.length) return null;
+    return { block, line };
+  }, [lesson, chapterFromQuery]);
+
   const stepMainline = useCallback(
     (delta: -1 | 1) => {
-      if (!lesson) return;
+      const resolved = resolveNavBlock();
+      if (!resolved) return;
       speech.stop();
-      let block = findBlock(lesson, navRef.current.blockId);
-      if (!block || !mainlineOf(block)?.length) {
-        block = firstGameBlock(chapterFromQuery) ?? firstGameBlock(lesson.chapters[0] ?? null);
-      }
-      if (!block) return;
-      const line = mainlineOf(block);
-      if (!line?.length) return;
+      const { block, line } = resolved;
       const fromIndex = navRef.current.blockId === block.id ? navRef.current.inlineIndex : null;
       const currentId = navRef.current.blockId === block.id ? navRef.current.nodeId : null;
       const next = mainlineStep(line, nodesOf(block), currentId, delta);
@@ -201,8 +209,37 @@ export function ArticleLessonPage() {
       selectNode(block, next, idx);
       revealNavTarget(block.id, next, idx);
     },
-    [lesson, chapterFromQuery, selectNode, revealNavTarget, speech.stop],
+    [resolveNavBlock, selectNode, revealNavTarget, speech.stop],
   );
+
+  const jumpMainlinePly = useCallback(
+    (ply: number) => {
+      const resolved = resolveNavBlock();
+      if (!resolved) return;
+      speech.stop();
+      const { block, line } = resolved;
+      if (ply <= 0) {
+        selectNode(block, null, null);
+        revealNavTarget(block.id, null, null);
+        return;
+      }
+      const clamped = Math.max(1, Math.min(line.length, ply));
+      const nodeId = line[clamped - 1];
+      const fromIndex = navRef.current.blockId === block.id ? navRef.current.inlineIndex : null;
+      const idx = occurrenceIndex(bodyOf(block), nodeId, fromIndex, 1);
+      selectNode(block, nodeId, idx);
+      revealNavTarget(block.id, nodeId, idx);
+    },
+    [resolveNavBlock, selectNode, revealNavTarget, speech.stop],
+  );
+
+  const mainlinePly = useMemo(() => {
+    const resolved = resolveNavBlock();
+    if (!resolved) return null;
+    const currentId = activeBlockId === resolved.block.id ? activeNodeId : null;
+    const { index } = resolveMainlineCursor(resolved.line, nodesOf(resolved.block), currentId);
+    return { ply: index + 1, max: resolved.line.length };
+  }, [resolveNavBlock, activeBlockId, activeNodeId]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -366,6 +403,14 @@ export function ArticleLessonPage() {
           onFreeze={() => speech.pause()}
           watchFooter={
             <>
+              {mainlinePly && boardMode === "watch" && (
+                <MoveNav
+                  ply={mainlinePly.ply}
+                  min={0}
+                  max={mainlinePly.max}
+                  onChange={jumpMainlinePly}
+                />
+              )}
               <p className="lesson-move muted">
                 ← → steps the main line. Space listens. Click a sideline to view it.
               </p>

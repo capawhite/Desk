@@ -335,7 +335,7 @@ export function LessonPlayerPage() {
           </p>
         )}
         <p className="home-tertiary-links">
-          <Link to="/gym">{t("common.backToGym")}</Link>
+          <Link to="/gym">{t("common.openGym")}</Link>
           {" · "}
           <Link to="/library">{t("series.allCourses")}</Link>
         </p>

@@ -145,8 +145,75 @@ export function uciLineToSan(fen: string, uciMoves: string[]): string {
   }
 }
 
+export type NumberedSanPly = {
+  /** 0-based index in the UCI line. */
+  ply: number;
+  /** Token including move number when needed (`36.Nc6+`, `Kd7`, or `36...Kd7`). */
+  text: string;
+};
+
+/**
+ * Standard score-sheet tokens: number each White/Black pair, e.g.
+ * `36.Nc6+` / `Kd7` / `37.Nd8`, or `36...Kd7` when Black moves first.
+ */
+export function uciLineToNumberedParts(fen: string, uciMoves: string[]): NumberedSanPly[] {
+  try {
+    const game = new Chess(fen);
+    const parts: NumberedSanPly[] = [];
+    let ply = 0;
+    for (const uci of uciMoves) {
+      if (!uci || uci.length < 4) continue;
+      const whiteToMove = game.turn() === "w";
+      const moveNumber = game.moveNumber();
+      const move = game.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci.length > 4 ? uci[4] : undefined,
+      });
+      if (!move) break;
+      let text: string;
+      if (whiteToMove) {
+        text = `${moveNumber}.${move.san}`;
+      } else if (parts.length === 0) {
+        text = `${moveNumber}...${move.san}`;
+      } else {
+        text = move.san;
+      }
+      parts.push({ ply, text });
+      ply += 1;
+    }
+    return parts;
+  } catch {
+    return [];
+  }
+}
+
+/** Score-sheet string: `36.Nc6+ Kd7 37.Nd8`. */
+export function uciLineToNumberedSan(fen: string, uciMoves: string[]): string {
+  return uciLineToNumberedParts(fen, uciMoves)
+    .map((p) => p.text)
+    .join(" ");
+}
+
 export function uciToArrow(uci: string, color = "rgba(212, 168, 92, 0.85)"): [string, string, string] | null {
   const sq = lastMoveSquares(uci);
   if (!sq) return null;
   return [sq.from, sq.to, color];
+}
+
+export const PLAYED_ARROW_COLOR = "rgba(255, 143, 122, 0.95)";
+export const BEST_ARROW_COLOR = "rgba(212, 168, 92, 0.95)";
+
+/** First-move arrows for the answer face: played (coral) + best (gold). Same square-pair → best only. */
+export function answerArrows(
+  playedUci: string | null | undefined,
+  bestUci: string | null | undefined,
+): [string, string, string][] {
+  const played = playedUci ? uciToArrow(playedUci, PLAYED_ARROW_COLOR) : null;
+  const best = bestUci ? uciToArrow(bestUci, BEST_ARROW_COLOR) : null;
+  if (played && best && played[0] === best[0] && played[1] === best[1]) return [best];
+  const out: [string, string, string][] = [];
+  if (played) out.push(played);
+  if (best) out.push(best);
+  return out;
 }

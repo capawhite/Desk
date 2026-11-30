@@ -87,8 +87,8 @@ export function AccountPage() {
     <div className="page account-page">
       <header className="topbar">
         <div>
-          <Link className="back" to="/gym">
-            {t("common.backGym")}
+          <Link className="back" to="/">
+            {t("common.backHome")}
           </Link>
           <p className="brand">{t("account.title")}</p>
           <h1>{signedIn ? me?.email : t("nav.guest")}</h1>

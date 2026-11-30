@@ -9,15 +9,10 @@ import {
   fromFilterValue,
   isCuratedSource,
   sourceBadge,
-  sourceGroupHeading,
-  sourceGroupKey,
-  sourceModeBadge,
-  sourceSortRank,
 } from "../lib/cardSource";
 
 const PHASES = ["opening", "middlegame", "endgame"] as const;
 const SEVERITIES = ["brilliant", "excellent", "good", "blunder", "mistake", "inaccuracy"] as const;
-const PHASE_ORDER = ["opening", "middlegame", "endgame"];
 const PAGE_SIZE = 96;
 const MOTIF_OTHER_KEY = "__other__";
 
@@ -30,20 +25,12 @@ const KNOWN_TAG_KEYS: Record<string, MessageKey> = {
   queenEndgame: "cards.tagQueenEndgame",
 };
 
-type SortKey = "motif" | "source" | "deck" | "swing" | "move" | "phase";
+/** Order of cards inside each motif group. */
+type SortKey = "swing" | "deck";
 type Ownership = "" | "mine" | "curated";
-
-function phaseOf(card: Card): string {
-  return PHASES.find((phase) => card.tags.includes(phase)) ?? "";
-}
 
 function primaryMotif(card: Card): string {
   return displayTags(card.tags, 1)[0] ?? MOTIF_OTHER_KEY;
-}
-
-function rank(order: string[], value: string): number {
-  const index = order.indexOf(value);
-  return index === -1 ? order.length : index;
 }
 
 type BrowseSection = { key: string; heading: string; cards: Card[] };
@@ -61,7 +48,7 @@ export function BrowserPage() {
   const [source, setSource] = useState("");
   const [from, setFrom] = useState("");
   const [ownership, setOwnership] = useState<Ownership>("");
-  const [sort, setSort] = useState<SortKey>("motif");
+  const [sort, setSort] = useState<SortKey>("swing");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -174,71 +161,42 @@ export function BrowserPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cards, t]);
 
-  // Server already applies severity/tag/source/phase/ownership; keep only from + sort client-side.
+  // Server already applies severity/tag/source/phase/ownership; keep only from + within-group sort.
+  // Always group by motif; Sort controls order inside each group (default: biggest swing).
   const visible = useMemo(() => {
-    const filtered = from ? cards.filter((card) => fromFilterValue(card) === from) : cards;
-    const indexed = filtered.map((card, index) => ({ card, index }));
-    indexed.sort((a, b) => {
-      if (sort === "motif") {
-        const ma = primaryMotif(a.card);
-        const mb = primaryMotif(b.card);
-        const aOther = ma === MOTIF_OTHER_KEY;
-        const bOther = mb === MOTIF_OTHER_KEY;
-        if (aOther !== bOther) return aOther ? 1 : -1;
-        if (ma !== mb) return ma.localeCompare(mb);
-        return a.index - b.index;
-      }
-      if (sort === "source") {
-        const ha = sourceGroupHeading(a.card);
-        const hb = sourceGroupHeading(b.card);
-        const byHeading = ha.localeCompare(hb);
-        if (byHeading !== 0) return byHeading;
-        const ra = sourceSortRank(a.card.source);
-        const rb = sourceSortRank(b.card.source);
-        if (ra !== rb) return ra - rb;
-        return a.index - b.index;
-      }
-      if (sort === "swing") return (b.card.winpct_loss ?? 0) - (a.card.winpct_loss ?? 0);
-      if (sort === "move") return a.card.move_number - b.card.move_number;
-      if (sort === "phase") return rank(PHASE_ORDER, phaseOf(a.card)) - rank(PHASE_ORDER, phaseOf(b.card));
-      return a.index - b.index;
-    });
-    return indexed.map((item) => item.card);
-  }, [cards, sort, from]);
+    return from ? cards.filter((card) => fromFilterValue(card) === from) : cards;
+  }, [cards, from]);
 
-  const sections = useMemo((): BrowseSection[] | null => {
-    if (sort !== "motif" && sort !== "source") return null;
+  const sections = useMemo((): BrowseSection[] => {
     const map = new Map<string, BrowseSection>();
     for (const card of visible) {
-      if (sort === "motif") {
-        const key = primaryMotif(card);
-        let section = map.get(key);
-        if (!section) {
-          const heading = key === MOTIF_OTHER_KEY ? t("cards.motifOther") : labelTag(key);
-          section = { key, heading, cards: [] };
-          map.set(key, section);
-        }
-        section.cards.push(card);
-        continue;
-      }
-      const key = sourceGroupKey(card);
+      const key = primaryMotif(card);
       let section = map.get(key);
       if (!section) {
-        section = { key, heading: sourceGroupHeading(card), cards: [] };
+        const heading = key === MOTIF_OTHER_KEY ? t("cards.motifOther") : labelTag(key);
+        section = { key, heading, cards: [] };
         map.set(key, section);
       }
       section.cards.push(card);
     }
+
     const list = [...map.values()];
-    if (sort === "motif") {
-      list.sort((a, b) => {
-        const aOther = a.key === MOTIF_OTHER_KEY;
-        const bOther = b.key === MOTIF_OTHER_KEY;
-        if (aOther !== bOther) return aOther ? 1 : -1;
-        const byCount = b.cards.length - a.cards.length;
-        if (byCount !== 0) return byCount;
-        return a.heading.localeCompare(b.heading);
-      });
+    list.sort((a, b) => {
+      const aOther = a.key === MOTIF_OTHER_KEY;
+      const bOther = b.key === MOTIF_OTHER_KEY;
+      if (aOther !== bOther) return aOther ? 1 : -1;
+      const byCount = b.cards.length - a.cards.length;
+      if (byCount !== 0) return byCount;
+      return a.heading.localeCompare(b.heading);
+    });
+
+    for (const section of list) {
+      if (sort === "swing") {
+        section.cards = [...section.cards].sort(
+          (a, b) => (b.winpct_loss ?? 0) - (a.winpct_loss ?? 0),
+        );
+      }
+      // "deck" keeps fetch order within the group
     }
     return list;
     // labelTag / t used for motif headings
@@ -257,8 +215,7 @@ export function BrowserPage() {
   }
 
   function tileMeta(c: Card): ReactNode {
-    const label = sort === "source" ? sourceModeBadge(c) : sourceBadge(c);
-    return <span className="card-source-badge">{label}</span>;
+    return <span className="card-source-badge">{sourceBadge(c)}</span>;
   }
 
   function tileActions(c: Card): ReactNode {
@@ -366,12 +323,8 @@ export function BrowserPage() {
         <label className="field inline">
           {t("cards.sort")}
           <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-            <option value="motif">{t("cards.sortMotif")}</option>
-            <option value="source">{t("cards.sortSource")}</option>
-            <option value="deck">{t("cards.sortDeck")}</option>
             <option value="swing">{t("cards.sortSwing")}</option>
-            <option value="move">{t("cards.sortMove")}</option>
-            <option value="phase">{t("cards.sortPhase")}</option>
+            <option value="deck">{t("cards.sortDeck")}</option>
           </select>
         </label>
         {!loading && (
@@ -388,27 +341,19 @@ export function BrowserPage() {
       {loading && <p className="hint">{t("common.loading")}</p>}
       {!loading && visible.length === 0 && <p className="hint">{t("cards.empty")}</p>}
 
-      {sections
-        ? sections.map((section) => (
-            <section key={section.key} className="browse-source-section" aria-labelledby={`src-${section.key}`}>
-              <h2 id={`src-${section.key}`} className="browse-source-heading">
-                {section.heading}
-                <span className="hint">{section.cards.length}</span>
-              </h2>
-              <ul className="card-grid">
-                {section.cards.map((c) => (
-                  <CardTile key={c.id} card={c} meta={tileMeta(c)} actions={tileActions(c)} />
-                ))}
-              </ul>
-            </section>
-          ))
-        : (
+      {sections.map((section) => (
+        <section key={section.key} className="browse-source-section" aria-labelledby={`src-${section.key}`}>
+          <h2 id={`src-${section.key}`} className="browse-source-heading">
+            {section.heading}
+            <span className="hint">{section.cards.length}</span>
+          </h2>
           <ul className="card-grid">
-            {visible.map((c) => (
+            {section.cards.map((c) => (
               <CardTile key={c.id} card={c} meta={tileMeta(c)} actions={tileActions(c)} />
             ))}
           </ul>
-        )}
+        </section>
+      ))}
 
       {!loading && canLoadMore && (
         <div className="browse-load-more">

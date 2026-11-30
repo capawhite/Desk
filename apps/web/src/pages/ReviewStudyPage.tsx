@@ -69,8 +69,8 @@ export function ReviewStudyPage() {
         max: 380,
         min: 240,
         widthPad: 72,
-        // Nav + tool strip + title + progress + move toggles + grade/actions
-        heightChrome: 390,
+        // Nav + topbar/lede + progress + face chrome + grades + Flip/More + gaps
+        heightChrome: 520,
       }),
     [],
   );
@@ -127,8 +127,8 @@ export function ReviewStudyPage() {
     <div className="page study-page">
       <header className="topbar">
         <div>
-          <Link className="back" to="/gym">
-            {t("common.backGym")}
+          <Link className="back" to={cardId ? "/cards/browse" : "/gym"}>
+            {cardId ? t("common.backCards") : t("common.backGym")}
           </Link>
           <p className="brand">{includeNotDue ? t("review.brandAgain") : t("review.brand")}</p>
           <h1>
@@ -150,8 +150,8 @@ export function ReviewStudyPage() {
           <h2>{emptyTitle}</h2>
           <div className="actions">
             {cardId ? (
-              <Link className="button-link" to="/gym">
-                {t("common.moreThemes")}
+              <Link className="button-link" to="/cards/browse">
+                {t("nav.yourCards")}
               </Link>
             ) : finished ? (
               <>

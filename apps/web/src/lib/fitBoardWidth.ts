@@ -18,7 +18,8 @@ export function fitBoardWidth(opts: FitBoardOpts = {}): number {
   const byWidth = window.innerWidth - widthPad;
   const vh = window.visualViewport?.height ?? window.innerHeight;
   const byHeight = vh - heightChrome;
-  return Math.round(Math.min(max, Math.max(min, byWidth, byHeight)));
+  // Both axes must fit: take the tighter constraint, then clamp to [min, max].
+  return Math.round(Math.max(min, Math.min(max, byWidth, byHeight)));
 }
 
 /** Subscribe to resize / visualViewport changes; returns cleanup. */
