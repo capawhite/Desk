@@ -18,8 +18,6 @@ HOST = os.environ.get("HOST", "127.0.0.1")
 PORT = int(os.environ.get("PORT", "8101"))
 
 _DEV_ORIGINS = (
-    "http://localhost:5175",
-    "http://127.0.0.1:5175",
     "http://localhost:5174",
     "http://127.0.0.1:5174",
     "http://localhost:5173",

@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import chess
 import chess.engine
 
+from app.engine.stockfish import FenAnalysis, PvLine
 from app.pipeline.detect import KeyMoment
 from app.pipeline.tactics_gen import (
     _mix_card_cap,
     board_key,
+    find_cards_in_game,
     find_tactics_in_game,
     investigate,
+    player_blunder_swing,
     tactic_to_moment,
     try_build_tactic,
 )
@@ -214,3 +219,147 @@ def test_mix_card_cap_prefers_own_errors_then_opportunities():
     assert picked[1].kind == "own"
     picked3 = _mix_card_cap(moments, max_cards=3)
     assert [m.kind for m in picked3] == ["own", "own", "opportunity"]
+
+
+def test_player_blunder_swing_catches_spoiled_advantage():
+    """+1.8 → −1.7 (player POV) looks like +180 → +170 STM and investigate misses it."""
+    board = chess.Board()
+    assert investigate(chess.engine.Cp(180), chess.engine.Cp(170), board) is False
+    assert (
+        player_blunder_swing(
+            chess.engine.Cp(180),
+            chess.engine.Cp(170),
+            win_cp=180,
+            even_cp=120,
+        )
+        is True
+    )
+    # Already lost before — ignore.
+    assert (
+        player_blunder_swing(
+            chess.engine.Cp(-250),
+            chess.engine.Cp(300),
+            win_cp=180,
+            even_cp=120,
+        )
+        is False
+    )
+
+
+def test_find_cards_maps_opp_side_tactic_to_own_error():
+    """Opponent-to-move tactic after our slip → own card on the before-board."""
+    before_fen = "6k1/5ppp/8/8/8/8/5PPP/4Q1K1 w - - 0 1"
+    blunder = chess.Move.from_uci("e1e8")  # hangs queen / nonsense check idea
+    before = chess.Board(before_fen)
+    after = before.copy()
+    after.push(blunder)
+    assert after.turn == chess.BLACK
+
+    from app.pipeline.tactics_gen import Tactic
+
+    fake_tactic = Tactic(
+        fen=after.fen(),
+        blunder_uci=blunder.uci(),
+        moves=["g8h8", "e8e5", "h8g8"],
+        category="Material",
+        ply=0,
+        strict=False,
+    )
+
+    def analyse(b: chess.Board, depth: int):
+        # After our blunder, black STM is clearly better → player_blunder_swing.
+        if b.fen() == after.fen():
+            return chess.engine.Cp(200)
+        return chess.engine.Cp(180)
+
+    def play(b: chess.Board, depth: int):
+        return next(iter(b.legal_moves)), chess.engine.Cp(0)
+
+    def analyze_board(b: chess.Board, depth: int, multipv: int) -> FenAnalysis:
+        if b.fen() == before.fen():
+            return FenAnalysis(
+                fen=b.fen(),
+                lines=[
+                    PvLine(rank=1, uci=["e1a5"], score_cp=180, score_mate=None),
+                    PvLine(rank=2, uci=["e1e2"], score_cp=100, score_mate=None),
+                    PvLine(rank=3, uci=["g2g3"], score_cp=80, score_mate=None),
+                ],
+                from_cache=False,
+            )
+        # After played: black to move, black is winning → player POV flips to loss.
+        return FenAnalysis(
+            fen=b.fen(),
+            lines=[PvLine(rank=1, uci=["g8h8"], score_cp=250, score_mate=None)],
+            from_cache=False,
+        )
+
+    with patch("app.pipeline.tactics_gen.try_build_tactic", return_value=fake_tactic):
+        moments = find_cards_in_game(
+            before_fen,
+            [blunder],
+            player_color=chess.WHITE,
+            depth=4,
+            strict=False,
+            max_cards=5,
+            win_cp=180,
+            even_cp=120,
+            play=play,
+            analyse=analyse,
+            include_own_errors=True,
+            analyze_board=analyze_board,
+        )
+
+    assert len(moments) == 1
+    m = moments[0]
+    assert m.kind == "own"
+    assert m.source == "tactics"
+    assert m.severity in ("inaccuracy", "mistake", "blunder")
+    assert board_key(m.fen) == board_key(before_fen)
+    assert m.played_uci == blunder.uci()
+    assert m.best_line[0] == "e1a5"
+
+
+def test_find_cards_user_side_tactic_stays_opportunity():
+    before_fen = "6k1/5ppp/8/8/8/8/5PPP/4Q1K1 b - - 0 1"
+    blunder = chess.Move.from_uci("g8h8")
+    before = chess.Board(before_fen)
+    after = before.copy()
+    after.push(blunder)
+    assert after.turn == chess.WHITE
+
+    from app.pipeline.tactics_gen import Tactic
+
+    fake_tactic = Tactic(
+        fen=after.fen(),
+        blunder_uci=blunder.uci(),
+        moves=["e1e8", "h8g8", "e8e5"],
+        category="Material",
+        ply=0,
+        strict=False,
+    )
+
+    def analyse(b: chess.Board, depth: int):
+        if b.fen() == after.fen():
+            return chess.engine.Cp(350)
+        return chess.engine.Cp(20)
+
+    def play(b: chess.Board, depth: int):
+        return next(iter(b.legal_moves)), chess.engine.Cp(0)
+
+    with patch("app.pipeline.tactics_gen.try_build_tactic", return_value=fake_tactic):
+        moments = find_cards_in_game(
+            before_fen,
+            [blunder],
+            player_color=chess.WHITE,
+            depth=4,
+            strict=False,
+            max_cards=5,
+            play=play,
+            analyse=analyse,
+            include_own_errors=True,
+        )
+
+    assert len(moments) == 1
+    assert moments[0].kind == "opportunity"
+    assert moments[0].severity == "excellent"
+    assert board_key(moments[0].fen) == board_key(after.fen())

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { GymChrome } from "../components/GymChrome";
 import { useT, type MessageKey } from "../i18n";
 import { getStats, type Stats, type TagStat } from "../lib/api";
 import { PRACTICE_DECKS, practiceDeckTitle } from "../lib/practiceDecks";
@@ -36,12 +37,14 @@ function themeHrefs(tag: string) {
   const q = encodeURIComponent(tag);
   return {
     review: `/cards/review?tag=${q}`,
+    reviewAgain: `/cards/review?tag=${q}&all=1`,
     test: `/cards/test?tag=${q}`,
   };
 }
 
 export function GymPage() {
   const t = useT();
+  const location = useLocation();
   const [stats, setStats] = useState<Stats | null>(null);
   const [sort, setSort] = useState<DeckSort>("suggested");
 
@@ -57,9 +60,19 @@ export function GymPage() {
     return () => {
       live = false;
     };
+  }, [location.key]);
+
+  useEffect(() => {
+    function onFocus() {
+      getStats()
+        .then(setStats)
+        .catch(() => setStats(null));
+    }
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
   }, []);
 
-  const shortlist = useMemo(() => resolveFocusShortlist(stats, 5), [stats]);
+  const shortlist = useMemo(() => resolveFocusShortlist(stats, 5, t), [stats, t]);
   const hasAnyCards = (stats?.total_cards ?? 0) > 0;
 
   const statsByTag = useMemo(() => {
@@ -88,11 +101,7 @@ export function GymPage() {
 
   return (
     <div className="page dash-page gym-page">
-      <header className="dash-hero">
-        <p className="home-eyebrow">{t("gym.eyebrow")}</p>
-        <h1>{t("gym.title")}</h1>
-        <p className="home-lead">{t("gym.lead")}</p>
-      </header>
+      <GymChrome active="cards" />
 
       {!hasAnyCards ? (
         <section className="session-strip pattern-strip" aria-label={t("gym.focusAria")}>
@@ -108,44 +117,42 @@ export function GymPage() {
                 {t("nav.yourCards")}
               </Link>
             </div>
-            <p className="home-tertiary-links">
-              <Link to="/puzzles">{t("gym.emptyTactics")}</Link>
-            </p>
           </div>
         </section>
       ) : (
         <>
-          {shortlist.length > 0 && (
-            <section className="session-strip pattern-strip" aria-label={t("gym.focusAria")}>
-              <div className="session-copy">
-                <p className="guided-kicker">{t("gym.focusKicker")}</p>
-                <h2 className="guided-title">{t("gym.focusTitle")}</h2>
-                <p className="guided-why">{t("gym.focusWhy")}</p>
-                <ul className="gym-focus-list">
-                  {shortlist.map((pattern, i) => {
-                    const hrefs = themeHrefs(pattern.tag);
-                    return (
-                      <li key={pattern.tag} className="gym-focus-item">
-                        <div className="gym-focus-copy">
-                          <p className="gym-focus-rank">{i + 1}</p>
-                          <div>
-                            <h3 className="gym-focus-title">{pattern.title}</h3>
-                            <p className="guided-hint">{patternMeta(pattern, t)}</p>
-                          </div>
-                        </div>
-                        <div className="guided-actions gym-focus-actions">
-                          <Link className="home-cta home-cta-primary" to={hrefs.review}>
-                            {t("nav.review")}
-                          </Link>
-                          <Link className="home-cta ghost-link" to={hrefs.test}>
-                            {t("nav.testYourself")}
-                          </Link>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
+          {shortlist.length > 0 ? (
+            <section className="gym-focus-strip" aria-label={t("gym.focusAria")}>
+              <p className="gym-focus-label">{t("gym.focusKicker")}</p>
+              <ul className="gym-focus-list">
+                {shortlist.map((pattern, i) => {
+                  const hrefs = themeHrefs(pattern.tag);
+                  return (
+                    <li key={pattern.tag} className="gym-focus-item">
+                      <Link className="gym-focus-main" to={hrefs.review}>
+                        <span className="gym-focus-rank">{i + 1}</span>
+                        <span className="gym-focus-title">{pattern.title}</span>
+                        <span className="gym-focus-meta">
+                          {t("gym.metaDueReview", { count: pattern.due_review })}
+                        </span>
+                      </Link>
+                      <div className="gym-focus-actions">
+                        <Link className="gym-focus-review" to={hrefs.review}>
+                          {t("nav.review")}
+                        </Link>
+                        <Link className="gym-focus-test" to={hrefs.test}>
+                          {t("nav.testYourself")}
+                        </Link>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : (
+            <section className="gym-focus-strip is-caught-up" aria-label={t("gym.focusAria")}>
+              <p className="gym-focus-label">{t("gym.focusCaughtUpKicker")}</p>
+              <p className="gym-focus-caught-up">{t("gym.focusCaughtUpWhy")}</p>
             </section>
           )}
 
@@ -171,11 +178,14 @@ export function GymPage() {
             <ul className="practice-deck-grid">
               {allThemes.map((row) => {
                 const meta = PRACTICE_DECKS.find((d) => d.tag === row.tag);
-                const title = meta?.title ?? practiceDeckTitle(row.tag);
-                const tease = meta?.tease ?? "";
+                const title = meta ? t(meta.titleKey) : practiceDeckTitle(row.tag, t);
+                const tease = meta ? t(meta.teaseKey) : "";
                 const accent = meta?.accent ?? "#6b8f71";
                 const hrefs = themeHrefs(row.tag);
                 const disabled = row.cards <= 0;
+                const due = row.due_review ?? 0;
+                const reviewHref = due > 0 ? hrefs.review : hrefs.reviewAgain;
+                const reviewLabel = due > 0 ? t("nav.review") : t("common.practiceResting");
                 return (
                   <li
                     key={row.tag}
@@ -201,8 +211,8 @@ export function GymPage() {
                         <span className="hint">{t("gym.themeEmpty")}</span>
                       ) : (
                         <>
-                          <Link className="button-link" to={hrefs.review}>
-                            {t("nav.review")}
+                          <Link className="button-link" to={reviewHref}>
+                            {reviewLabel}
                           </Link>
                           <Link className="button-link ghost-link" to={hrefs.test}>
                             {t("nav.testYourself")}
@@ -216,9 +226,7 @@ export function GymPage() {
             </ul>
           </section>
 
-          <p className="home-tertiary-links gym-tactics-link">
-            <Link to="/puzzles">{t("gym.tacticsExtra")}</Link>
-            <span aria-hidden="true"> · </span>
+          <p className="home-tertiary-links gym-import-link">
             <Link to="/cards/upload">{t("gym.importMore")}</Link>
           </p>
         </>

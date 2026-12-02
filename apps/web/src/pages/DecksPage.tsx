@@ -142,8 +142,8 @@ export function DecksPage() {
       <ul className="practice-deck-grid">
         {decks.map((row) => {
           const meta = PRACTICE_DECKS.find((d) => d.tag === row.tag);
-          const title = meta?.title ?? practiceDeckTitle(row.tag);
-          const tease = meta?.tease ?? "";
+          const title = meta ? t(meta.titleKey) : practiceDeckTitle(row.tag, t);
+          const tease = meta ? t(meta.teaseKey) : "";
           const accent = meta?.accent ?? "#6b8f71";
           const tag = row.tag;
           return (

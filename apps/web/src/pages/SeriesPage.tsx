@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { useT } from "../i18n";
+import { localizeSeries } from "../lib/lesson/localizeContent";
 import { getLesson } from "../lib/lesson/sampleLesson";
 import { getSeries } from "../lib/lesson/seriesCatalog";
 
@@ -11,7 +12,8 @@ function fmtDuration(sec: number): string {
 export function SeriesPage() {
   const t = useT();
   const { seriesId = "" } = useParams();
-  const series = getSeries(seriesId);
+  const raw = getSeries(seriesId);
+  const series = raw ? localizeSeries(raw, t) : null;
 
   if (!series) {
     return (

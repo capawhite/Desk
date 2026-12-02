@@ -1,6 +1,8 @@
 import { Chess } from "chess.js";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChessBoard } from "./ChessBoard";
+import { useT } from "../i18n";
+import { fenKey } from "../lib/engine/fenKey";
 import { formatEval } from "../lib/engine/score";
 import { useEngine } from "../lib/engine/useEngine";
 import type { Analysis } from "../lib/engine/types";
@@ -15,7 +17,8 @@ import {
 } from "../lib/lesson/playSession";
 import { tryDropUci } from "../lib/lesson/tryDrop";
 import type { BoardOrientation } from "../lib/lesson/types";
-import { lastMoveSquares, uciLineToSan, uciToArrow } from "../lib/uci";
+import { playBoardPly, playSfx } from "../lib/sfx/soundBus";
+import { lastMoveSquares, plyFlags, uciLineToSan, uciToArrow } from "../lib/uci";
 
 export type LessonBoardMode = "watch" | "colorPick" | "play" | "analyze";
 
@@ -63,6 +66,7 @@ export function LessonBoard({
   onResume,
   onSavePosition,
 }: Props) {
+  const t = useT();
   const engine = useEngine();
   const playGen = useRef(0);
   const [mode, setMode] = useState<LessonBoardMode>(initialMode);
@@ -124,22 +128,32 @@ export function LessonBoard({
       const delay = 350 + Math.floor(Math.random() * 250);
       window.setTimeout(() => {
         void (async () => {
-          const result = await engine.analyze(replyFen, DEFAULT_SEARCH);
-          if (gen !== playGen.current) return;
-          const uci = result.bestMove;
-          if (!uci) {
+          try {
+            const result = await engine.analyze(replyFen, DEFAULT_SEARCH);
+            if (gen !== playGen.current) return;
+            const uci = result.bestMove;
+            if (!uci) {
+              setEngineThinking(false);
+              return;
+            }
+            setPlay((prev) => {
+              if (!prev || gen !== playGen.current) return prev;
+              const flags = plyFlags(prev.fen, uci);
+              const next = applyPlayUci(prev, uci, "engine");
+              if (!next) return prev;
+              playBoardPly({
+                capture: flags.capture,
+                check: next.status === "playing" && flags.check,
+              });
+              if (next.status === "checkmate") playSfx("lose");
+              setSessionFen(next.fen);
+              setSessionMove(uci);
+              return next;
+            });
             setEngineThinking(false);
-            return;
+          } catch {
+            if (gen === playGen.current) setEngineThinking(false);
           }
-          setPlay((prev) => {
-            if (!prev || gen !== playGen.current) return prev;
-            const next = applyPlayUci(prev, uci, "engine");
-            if (!next) return prev;
-            setSessionFen(next.fen);
-            setSessionMove(uci);
-            return next;
-          });
-          setEngineThinking(false);
         })();
       }, delay);
     },
@@ -155,22 +169,34 @@ export function LessonBoard({
       setBoardMode("play");
       setEngineThinking(false);
       playGen.current += 1;
+      engine.cancel();
       if (!humanToMove(session)) requestEngineReply(session);
     },
-    [frozenFen, requestEngineReply, setBoardMode],
+    [engine, frozenFen, requestEngineReply, setBoardMode],
   );
 
   useEffect(() => {
     if (mode !== "analyze") return;
+    // Drop stale Eval/Best immediately so a previous PV is never SAN'd on a new FEN.
+    setAnalysis(null);
+    engine.cancel();
     let cancelled = false;
+    const targetKey = fenKey(sessionFen);
     void (async () => {
-      const result = await engine.analyze(sessionFen, DEFAULT_SEARCH);
-      if (!cancelled) setAnalysis(result);
+      try {
+        const result = await engine.analyze(sessionFen, DEFAULT_SEARCH);
+        if (cancelled) return;
+        if (fenKey(result.fen) !== targetKey) return;
+        setAnalysis(result);
+      } catch {
+        /* aborted or worker error — leave analysis empty */
+      }
     })();
     return () => {
       cancelled = true;
+      engine.cancel();
     };
-  }, [mode, sessionFen, engine.analyze]);
+  }, [mode, sessionFen, engine]);
 
   const watching = mode === "watch";
   const displayFen = watching ? fen : sessionFen;
@@ -211,7 +237,12 @@ export function LessonBoard({
   function onPieceDrop(source: string, target: string, piece: string): boolean {
     if (mode === "analyze") {
       const dropped = tryDropUci(sessionFen, source, target, piece);
-      if (!dropped) return false;
+      if (!dropped) {
+        playSfx("illegal");
+        return false;
+      }
+      const flags = plyFlags(sessionFen, dropped.uci);
+      playBoardPly({ capture: flags.capture, check: flags.check });
       setAnalyzeHistory((h) => [...h, dropped.uci]);
       setSessionFen(dropped.fenAfter);
       setSessionMove(dropped.uci);
@@ -220,9 +251,18 @@ export function LessonBoard({
     if (mode === "play" && play) {
       if (!humanToMove(play) || engineThinking) return false;
       const dropped = tryDropUci(play.fen, source, target, piece);
-      if (!dropped) return false;
+      if (!dropped) {
+        playSfx("illegal");
+        return false;
+      }
+      const flags = plyFlags(play.fen, dropped.uci);
       const next = applyPlayUci(play, dropped.uci, "human");
       if (!next) return false;
+      playBoardPly({
+        capture: flags.capture,
+        check: next.status === "playing" && flags.check,
+      });
+      if (next.status === "checkmate") playSfx("win");
       setPlay(next);
       setSessionFen(next.fen);
       setSessionMove(dropped.uci);
@@ -240,6 +280,7 @@ export function LessonBoard({
     setPlay(next);
     setSessionFen(next.fen);
     setSessionMove(next.history.length ? next.history[next.history.length - 1]!.uci : null);
+    playSfx("takeback");
   }
 
   function onAnalyzeTakeBack() {
@@ -259,37 +300,42 @@ export function LessonBoard({
     setSessionFen(game.fen());
     setSessionMove(last);
     setBoardEpoch((n) => n + 1);
+    playSfx("takeback");
   }
 
   const playStatus =
     play?.status === "checkmate"
       ? play.history[play.history.length - 1]?.by === "human"
-        ? "Checkmate — you win"
-        : "Checkmate — engine wins"
+        ? t("board.checkmateYouWin")
+        : t("board.checkmateEngineWins")
       : play?.status === "stalemate"
-        ? "Draw"
+        ? t("board.draw")
         : engineThinking
-          ? "Engine thinking…"
+          ? t("board.engineThinking")
           : play && humanToMove(play)
-            ? "Your move"
-            : "Waiting…";
+            ? t("board.yourMove")
+            : t("board.waiting");
 
+  const liveAnalysis =
+    analysis && fenKey(analysis.fen) === fenKey(sessionFen) ? analysis : null;
   const bestLineSan =
-    analysis && analysis.pv.length
-      ? uciLineToSan(sessionFen, analysis.pv)
-      : analysis?.bestMove
-        ? analysis.bestMove
+    liveAnalysis && liveAnalysis.pv.length
+      ? uciLineToSan(sessionFen, liveAnalysis.pv)
+      : liveAnalysis?.bestMove
+        ? liveAnalysis.bestMove
         : "…";
 
+  const playColorLabel = play?.humanColor === "black" ? t("board.black") : t("board.white");
+
   return (
-    <section className="lesson-board-col" aria-label="Chessboard">
+    <section className="lesson-board-col" aria-label={t("board.chessboard")}>
       {watching && showPlayAnalyze && (
         <div className="lesson-mode-toolbar">
           <button type="button" className="home-cta home-cta-primary" onClick={beginColorPick}>
-            Play vs computer
+            {t("board.playVsComputer")}
           </button>
           <button type="button" className="home-cta" onClick={beginAnalyze}>
-            Analyze
+            {t("board.analyze")}
           </button>
         </div>
       )}
@@ -306,26 +352,26 @@ export function LessonBoard({
       />
       <div className="lesson-board-meta">
         {mode === "colorPick" && (
-          <div className="lesson-mode-panel" role="region" aria-label="Choose side">
-            <p className="lesson-exercise-prompt">Play this position as…</p>
+          <div className="lesson-mode-panel" role="region" aria-label={t("board.chooseSide")}>
+            <p className="lesson-exercise-prompt">{t("board.playAs")}</p>
             <div className="lesson-exercise-actions">
               <button type="button" className="home-cta home-cta-primary" onClick={() => startPlay("white")}>
-                White
+                {t("board.white")}
               </button>
               <button type="button" className="home-cta home-cta-primary" onClick={() => startPlay("black")}>
-                Black
+                {t("board.black")}
               </button>
               <button type="button" className="home-cta" onClick={exitToWatch}>
-                Cancel
+                {t("board.cancel")}
               </button>
             </div>
           </div>
         )}
 
         {mode === "play" && play && (
-          <div className="lesson-mode-panel" role="region" aria-label="Play vs computer">
+          <div className="lesson-mode-panel" role="region" aria-label={t("board.playVsComputer")}>
             <p className="lesson-exercise-prompt">
-              Playing as {play.humanColor}. {playStatus}
+              {t("board.playingAs", { color: playColorLabel, status: playStatus })}
             </p>
             <div className="lesson-exercise-actions">
               <button
@@ -334,7 +380,7 @@ export function LessonBoard({
                 onClick={onPlayTakeBack}
                 disabled={play.history.length === 0 || engineThinking}
               >
-                Take back
+                {t("board.takeBack")}
               </button>
               {onSavePosition && (
                 <button
@@ -348,24 +394,24 @@ export function LessonBoard({
                     })
                   }
                 >
-                  Create card
+                  {t("board.createCard")}
                 </button>
               )}
               <button type="button" className="home-cta home-cta-primary" onClick={exitToWatch}>
-                End game
+                {t("board.endGame")}
               </button>
             </div>
           </div>
         )}
 
         {mode === "analyze" && (
-          <div className="lesson-mode-panel" role="region" aria-label="Analysis">
+          <div className="lesson-mode-panel" role="region" aria-label={t("board.analysis")}>
             <p className="lesson-engine-score">
-              Eval <strong>{analysis ? formatEval(analysis.eval) : "…"}</strong>
-              <span className="muted"> (White)</span>
+              {t("board.eval")} <strong>{liveAnalysis ? formatEval(liveAnalysis.eval) : "…"}</strong>
+              <span className="muted"> {t("board.whitePerspective")}</span>
             </p>
             <p className="lesson-engine-line">
-              Best <span className="lesson-engine-pv">{bestLineSan}</span>
+              {t("board.best")} <span className="lesson-engine-pv">{bestLineSan}</span>
             </p>
             <div className="lesson-exercise-actions">
               <button
@@ -374,7 +420,7 @@ export function LessonBoard({
                 onClick={onAnalyzeTakeBack}
                 disabled={analyzeHistory.length === 0}
               >
-                Take back
+                {t("board.takeBack")}
               </button>
               {onSavePosition && (
                 <button
@@ -384,15 +430,15 @@ export function LessonBoard({
                     onSavePosition({
                       fen: sessionFen,
                       mode: "analyze",
-                      suggestedBestUci: analysis?.bestMove ?? null,
+                      suggestedBestUci: liveAnalysis?.bestMove ?? null,
                     })
                   }
                 >
-                  Create card
+                  {t("board.createCard")}
                 </button>
               )}
               <button type="button" className="home-cta home-cta-primary" onClick={exitToWatch}>
-                Exit analysis
+                {t("board.exitAnalysis")}
               </button>
             </div>
           </div>

@@ -18,6 +18,8 @@ export type Analysis = {
 
 export type Analyzer = {
   analyze(fen: string, limits?: SearchLimits): Promise<Analysis>;
+  /** Abort in-flight / queued searches (optional). */
+  cancel?: () => void;
   dispose?: () => void;
 };
 

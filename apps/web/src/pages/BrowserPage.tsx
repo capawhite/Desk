@@ -5,9 +5,10 @@ import { useT, type MessageKey } from "../i18n";
 import { clearPersonalCards, deleteCard, getHealth, listCards, type Card } from "../lib/api";
 import { displayTags, formatTagLabel, isDisplayTag } from "../lib/cardTags";
 import {
-  BROWSE_SOURCES,
+  BROWSE_SOURCE_VALUES,
   fromFilterValue,
   isCuratedSource,
+  severityLabel,
   sourceBadge,
 } from "../lib/cardSource";
 
@@ -57,7 +58,9 @@ export function BrowserPage() {
 
   function labelTag(tagName: string): string {
     const key = KNOWN_TAG_KEYS[tagName];
-    return key ? t(key) : formatTagLabel(tagName);
+    if (key) return t(key);
+    if (SEVERITIES.includes(tagName as (typeof SEVERITIES)[number])) return severityLabel(tagName, t);
+    return formatTagLabel(tagName, t);
   }
 
   useEffect(() => {
@@ -215,7 +218,7 @@ export function BrowserPage() {
   }
 
   function tileMeta(c: Card): ReactNode {
-    return <span className="card-source-badge">{sourceBadge(c)}</span>;
+    return <span className="card-source-badge">{sourceBadge(c, t)}</span>;
   }
 
   function tileActions(c: Card): ReactNode {
@@ -269,9 +272,9 @@ export function BrowserPage() {
           {t("cards.source")}
           <select value={source} onChange={(e) => setSource(e.target.value)}>
             <option value="">{t("common.all")}</option>
-            {BROWSE_SOURCES.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
+            {BROWSE_SOURCE_VALUES.map((value) => (
+              <option key={value} value={value}>
+                {t(`sources.${value}` as MessageKey)}
               </option>
             ))}
           </select>

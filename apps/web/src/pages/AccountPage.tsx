@@ -8,6 +8,7 @@ import {
   registerAccount,
   type AuthMe,
 } from "../lib/api";
+import { getSfxPrefs, setSfxEnabled, unlockAudio } from "../lib/sfx/soundBus";
 
 export function AccountPage() {
   const t = useT();
@@ -17,6 +18,7 @@ export function AccountPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [soundsOn, setSoundsOn] = useState(() => getSfxPrefs().enabled);
 
   useEffect(() => {
     let live = true;
@@ -97,6 +99,24 @@ export function AccountPage() {
       </header>
 
       {error && <p className="error">{error}</p>}
+
+      <section className="account-prefs">
+        <label className="toggle-row">
+          <input
+            type="checkbox"
+            checked={soundsOn}
+            onChange={(event) => {
+              unlockAudio();
+              const next = setSfxEnabled(event.target.checked);
+              setSoundsOn(next.enabled);
+            }}
+          />
+          <span>
+            {t("account.sounds")}
+            <span className="hint">{t("account.soundsHint")}</span>
+          </span>
+        </label>
+      </section>
 
       {signedIn ? (
         <div className="actions">

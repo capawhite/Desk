@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
 import { useT } from "../i18n";
 import { listLessons } from "../lib/lesson/catalog";
+import { localizeLessonItem } from "../lib/lesson/localizeContent";
 
 export function LessonsIndexPage() {
   const t = useT();
-  const lessons = listLessons();
+  const lessons = listLessons().map((item) => localizeLessonItem(item, t));
   return (
     <main className="page lesson-page">
       <header className="lesson-header">

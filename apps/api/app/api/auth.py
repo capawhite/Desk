@@ -6,10 +6,10 @@ from typing import Optional
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app import catalog
-from app.auth_passwords import MIN_PASSWORD_LEN
+from app.auth_passwords import MAX_PASSWORD_BYTES, MIN_PASSWORD_LEN
 from app.auth_store import (
     account_key,
     authenticate,
@@ -18,17 +18,28 @@ from app.auth_store import (
     get_account,
     get_account_by_email,
     guest_key,
+    link_session,
     linked_account_id,
     unlink_session,
 )
 from app.config import COOKIE_SECURE
+from app.limits import assert_can_login, assert_can_register, client_ip_from
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
 
 
 class AuthCredentials(BaseModel):
     email: str = Field(..., min_length=3, max_length=320)
-    password: str = Field(..., min_length=MIN_PASSWORD_LEN, max_length=128)
+    password: str = Field(..., min_length=MIN_PASSWORD_LEN, max_length=MAX_PASSWORD_BYTES)
+
+    @field_validator("password")
+    @classmethod
+    def password_within_bcrypt_bytes(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > MAX_PASSWORD_BYTES:
+            raise ValueError(
+                f"Password must be at most {MAX_PASSWORD_BYTES} bytes (bcrypt limit)."
+            )
+        return value
 
 
 class MeOut(BaseModel):
@@ -53,6 +64,31 @@ def _me(session_id: str) -> MeOut:
     return MeOut(authenticated=False, email=None, user_id=guest_key(session_id))
 
 
+def _set_session_cookie(response: Response, session_id: str) -> None:
+    response.set_cookie(
+        catalog.COOKIE,
+        session_id,
+        httponly=True,
+        samesite="lax",
+        path="/",
+        secure=COOKIE_SECURE,
+    )
+
+
+def _rotate_authenticated_session(
+    request: Request, response: Response, old_sid: str, account_id: str
+) -> str:
+    """Claim guest data, then issue a fresh session cookie (fixation hardening)."""
+    claim_session_into_account(old_sid, account_id)
+    catalog.drop_session(old_sid)
+    fresh = uuid4().hex
+    unlink_session(old_sid)
+    link_session(fresh, account_id)
+    request.state.session_id = fresh
+    _set_session_cookie(response, fresh)
+    return fresh
+
+
 @router.get("/me", response_model=MeOut)
 def me(request: Request) -> MeOut:
     sid = catalog.session_id_from(request)
@@ -60,7 +96,8 @@ def me(request: Request) -> MeOut:
 
 
 @router.post("/register", response_model=MeOut)
-def register(body: AuthCredentials, request: Request) -> MeOut:
+def register(body: AuthCredentials, request: Request, response: Response) -> MeOut:
+    assert_can_register(client_ip_from(request))
     email = _normalize_email(body.email)
     if "@" not in email or "." not in email.split("@")[-1]:
         raise HTTPException(400, "Enter a valid email address.")
@@ -68,21 +105,20 @@ def register(body: AuthCredentials, request: Request) -> MeOut:
         raise HTTPException(409, "An account with this email already exists.")
     sid = catalog.session_id_from(request)
     account = create_account(email, body.password)
-    claim_session_into_account(sid, account.id)
-    catalog.drop_session(sid)
-    return _me(sid)
+    fresh = _rotate_authenticated_session(request, response, sid, account.id)
+    return _me(fresh)
 
 
 @router.post("/login", response_model=MeOut)
-def login(body: AuthCredentials, request: Request) -> MeOut:
+def login(body: AuthCredentials, request: Request, response: Response) -> MeOut:
+    assert_can_login(client_ip_from(request))
     email = _normalize_email(body.email)
     account = authenticate(email, body.password)
     if account is None:
         raise HTTPException(401, "Invalid email or password.")
     sid = catalog.session_id_from(request)
-    claim_session_into_account(sid, account.id)
-    catalog.drop_session(sid)
-    return _me(sid)
+    fresh = _rotate_authenticated_session(request, response, sid, account.id)
+    return _me(fresh)
 
 
 @router.post("/logout", response_model=MeOut)
@@ -93,12 +129,5 @@ def logout(request: Request, response: Response) -> MeOut:
     # Rotate to a fresh guest cookie so the browser no longer sees account data.
     fresh = uuid4().hex
     request.state.session_id = fresh
-    response.set_cookie(
-        catalog.COOKIE,
-        fresh,
-        httponly=True,
-        samesite="lax",
-        path="/",
-        secure=COOKIE_SECURE,
-    )
+    _set_session_cookie(response, fresh)
     return MeOut(authenticated=False, email=None, user_id=guest_key(fresh))

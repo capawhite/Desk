@@ -26,25 +26,31 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/apps/puzzles/backend
         run: pytest
 
+      - name: Alembic upgrade (throwaway SQLite)
+        working-directory: apps/api
+        env:
+          DATABASE_URL: sqlite:////tmp/desk_alembic_ci.db
+        run: alembic upgrade head
+
+      - name: pytest (puzzles backend)
+        working-directory: apps/puzzles/backend
+        run: pytest
+
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
           cache: npm
-          cache-dependency-path: |
-            apps/web/package-lock.json
-            apps/puzzles/web/package-lock.json
+          cache-dependency-path: apps/web/package-lock.json
 
       - name: vitest (web)
         run: |
           npm --prefix apps/web ci
           npm --prefix apps/web test
 
+      - name: eslint (web)
+        run: npm --prefix apps/web run lint
+
       - name: playwright (web smoke)
         run: |
           npx --prefix apps/web playwright install --with-deps chromium
           npm --prefix apps/web run test:e2e
-
-      - name: vitest (puzzles web)
-        run: |
-          npm --prefix apps/puzzles/web ci
-          npm --prefix apps/puzzles/web test

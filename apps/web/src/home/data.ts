@@ -1,5 +1,7 @@
+import type { TFunction } from "../i18n";
 import { listLessons } from "../lib/lesson/catalog";
 import { articleStats, companionSeriesIdForArticle } from "../lib/lesson/articleStats";
+import { localizeLessonItem, localizeSeries } from "../lib/lesson/localizeContent";
 import { getSeries, listSeries } from "../lib/lesson/seriesCatalog";
 
 export type LessonMediaType = "pdf" | "video";
@@ -59,28 +61,32 @@ function companionSeriesHref(seriesId: string): string {
   return getSeries(seriesId)?.href ?? `/series/${seriesId}`;
 }
 
-function fromSeries(): LessonCard[] {
-  return listSeries().map((series) => ({
-    id: series.id,
-    type: "video" as const,
-    title: series.title,
-    source: series.source,
-    tags: series.tags,
-    media: {
-      kind: "video" as const,
-      videoCount: series.episodeIds.length,
-      companionPdfId: series.companionPdfId,
-    },
-    progress: "new" as const,
-    progressPct: 0,
-    href: series.href,
-    startHere: true,
-  }));
+function fromSeries(t?: TFunction): LessonCard[] {
+  return listSeries().map((raw) => {
+    const series = t ? localizeSeries(raw, t) : raw;
+    return {
+      id: series.id,
+      type: "video" as const,
+      title: series.title,
+      source: series.source,
+      tags: series.tags,
+      media: {
+        kind: "video" as const,
+        videoCount: series.episodeIds.length,
+        companionPdfId: series.companionPdfId,
+      },
+      progress: "new" as const,
+      progressPct: 0,
+      href: series.href,
+      startHere: true,
+    };
+  });
 }
 
-function fromCatalog(): LessonCard[] {
+function fromCatalog(t?: TFunction): LessonCard[] {
   const cards: LessonCard[] = [];
-  for (const item of listLessons()) {
+  for (const raw of listLessons()) {
+    const item = t ? localizeLessonItem(raw, t) : raw;
     if (item.kind === "video") {
       cards.push({
         id: item.id,
@@ -117,8 +123,8 @@ function fromCatalog(): LessonCard[] {
   return cards;
 }
 
-export function getLibraryLessons(): LessonCard[] {
-  return [...fromSeries(), ...fromCatalog()];
+export function getLibraryLessons(t?: TFunction): LessonCard[] {
+  return [...fromSeries(t), ...fromCatalog(t)];
 }
 
 export function filterLessons(

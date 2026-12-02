@@ -1,8 +1,11 @@
-"""engine_available reuses a shared Stockfish process."""
+"""engine_available / analyze_fen use the eval engine; import uses a separate process."""
 
 from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
+
+import chess
+import chess.engine
 
 from app.engine import stockfish
 
@@ -41,4 +44,33 @@ def test_analyze_fen_reuses_shared_engine(monkeypatch):
         assert fake_eng.analyse.call_count == 2
         assert first.from_cache is False
         assert second.from_cache is False
+    stockfish.clear_engine_available_cache()
+
+
+def test_eval_and_import_use_separate_engines():
+    stockfish.clear_engine_available_cache()
+    eval_eng = MagicMock()
+    import_eng = MagicMock()
+
+    fake_score = MagicMock()
+    fake_score.pov.return_value.is_mate.return_value = False
+    fake_score.pov.return_value.score.return_value = 0
+    fake_score.relative = chess.engine.Cp(0)
+    eval_eng.analyse.return_value = {"score": fake_score, "pv": []}
+    import_eng.analyse.return_value = {"score": fake_score}
+
+    engines = [eval_eng, import_eng]
+
+    def popen(_path):
+        return engines.pop(0)
+
+    fen = "8/8/8/8/8/8/8/4K2k w - - 0 1"
+    board = chess.Board(fen)
+    with patch.object(stockfish.chess.engine.SimpleEngine, "popen_uci", side_effect=popen) as mocked:
+        stockfish.analyze_fen(fen)
+        stockfish.analyse_depth_relative(board, 8)
+        assert mocked.call_count == 2
+        assert eval_eng.analyse.call_count == 1
+        assert import_eng.analyse.call_count == 1
+        assert eval_eng is not import_eng
     stockfish.clear_engine_available_cache()

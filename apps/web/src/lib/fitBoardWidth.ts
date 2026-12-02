@@ -10,7 +10,7 @@ export type FitBoardOpts = {
 };
 
 export function fitBoardWidth(opts: FitBoardOpts = {}): number {
-  const max = opts.max ?? 440;
+  const max = opts.max ?? 420;
   const min = opts.min ?? 240;
   const widthPad = opts.widthPad ?? 48;
   const heightChrome = opts.heightChrome ?? 340;

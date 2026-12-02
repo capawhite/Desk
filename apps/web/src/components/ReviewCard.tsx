@@ -3,19 +3,23 @@ import { Link, useNavigate } from "react-router-dom";
 import { ChessBoard } from "./ChessBoard";
 import { FlashCard } from "./FlashCard";
 import { MoveNav } from "./MoveNav";
-import { useT, type TFunction } from "../i18n";
+import { useT } from "../i18n";
 import { stashAnalyzeHandoff } from "../lib/analyzeHandoff";
 import { gradeCard, patchCard, type Card, type Grade, type GradeResult } from "../lib/api";
 import { displayTags, formatTagLabel } from "../lib/cardTags";
+import { severityLabel } from "../lib/cardSource";
+import { formatDueWhen } from "../lib/formatDueWhen";
 import { tryDropUci } from "../lib/lesson/tryDrop";
 import { stashPlayHandoff } from "../lib/playHandoff";
 import { cardToPuzzle, encodePuzzlePayload, PUZZLE_HANDOFF_KEY } from "../lib/puzzle/cardToPuzzle";
 import { isPuzzleWorthy } from "../lib/puzzle/puzzleFilter";
+import { playBoardPly, playSfx } from "../lib/sfx/soundBus";
 import {
   answerArrows,
   BEST_ARROW_COLOR,
   fenAfterUci,
   PLAYED_ARROW_COLOR,
+  plyFlags,
   uciLineToNumberedSan,
   uciLineToSan,
   uciToArrow,
@@ -24,28 +28,15 @@ import {
 type Side = "front" | "back";
 type Reveal = "played" | "best";
 
-function formatDueWhen(dueAt: string | null, intervalDays: number, t: TFunction): string {
-  if (dueAt) {
-    const ms = new Date(dueAt).getTime() - Date.now();
-    if (Number.isFinite(ms)) {
-      if (ms <= 60_000) return t("flash.dueSoon");
-      const hours = Math.round(ms / 3_600_000);
-      if (hours < 48) return t("flash.dueInHours", { hours: Math.max(1, hours) });
-      const days = Math.round(ms / 86_400_000);
-      return t("flash.dueInDays", { days: Math.max(1, days) });
-    }
-  }
-  if (intervalDays > 0) return t("flash.dueInDays", { days: Math.max(1, Math.round(intervalDays)) });
-  return t("flash.dueSoon");
-}
-
 type Props = {
   card: Card;
   boardWidth: number;
   onNext?: () => void;
+  /** Where Analyze / Play Back should return; defaults to this card’s view. */
+  returnTo?: string;
 };
 
-export function ReviewCard({ card, boardWidth, onNext }: Props) {
+export function ReviewCard({ card, boardWidth, onNext, returnTo }: Props) {
   const t = useT();
   const navigate = useNavigate();
   const [side, setSide] = useState<Side>("front");
@@ -100,12 +91,13 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
       return;
     }
     const best = (card.best_line ?? []).find((u) => u && u.length >= 4) ?? null;
+    const back = returnTo?.trim() || `/cards/view/${card.id}`;
     stashAnalyzeHandoff({
       fen,
       orientation: cardOrientation(),
       suggestedBestUci: fromFen && fromFen !== card.fen ? null : best,
       title: cardTitle(),
-      returnTo: `/cards/view/${card.id}`,
+      returnTo: back,
     });
     navigate("/analyze");
   }
@@ -116,11 +108,12 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
       setHandoffError(t("flash.noPosition"));
       return;
     }
+    const back = returnTo?.trim() || `/cards/view/${card.id}`;
     stashPlayHandoff({
       fen: card.fen,
       orientation: cardOrientation(),
       title: cardTitle(),
-      returnTo: `/cards/view/${card.id}`,
+      returnTo: back,
     });
     navigate("/play");
   }
@@ -153,13 +146,19 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
       const next = stack.slice(0, -1);
       setExploreFen(next.length ? next[next.length - 1] : card.fen);
       setBoardEpoch((n) => n + 1);
+      playSfx("takeback");
       return next;
     });
   }
 
   function onExploreDrop(source: string, target: string, piece: string): boolean {
     const dropped = tryDropUci(exploreFen, source, target, piece);
-    if (!dropped) return false;
+    if (!dropped) {
+      playSfx("illegal");
+      return false;
+    }
+    const flags = plyFlags(exploreFen, dropped.uci);
+    playBoardPly({ capture: flags.capture, check: flags.check });
     setExploreFen(dropped.fenAfter);
     setExploreStack((stack) => [...stack, dropped.fenAfter]);
     return true;
@@ -193,6 +192,9 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
         const when = formatDueWhen(result.due_at, result.interval_days, t);
         setGradeWhen(when);
         setGradeOk(t("flash.graded", { when }));
+        if (grade === "got_it") playSfx("correct");
+        else if (grade === "partly") playSfx("next");
+        else playSfx("wrong");
         // Always show the schedule interstitial; Next advances the queue.
       } catch (e) {
         setGradeError(e instanceof Error ? e.message : String(e));
@@ -274,12 +276,14 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
       setPly(0);
       return;
     }
+    playSfx("hint");
     setReveal(which);
     setPly(moves.length ? 1 : 0);
   }
 
   function flipCard() {
     if (exploring) return;
+    playSfx("flip");
     if (side === "front") {
       setSide("back");
       setReveal(null);
@@ -330,7 +334,9 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
             />
             <div className="flash-front-caption">
               {card.severity ? (
-                <span className={`sev sev-${card.severity} flash-sev-pill`}>{card.severity}</span>
+                <span className={`sev sev-${card.severity} flash-sev-pill`}>
+                  {severityLabel(card.severity, t)}
+                </span>
               ) : null}
               <p className="flash-front-hint">{caption}</p>
             </div>
@@ -350,7 +356,9 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
               {(card.severity || playedNumbered) && (
                 <div className="flash-played-row">
                   {card.severity ? (
-                    <span className={`sev sev-${card.severity} flash-sev-pill`}>{card.severity}</span>
+                    <span className={`sev sev-${card.severity} flash-sev-pill`}>
+                      {severityLabel(card.severity, t)}
+                    </span>
                   ) : null}
                   {playedNumbered ? (
                     <p className="flash-played-inline">
@@ -378,7 +386,7 @@ export function ReviewCard({ card, boardWidth, onNext }: Props) {
                 <div className="tag-row flash-tags">
                   {visibleTags.map((tag) => (
                     <span key={tag} className="tag">
-                      {formatTagLabel(tag)}
+                      {formatTagLabel(tag, t)}
                     </span>
                   ))}
                 </div>

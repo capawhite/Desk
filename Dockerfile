@@ -1,20 +1,10 @@
-# Desk monorepo: flashcard UI + puzzles UI + API (+ Stockfish).
+# Desk monorepo: single web UI + API (+ Stockfish) + puzzles catalog backend.
 FROM node:20-bookworm-slim AS desk-web
 WORKDIR /src
 COPY apps/web/package.json apps/web/package-lock.json ./apps/web/
 RUN npm --prefix apps/web ci
 COPY apps/web ./apps/web
 RUN npm --prefix apps/web run build
-
-FROM node:20-bookworm-slim AS puzzles-web
-WORKDIR /src
-COPY apps/puzzles/web/package.json apps/puzzles/web/package-lock.json ./apps/puzzles/web/
-COPY apps/puzzles/web/scripts/copy-stockfish.mjs ./apps/puzzles/web/scripts/copy-stockfish.mjs
-RUN npm --prefix apps/puzzles/web ci
-COPY apps/puzzles/web ./apps/puzzles/web
-ENV VITE_BASE=/puzzles/
-ENV VITE_API_URL=/puzzles-api
-RUN npm --prefix apps/puzzles/web run build
 
 FROM python:3.11-slim-bookworm
 # Official Stockfish 17.1 (not Debian apt 15.1) — sse41-popcnt for broad cloud CPU support.
@@ -39,11 +29,11 @@ COPY apps/api apps/api
 COPY apps/puzzles/backend apps/puzzles/backend
 COPY apps/puzzles/data/seed apps/puzzles/data/seed
 COPY --from=desk-web /src/apps/web/dist apps/web/dist
-COPY --from=puzzles-web /src/apps/puzzles/web/dist apps/puzzles/web/dist
 RUN git clone --depth 1 https://github.com/ornicar/lichess-puzzler.git reference/lichess-puzzler
 ENV STOCKFISH_PATH=/usr/local/bin/stockfish
 ENV PORT=10000
 ENV SEED_DIR=/app/apps/puzzles/data/seed
 ENV SEED_PATH=/app/apps/puzzles/data/seed/puzzles.json
 EXPOSE 10000
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000} --app-dir apps/api"]
+# Postgres: alembic upgrade before serving. SQLite keeps create_all + _migrate_sqlite via init_db().
+CMD ["sh", "-c", "case \"${DATABASE_URL:-}\" in postgres://*|postgresql://*) (cd apps/api && alembic upgrade head);; esac; uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000} --app-dir apps/api"]

@@ -1,3 +1,5 @@
+import type { MessageKey, TFunction } from "../i18n";
+
 /** Provenance values stored on Card.source */
 export type CardSource =
   | "demo"
@@ -22,40 +24,52 @@ export type SourceCard = {
 
 const LESSON_SOURCES = new Set(["pdf", "video", "play", "analyze"]);
 
-const SOURCE_LABELS: Record<string, string> = {
-  demo: "Curated",
-  auto: "My games",
-  games: "My games",
-  imported: "Imported",
-  manual: "Manual",
-  pdf: "PDF",
-  video: "Video",
-  play: "Play vs computer",
-  analyze: "Engine analysis",
-};
+const SOURCE_KEYS = new Set([
+  "demo",
+  "auto",
+  "games",
+  "imported",
+  "manual",
+  "pdf",
+  "video",
+  "play",
+  "analyze",
+]);
 
-/** Sources shown in the browse filter (excludes empty). */
-export const BROWSE_SOURCES: { value: string; label: string }[] = [
-  { value: "auto", label: "My games" },
-  { value: "pdf", label: "PDF" },
-  { value: "video", label: "Video" },
-  { value: "play", label: "Play vs computer" },
-  { value: "analyze", label: "Engine analysis" },
-  { value: "manual", label: "Manual" },
-  { value: "imported", label: "Imported" },
-  { value: "demo", label: "Curated" },
-];
+/** Sources shown in the browse filter (excludes empty). Labels via `sources.*`. */
+export const BROWSE_SOURCE_VALUES = [
+  "auto",
+  "pdf",
+  "video",
+  "play",
+  "analyze",
+  "manual",
+  "imported",
+  "demo",
+] as const;
 
 /** Editable provenance kinds (not demo seed / analyze-job auto). */
-export const EDITABLE_SOURCES: { value: string; label: string }[] = [
-  { value: "manual", label: "Manual" },
-  { value: "pdf", label: "PDF" },
-  { value: "video", label: "Video" },
-  { value: "play", label: "Play vs computer" },
-  { value: "analyze", label: "Engine analysis" },
-  { value: "auto", label: "My games" },
-  { value: "imported", label: "Imported" },
-];
+export const EDITABLE_SOURCE_VALUES = [
+  "manual",
+  "pdf",
+  "video",
+  "play",
+  "analyze",
+  "auto",
+  "imported",
+] as const;
+
+/** @deprecated Prefer BROWSE_SOURCE_VALUES + t(`sources.${value}`) */
+export const BROWSE_SOURCES: { value: string; label: string }[] = BROWSE_SOURCE_VALUES.map((value) => ({
+  value,
+  label: value,
+}));
+
+/** @deprecated Prefer EDITABLE_SOURCE_VALUES + t(`sources.${value}`) */
+export const EDITABLE_SOURCES: { value: string; label: string }[] = EDITABLE_SOURCE_VALUES.map((value) => ({
+  value,
+  label: value,
+}));
 
 export function isCuratedSource(source: string): boolean {
   return source === "demo";
@@ -73,8 +87,21 @@ export function normalizeSourceKind(source: string): string {
   return source === "games" ? "auto" : source;
 }
 
-export function sourceKindLabel(source: string): string {
-  return SOURCE_LABELS[normalizeSourceKind(source)] ?? source;
+export function sourceKindLabel(source: string, t?: TFunction): string {
+  const kind = normalizeSourceKind(source);
+  if (t && SOURCE_KEYS.has(kind)) return t(`sources.${kind}` as MessageKey);
+  const fallback: Record<string, string> = {
+    demo: "Curated",
+    auto: "My games",
+    games: "My games",
+    imported: "Imported",
+    manual: "Manual",
+    pdf: "PDF",
+    video: "Video",
+    play: "Play vs computer",
+    analyze: "Engine analysis",
+  };
+  return fallback[kind] ?? source;
 }
 
 export function playersLabel(card: SourceCard): string {
@@ -88,49 +115,49 @@ export function playersLabel(card: SourceCard): string {
  * Primary detail for grouping / From filter.
  * Games: players (+ date). Lessons: event/title. Curated: Morphy/event.
  */
-export function sourceGroupDetail(card: SourceCard): string {
+export function sourceGroupDetail(card: SourceCard, t?: TFunction): string {
   if (isCuratedSource(card.source)) {
-    return (card.event || "").trim() || "Morphy";
+    return (card.event || "").trim() || (t ? t("sources.morphy") : "Morphy");
   }
   if (isGameSource(card.source)) {
     const players = playersLabel(card);
     const date = (card.date || "").trim();
     if (players) return date ? `${players} · ${date}` : players;
-    return (card.event || "").trim() || "Untitled game";
+    return (card.event || "").trim() || (t ? t("sources.untitledGame") : "Untitled game");
   }
   if (isLessonSource(card.source)) {
-    return (card.event || "").trim() || "Lesson";
+    return (card.event || "").trim() || (t ? t("sources.lesson") : "Lesson");
   }
   return (card.event || "").trim();
 }
 
 /** Short tile badge when cards are already under a source section heading. */
-export function sourceModeBadge(card: SourceCard): string {
-  if (isLessonSource(card.source)) return sourceKindLabel(card.source);
+export function sourceModeBadge(card: SourceCard, t?: TFunction): string {
+  if (isLessonSource(card.source)) return sourceKindLabel(card.source, t);
   if (isGameSource(card.source)) {
     const event = (card.event || "").trim();
-    return event || "Game";
+    return event || (t ? t("sources.game") : "Game");
   }
-  return sourceKindLabel(card.source);
+  return sourceKindLabel(card.source, t);
 }
 
 /** Full badge when not grouping by source — event / players, no hard truncate. */
-export function sourceBadge(card: SourceCard): string {
+export function sourceBadge(card: SourceCard, t?: TFunction): string {
   const players = playersLabel(card);
   if (isGameSource(card.source)) {
-    const detail = sourceGroupDetail(card);
-    return detail ? `My games · ${detail}` : "My games";
+    const detail = sourceGroupDetail(card, t);
+    if (!detail) return sourceKindLabel("auto", t);
+    return t ? t("sources.myGamesDetail", { detail }) : `My games · ${detail}`;
   }
   if (isLessonSource(card.source)) {
-    const detail = sourceGroupDetail(card);
-    const mode = sourceKindLabel(card.source);
+    const detail = sourceGroupDetail(card, t);
+    const mode = sourceKindLabel(card.source, t);
     const base = detail ? `${mode} · ${detail}` : mode;
     return players && detail !== players ? `${base} · ${players}` : base;
   }
-  const kind = sourceKindLabel(card.source);
-  const detail = sourceGroupDetail(card);
+  const kind = sourceKindLabel(card.source, t);
+  const detail = sourceGroupDetail(card, t);
   const parts = [kind, detail, players && detail !== players ? players : ""].filter(Boolean);
-  // Prefer "Curated · Event · White vs Black" when both exist.
   return parts.join(" · ");
 }
 
@@ -147,27 +174,33 @@ export function sourceGroupKey(card: SourceCard): string {
   return `${owned}|${kind}|${sourceGroupDetail(card) || "_"}`;
 }
 
-export function sourceGroupHeading(card: SourceCard): string {
-  const owned = isCuratedSource(card.source) ? "Curated" : "Yours";
+export function sourceGroupHeading(card: SourceCard, t?: TFunction): string {
   if (isCuratedSource(card.source)) {
-    const detail = sourceGroupDetail(card);
-    return detail ? `${owned} · ${detail}` : owned;
+    const detail = sourceGroupDetail(card, t);
+    if (!detail) return t ? t("sources.curated") : "Curated";
+    return t ? t("sources.curatedDetail", { detail }) : `Curated · ${detail}`;
   }
   if (isGameSource(card.source)) {
-    return `${owned} · My games · ${sourceGroupDetail(card)}`;
+    return t
+      ? t("sources.yoursMyGames", { detail: sourceGroupDetail(card, t) })
+      : `Yours · My games · ${sourceGroupDetail(card)}`;
   }
   if (isLessonSource(card.source)) {
-    return `${owned} · Lesson · ${sourceGroupDetail(card)}`;
+    return t
+      ? t("sources.yoursLesson", { detail: sourceGroupDetail(card, t) })
+      : `Yours · Lesson · ${sourceGroupDetail(card)}`;
   }
-  const kind = sourceKindLabel(card.source);
-  const detail = sourceGroupDetail(card);
-  return detail ? `${owned} · ${kind} · ${detail}` : `${owned} · ${kind}`;
+  const kind = sourceKindLabel(card.source, t);
+  const detail = sourceGroupDetail(card, t);
+  if (detail) {
+    return t ? t("sources.yoursKindDetail", { kind, detail }) : `Yours · ${kind} · ${detail}`;
+  }
+  return t ? t("sources.yoursKind", { kind }) : `Yours · ${kind}`;
 }
 
 export function sourceSortRank(source: string): number {
   const order = ["auto", "games", "pdf", "video", "play", "analyze", "manual", "imported", "demo"];
   const kind = normalizeSourceKind(source);
-  // Lessons share a band so same-lesson modes stay near each other before detail sort
   if (isLessonSource(source)) {
     const i = order.indexOf(source);
     return 10 + (i === -1 ? 0 : i);
@@ -179,4 +212,14 @@ export function sourceSortRank(source: string): number {
 /** Value used by the From filter (group detail). */
 export function fromFilterValue(card: SourceCard): string {
   return sourceGroupDetail(card);
+}
+
+export function severityLabel(severity: string | null | undefined, t?: TFunction): string {
+  const key = (severity || "unknown").toLowerCase();
+  if (t) {
+    const known = ["brilliant", "excellent", "good", "inaccuracy", "mistake", "blunder", "unknown", "none"];
+    if (known.includes(key)) return t(`severity.${key}` as MessageKey);
+  }
+  if (!severity) return "—";
+  return severity;
 }

@@ -21,7 +21,7 @@ from app.api.auth import router as auth_router
 from app.api.cards import router as cards_router
 from app.api.decks import router as decks_router
 from app.api.evaluate import router as evaluate_router
-from app.api.jobs import router as jobs_router
+from app.api.jobs import fail_interrupted_jobs, router as jobs_router, shutdown_job_executor
 from app.api.packs import router as packs_router
 from app.api.stats import router as stats_router
 from app.api.study import router as study_router
@@ -38,23 +38,23 @@ if _PUZZLES_BACKEND.is_dir() and str(_PUZZLES_BACKEND) not in sys.path:
 try:
     from relaxed.api.puzzles import router as relaxed_puzzles_router
     from relaxed.puzzles import load_puzzles as load_relaxed_puzzles
-    from relaxed.spa import spa_response as puzzles_spa_response
 
     _RELAXED_AVAILABLE = True
 except ImportError:  # pragma: no cover - missing puzzles checkout
     relaxed_puzzles_router = None
     load_relaxed_puzzles = None
-    puzzles_spa_response = None
     _RELAXED_AVAILABLE = False
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    fail_interrupted_jobs()
     backfill_motif_tags()
     try:
         yield
     finally:
+        shutdown_job_executor()
         shutdown_engine()
 
 
@@ -99,7 +99,6 @@ if _RELAXED_AVAILABLE and relaxed_puzzles_router is not None:
     app.include_router(relaxed_puzzles_router, prefix="/puzzles-api")
 
 _DIST = Path(__file__).resolve().parents[3] / "apps" / "web" / "dist"
-_PUZZLES_DIST = ROOT / "apps" / "puzzles" / "web" / "dist"
 if (_DIST / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=_DIST / "assets"), name="assets")
 # Vite copies web/public/* into dist/; serve lesson media + Stockfish wasm (not under /assets).
@@ -109,6 +108,8 @@ if (_DIST / "images").is_dir():
     app.mount("/images", StaticFiles(directory=_DIST / "images"), name="images")
 if (_DIST / "engine").is_dir():
     app.mount("/engine", StaticFiles(directory=_DIST / "engine"), name="engine")
+if (_DIST / "sfx").is_dir():
+    app.mount("/sfx", StaticFiles(directory=_DIST / "sfx"), name="sfx")
 
 
 @app.get("/")
@@ -117,22 +118,6 @@ def spa_index():
     if index.is_file():
         return FileResponse(index)
     return {"service": "desk", "ui": "not built"}
-
-
-@app.get("/puzzles")
-@app.get("/puzzles/")
-def puzzles_spa_root():
-    if not _RELAXED_AVAILABLE or puzzles_spa_response is None:
-        return {"service": "relaxed", "ui": "not available"}
-    # spa_response reads WEB_DIST / relaxed.config web_dist(); set via env in Docker.
-    return puzzles_spa_response("")
-
-
-@app.get("/puzzles/{full_path:path}")
-def puzzles_spa_path(full_path: str):
-    if not _RELAXED_AVAILABLE or puzzles_spa_response is None:
-        return {"service": "relaxed", "ui": "not available"}
-    return puzzles_spa_response(full_path)
 
 
 @app.get("/health")

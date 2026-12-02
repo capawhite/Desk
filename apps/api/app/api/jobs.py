@@ -15,12 +15,53 @@ from app.db import get_db
 from app.engine.stockfish import engine_available
 from app.chesscom import ChessComError, fetch_recent_games as fetch_chesscom_games
 from app.lichess import LichessError, fetch_recent_games as fetch_lichess_games
-from app.limits import assert_can_import
+from app.limits import assert_can_import, assert_pgn_game_count, client_ip_from
 from app.models import Job
 from app.pipeline.analyze_job import run_analyze_job
 
 router = APIRouter(prefix="/v1/jobs", tags=["jobs"])
-_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="grc-analyze")
+_executor: ThreadPoolExecutor | None = ThreadPoolExecutor(
+    max_workers=1, thread_name_prefix="grc-analyze"
+)
+
+
+def _job_executor() -> ThreadPoolExecutor:
+    global _executor
+    if _executor is None:
+        _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="grc-analyze")
+    return _executor
+
+
+def shutdown_job_executor() -> None:
+    """Stop the import worker (lifespan / tests). Recreated lazily on next submit."""
+    global _executor
+    if _executor is None:
+        return
+    _executor.shutdown(wait=False, cancel_futures=True)
+    _executor = None
+
+
+def fail_interrupted_jobs() -> int:
+    """Mark queued/running jobs failed after process restart (no in-memory requeue)."""
+    from datetime import datetime, timezone
+
+    from app.db import SessionLocal
+
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as db:
+        rows = (
+            db.query(Job)
+            .filter(Job.status.in_(("queued", "running")))
+            .all()
+        )
+        for job in rows:
+            job.status = "failed"
+            job.error = "Server restarted before this import finished. Please start it again."
+            job.message = "Interrupted by restart"
+            job.finished_at = now
+        db.commit()
+        return len(rows)
+
 
 
 class JobCreateBody(BaseModel):
@@ -92,8 +133,9 @@ def _owned_job(db: Session, job_id: str, session_id: str) -> Job:
     return job
 
 
-def _new_job(db: Session, username: str, pgn: str, session_id: str) -> Job:
-    assert_can_import(session_id)
+def _new_job(db: Session, username: str, pgn: str, session_id: str, ip: str | None = None) -> Job:
+    assert_pgn_game_count(pgn)
+    assert_can_import(session_id, ip)
     job = Job(
         id=f"job_{uuid4().hex[:16]}",
         user_id=store.user_key(session_id),
@@ -106,7 +148,7 @@ def _new_job(db: Session, username: str, pgn: str, session_id: str) -> Job:
     db.add(job)
     db.commit()
     db.refresh(job)
-    _executor.submit(run_analyze_job, job.id, session_id)
+    _job_executor().submit(run_analyze_job, job.id, session_id)
     return job
 
 
@@ -119,7 +161,8 @@ async def create_job_json(
     if not body.pgn.strip():
         raise HTTPException(422, "PGN is empty")
     _assert_pgn_size(body.pgn)
-    return _job_out(_new_job(db, body.username, body.pgn, catalog.session_id_from(request)))
+    sid = catalog.session_id_from(request)
+    return _job_out(_new_job(db, body.username, body.pgn, sid, client_ip_from(request)))
 
 
 @router.post("/upload", response_model=JobOut)
@@ -141,7 +184,8 @@ async def create_job_upload(
         raise HTTPException(422, "PGN must be UTF-8 text") from exc
     if not pgn.strip():
         raise HTTPException(422, "PGN file is empty")
-    return _job_out(_new_job(db, username, pgn, catalog.session_id_from(request)))
+    sid = catalog.session_id_from(request)
+    return _job_out(_new_job(db, username, pgn, sid, client_ip_from(request)))
 
 
 @router.post("/lichess", response_model=JobOut)
@@ -156,7 +200,8 @@ def import_lichess(
         pgn = fetch_lichess_games(body.username, max_games=count)
     except LichessError as exc:
         raise HTTPException(exc.status_code, str(exc)) from exc
-    return _job_out(_new_job(db, body.username, pgn, catalog.session_id_from(request)))
+    sid = catalog.session_id_from(request)
+    return _job_out(_new_job(db, body.username, pgn, sid, client_ip_from(request)))
 
 
 @router.post("/chesscom", response_model=JobOut)
@@ -170,7 +215,8 @@ def import_chesscom(
         pgn = fetch_chesscom_games(body.username, max_games=count)
     except ChessComError as exc:
         raise HTTPException(exc.status_code, str(exc)) from exc
-    return _job_out(_new_job(db, body.username, pgn, catalog.session_id_from(request)))
+    sid = catalog.session_id_from(request)
+    return _job_out(_new_job(db, body.username, pgn, sid, client_ip_from(request)))
 
 
 @router.get("/{job_id}", response_model=JobOut)

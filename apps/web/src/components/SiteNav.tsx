@@ -1,17 +1,15 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { LOCALES, useI18n, type Locale } from "../i18n";
+import { readAnalyzeHandoff } from "../lib/analyzeHandoff";
 import { getAuthMe, type AuthMe } from "../lib/api";
+import { readPlayHandoff } from "../lib/playHandoff";
+import { isGymReturnPath } from "../lib/studyResume";
 
 const PRIMARY = [
   { to: "/library", labelKey: "nav.learn" as const, end: false, match: "learn" as const },
   { to: "/gym", labelKey: "nav.gym" as const, end: false, match: "gym" as const },
   { to: "/cards/browse", labelKey: "nav.cards" as const, end: false, match: "library" as const },
-];
-
-const GYM_TOOLS = [
-  { to: "/cards/review", labelKey: "nav.review" as const, end: false },
-  { to: "/cards/test", labelKey: "nav.testYourself" as const, end: false },
 ];
 
 function inLearn(pathname: string) {
@@ -23,6 +21,17 @@ function inLearn(pathname: string) {
   );
 }
 
+function analyzePlayFromGym(pathname: string): boolean {
+  if (pathname !== "/analyze" && pathname !== "/play" && !pathname.startsWith("/analyze/") && !pathname.startsWith("/play/")) {
+    return false;
+  }
+  const returnTo =
+    pathname.startsWith("/play")
+      ? readPlayHandoff()?.returnTo
+      : readAnalyzeHandoff()?.returnTo;
+  return isGymReturnPath(returnTo);
+}
+
 function inGym(pathname: string) {
   return (
     pathname === "/gym" ||
@@ -32,7 +41,8 @@ function inGym(pathname: string) {
     pathname.startsWith("/cards/practice") ||
     pathname.startsWith("/cards/improve") ||
     pathname === "/puzzles" ||
-    pathname.startsWith("/puzzles/")
+    pathname.startsWith("/puzzles/") ||
+    analyzePlayFromGym(pathname)
   );
 }
 
@@ -59,7 +69,6 @@ function primaryActive(
 export function SiteNav() {
   const { pathname } = useLocation();
   const { t, locale, setLocale } = useI18n();
-  const showGymTools = inGym(pathname);
   const [me, setMe] = useState<AuthMe | null>(null);
 
   useEffect(() => {
@@ -125,22 +134,6 @@ export function SiteNav() {
           ))}
         </div>
       </div>
-
-      {showGymTools && (
-        <div className="site-tool-links" role="navigation" aria-label={t("nav.gymTools")}>
-          {GYM_TOOLS.map((link) => (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              end={link.end}
-              className={({ isActive }) => `site-tool${isActive ? " is-active" : ""}`}
-            >
-              {t(link.labelKey)}
-            </NavLink>
-          ))}
-        </div>
-      )}
-
     </nav>
   );
 }

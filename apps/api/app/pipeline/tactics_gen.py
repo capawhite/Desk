@@ -9,7 +9,7 @@ Used as the sole import / seed card generator (replaces detect + Lichess cook).
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from operator import methodcaller
 from typing import Callable, List, Optional
 
@@ -17,6 +17,7 @@ import chess
 import chess.engine
 
 from app.engine import stockfish as sf
+from app.engine.stockfish import FenAnalysis
 from app.pipeline.detect import KeyMoment, build_moment
 from app.pipeline.winpct import score_to_winpct
 
@@ -24,6 +25,7 @@ logger = logging.getLogger(__name__)
 
 AnalyzeScoreFn = Callable[[chess.Board, int], chess.engine.Score]
 PlayFn = Callable[[chess.Board, int], tuple[Optional[chess.Move], Optional[chess.engine.Score]]]
+AnalyzeBoardFn = Callable[[chess.Board, int, int], FenAnalysis]
 
 
 def board_key(fen: str) -> str:
@@ -462,22 +464,55 @@ def find_tactics_in_game(
     return out
 
 
+def player_blunder_swing(
+    prev: chess.engine.Score,
+    cur: chess.engine.Score,
+    *,
+    win_cp: int = 200,
+    even_cp: int = 110,
+) -> bool:
+    """True when our move left the opponent clearly better (player-POV gap).
+
+    `prev` is STM before our move (us); `cur` is STM after (them). Catches spoiled
+    advantages that vitogit `investigate` misses when the post-move STM score is
+    only moderately winning (e.g. +1.8 → −1.7).
+    """
+    c_cp, c_mate = cur.score(), cur.mate()
+    opp_better = (c_mate is not None and c_mate > 0) or (
+        c_cp is not None and c_cp > abs(int(even_cp))
+    )
+    if not opp_better:
+        return False
+    p_cp, p_mate = prev.score(), prev.mate()
+    # Already lost for us before the move — not a useful "you blundered" card.
+    if p_mate is not None and p_mate < 0:
+        return False
+    if p_cp is not None and p_cp < -abs(int(win_cp)):
+        return False
+    return True
+
+
 def _own_error_moment(
     before: chess.Board,
     move: chess.Move,
     ply: int,
     depth: int,
+    *,
+    analyze_board: Optional[AnalyzeBoardFn] = None,
 ) -> Optional[KeyMoment]:
     """Build a Review card for the player's own swinging move."""
+    analyze = analyze_board or (
+        lambda b, d, mp: sf.analyze_board_depth(b, d, multipv=mp)
+    )
     after = before.copy(stack=False)
     after.push(move)
     try:
-        before_fa = sf.analyze_board_depth(before, depth, multipv=3)
-        after_fa = sf.analyze_board_depth(after, depth, multipv=1)
+        before_fa = analyze(before, depth, 3)
+        after_fa = analyze(after, depth, 1)
     except Exception:
         logger.exception("own-error MultiPV failed at ply %s", ply)
         return None
-    return build_moment(
+    moment = build_moment(
         before,
         before_fa,
         after_fa,
@@ -485,6 +520,9 @@ def _own_error_moment(
         ply,
         min_severity="inaccuracy",
     )
+    if moment is None:
+        return None
+    return replace(moment, source="tactics")
 
 
 def _mix_card_cap(moments: list[KeyMoment], max_cards: int) -> list[KeyMoment]:
@@ -527,8 +565,16 @@ def find_cards_in_game(
     play: Optional[PlayFn] = None,
     analyse: Optional[AnalyzeScoreFn] = None,
     include_own_errors: bool = True,
+    analyze_board: Optional[AnalyzeBoardFn] = None,
 ) -> list[KeyMoment]:
-    """One eval walk: own errors (you swung) + opportunities (opponent swung)."""
+    """Both-color tactics walk → your opportunities + own mistakes.
+
+    Every investigate (or player-blunder) swing tries `try_build_tactic`. Puzzles
+    where you are to move become excellent opportunities; puzzles where the
+    opponent is to move (you just slipped) become own-error cards on the board
+    *before* your move. If a clean tactic cannot be built for your slip, still
+    grade via MultiPV when `include_own_errors`.
+    """
     play = play or _default_play
     analyse = analyse or _default_analyse
     board = chess.Board(root_fen)
@@ -540,7 +586,15 @@ def find_cards_in_game(
         mover_is_player = before.turn == player_color
         board.push(move)
         cur_score = analyse(board, depth)
-        if investigate(prev_score, cur_score, before, win_cp=win_cp, even_cp=even_cp):
+        swung = investigate(prev_score, cur_score, before, win_cp=win_cp, even_cp=even_cp)
+        if (
+            not swung
+            and mover_is_player
+            and include_own_errors
+            and player_blunder_swing(prev_score, cur_score, win_cp=win_cp, even_cp=even_cp)
+        ):
+            swung = True
+        if swung:
             candidates.append((ply, before, move, mover_is_player))
         prev_score = cur_score
 
@@ -548,11 +602,49 @@ def find_cards_in_game(
     seen: set[str] = set()
 
     for ply, before, move, mover_is_player in candidates:
-        if mover_is_player:
-            if not include_own_errors:
-                continue
+        tactic: Optional[Tactic] = None
+        try:
+            tactic = try_build_tactic(
+                before, move, depth=depth, strict=strict, play=play, analyse=analyse
+            )
+        except Exception:
+            logger.exception("tactic build failed at ply %s", ply)
+
+        if tactic is not None:
             try:
-                moment = _own_error_moment(before, move, ply, depth)
+                stm_board = chess.Board(tactic.fen)
+            except ValueError:
+                stm_board = None
+            if stm_board is not None:
+                tactic.ply = ply
+                if stm_board.turn == player_color:
+                    key = board_key(tactic.fen)
+                    if key not in seen:
+                        seen.add(key)
+                        moments.append(tactic_to_moment(tactic))
+                    continue
+                # Opponent to move: your slip → own card before the bad move.
+                if include_own_errors and mover_is_player:
+                    try:
+                        moment = _own_error_moment(
+                            before, move, ply, depth, analyze_board=analyze_board
+                        )
+                    except Exception:
+                        logger.exception("own-error build failed at ply %s", ply)
+                        moment = None
+                    if moment is not None:
+                        key = board_key(moment.fen)
+                        if key not in seen:
+                            seen.add(key)
+                            moments.append(moment)
+                    continue
+
+        # No usable tactic (or opp-side without own mapping): still grade your swings.
+        if include_own_errors and mover_is_player:
+            try:
+                moment = _own_error_moment(
+                    before, move, ply, depth, analyze_board=analyze_board
+                )
             except Exception:
                 logger.exception("own-error build failed at ply %s", ply)
                 continue
@@ -563,29 +655,6 @@ def find_cards_in_game(
                 continue
             seen.add(key)
             moments.append(moment)
-            continue
-
-        try:
-            tactic = try_build_tactic(
-                before, move, depth=depth, strict=strict, play=play, analyse=analyse
-            )
-        except Exception:
-            logger.exception("tactic build failed at ply %s", ply)
-            continue
-        if tactic is None:
-            continue
-        try:
-            stm_board = chess.Board(tactic.fen)
-        except ValueError:
-            continue
-        if stm_board.turn != player_color:
-            continue
-        key = board_key(tactic.fen)
-        if key in seen:
-            continue
-        seen.add(key)
-        tactic.ply = ply
-        moments.append(tactic_to_moment(tactic))
 
     return _mix_card_cap(moments, max_cards)
 

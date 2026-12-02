@@ -16,7 +16,8 @@ import {
 } from "../lib/lesson/sync";
 import type { ExerciseEvent } from "../lib/lesson/types";
 import { validateLesson } from "../lib/lesson/validate";
-import { uciToSan } from "../lib/uci";
+import { playBoardPly, playSfx } from "../lib/sfx/soundBus";
+import { plyFlags, uciToSan } from "../lib/uci";
 import { useT } from "../i18n";
 
 type Feedback = { kind: "correct" | "wrong" | "revealed"; text: string };
@@ -137,15 +138,21 @@ export function LessonPlayerPage() {
     if (!lesson || !activeExercise || !draggable) return false;
     const fen = exerciseBoardFen(lesson, activeExercise);
     const dropped = tryDropUci(fen, source, target, piece);
-    if (!dropped) return false;
+    if (!dropped) {
+      playSfx("illegal");
+      return false;
+    }
+    const flags = plyFlags(fen, dropped.uci);
+    playBoardPly({ capture: flags.capture, check: flags.check });
     const result = checkAttempt(fen, activeExercise.solution, dropped.uci);
     setAttemptUci(dropped.uci);
     if (!result.ok) {
       setBoardFen(result.fenAfter ?? fen);
       setFeedback({
         kind: "wrong",
-        text: activeExercise.allowRetry === false ? "Not the solution." : "Not quite — try again.",
+        text: activeExercise.allowRetry === false ? t("lesson.notSolution") : t("lesson.tryAgain"),
       });
+      playSfx("wrong");
       if (activeExercise.allowRetry !== false) {
         window.setTimeout(() => {
           setBoardFen(fen);
@@ -157,6 +164,7 @@ export function LessonPlayerPage() {
     }
     setBoardFen(result.fenAfter ?? dropped.fenAfter);
     setFeedback({ kind: "correct", text: activeExercise.explanation });
+    playSfx("correct");
     setDraggable(false);
     setCompleted((s) => new Set(s).add(activeExercise.id));
     return true;
@@ -175,6 +183,7 @@ export function LessonPlayerPage() {
     setAttemptUci(u);
     setBoardFen(game.fen());
     setFeedback({ kind: "revealed", text: activeExercise.explanation });
+    playSfx("hint");
     setDraggable(false);
     setCompleted((s) => new Set(s).add(activeExercise.id));
   }
@@ -185,8 +194,8 @@ export function LessonPlayerPage() {
     setFeedback(null);
     setAttemptUci(null);
     setDraggable(false);
-    const t = videoRef.current?.getCurrentTime() ?? time;
-    const demo = demoPositionAt(lesson, t);
+    const current = videoRef.current?.getCurrentTime() ?? time;
+    const demo = demoPositionAt(lesson, current);
     setBoardFen(demo.fen);
     setLastMoveUci(demo.lastMoveUci);
     videoRef.current?.play();
@@ -195,8 +204,8 @@ export function LessonPlayerPage() {
   if (!lesson) {
     return (
       <main className="page lesson-page">
-        <p className="muted">Lesson not found.</p>
-        <Link to="/library">Back to courses</Link>
+        <p className="muted">{t("lesson.notFound")}</p>
+        <Link to="/library">{t("lesson.backToCourses")}</Link>
       </main>
     );
   }
@@ -204,7 +213,7 @@ export function LessonPlayerPage() {
   if (validation && !validation.ok) {
     return (
       <main className="page lesson-page">
-        <h1>Lesson error</h1>
+        <h1>{t("lesson.lessonError")}</h1>
         <ul>
           {validation.errors.map((e) => (
             <li key={e}>{e}</li>
@@ -239,11 +248,11 @@ export function LessonPlayerPage() {
     <>
       {!activeExercise && moveLabel && (
         <p className="lesson-move">
-          Move: <strong>{moveLabel}</strong>
+          {t("lesson.moveLabel")} <strong>{moveLabel}</strong>
         </p>
       )}
       {!activeExercise && !moveLabel && (
-        <p className="lesson-move muted">Waiting for the first demonstration move…</p>
+        <p className="lesson-move muted">{t("lesson.waitingFirstMove")}</p>
       )}
       {activeExercise && (
         <div className="lesson-exercise" role="region" aria-live="polite">
@@ -262,12 +271,12 @@ export function LessonPlayerPage() {
           <div className="lesson-exercise-actions">
             {feedback?.kind === "correct" || feedback?.kind === "revealed" ? (
               <button type="button" className="home-cta home-cta-primary" onClick={continueAfterExercise}>
-                Continue
+                {t("lesson.continue")}
               </button>
             ) : (
               activeExercise.allowRetry !== false && (
                 <button type="button" className="home-cta" onClick={revealSolution}>
-                  Show solution
+                  {t("lesson.showSolution")}
                 </button>
               )
             )}
@@ -293,7 +302,7 @@ export function LessonPlayerPage() {
             });
           }}
         >
-          Create card from position
+          {t("lesson.createCardFromPosition")}
         </button>
       </div>
     </>
@@ -308,8 +317,8 @@ export function LessonPlayerPage() {
       defaultTags: saveTags,
       annotation:
         req.mode === "play"
-          ? `From play vs computer · ${lesson!.title}`
-          : `From engine analysis · ${lesson!.title}`,
+          ? t("lesson.fromPlayAnnotation", { title: lesson!.title })
+          : t("lesson.fromAnalyzeAnnotation", { title: lesson!.title }),
       lessonId: lesson!.id,
       source: req.mode,
       sourceLabel: lesson!.title,
@@ -360,7 +369,7 @@ export function LessonPlayerPage() {
       </header>
 
       <div className="lesson-layout">
-        <section className="lesson-media" aria-label="Lesson video">
+        <section className="lesson-media" aria-label={t("lesson.lessonVideo")}>
           <LessonVideo
             ref={videoRef}
             src={lesson.videoUrl}
@@ -382,26 +391,26 @@ export function LessonPlayerPage() {
             setBoardMode(m);
           }}
           onFreeze={() => {
-            const t = videoRef.current?.getCurrentTime() ?? time;
-            setResumeTime(t);
+            const current = videoRef.current?.getCurrentTime() ?? time;
+            setResumeTime(current);
             videoRef.current?.pause();
             setActiveExercise(null);
             setFeedback(null);
             setAttemptUci(null);
             setDraggable(false);
-            const demo = demoPositionAt(lesson, t);
+            const demo = demoPositionAt(lesson, current);
             setBoardFen(demo.fen);
             setLastMoveUci(demo.lastMoveUci);
           }}
           onResume={() => {
-            const t = resumeTime;
-            prevTimeRef.current = t;
-            setTime(t);
-            const demo = demoPositionAt(lesson, t);
+            const current = resumeTime;
+            prevTimeRef.current = current;
+            setTime(current);
+            const demo = demoPositionAt(lesson, current);
             setBoardFen(demo.fen);
             setLastMoveUci(demo.lastMoveUci);
             setDraggable(false);
-            videoRef.current?.seek(t);
+            videoRef.current?.seek(current);
             videoRef.current?.play();
           }}
           onSavePosition={openModeSave}
@@ -409,11 +418,17 @@ export function LessonPlayerPage() {
       </div>
 
       <p className="lesson-time muted">
-        {watchingBoard ? `Video time: ${time.toFixed(1)}s` : `Paused at ${resumeTime.toFixed(1)}s`}
+        {watchingBoard
+          ? t("lesson.videoTime", { sec: time.toFixed(1) })
+          : t("lesson.pausedAt", { sec: resumeTime.toFixed(1) })}
         {watchingBoard && syncSpan && (
           <>
             {" "}
-            · FEN sync draft ~{syncSpan.lo}–{syncSpan.hi} of ~{syncSpan.totalMin} min (snapshots, not a PGN)
+            {t("lesson.fenSyncDraft", {
+              lo: syncSpan.lo,
+              hi: syncSpan.hi,
+              totalMin: syncSpan.totalMin,
+            })}
           </>
         )}
       </p>

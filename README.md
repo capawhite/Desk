@@ -22,22 +22,21 @@ Planning notes: [PLAN.md](./PLAN.md).
 
 ```
 apps/
-  web/          # Desk UI (flashcards, lessons) — Vite :5174
-  api/          # FastAPI (cards, FSRS, TTS) + mounts puzzles
-  puzzles/      # Puzzle app (web + backend package `relaxed`)
+  web/          # Desk UI (flashcards, lessons, tactics) — Vite :5174
+  api/          # FastAPI (cards, FSRS, TTS) + mounts puzzles catalog
+  puzzles/      # Catalog backend (`relaxed`) + seed data
 tools/
   lesson_extract/   # PDF → lesson JSON, video → board FENs
 scripts/            # seed, Morphy cook, demo cards
-Dockerfile          # builds web + puzzles, runs merged API
+Dockerfile          # builds Desk web, runs merged API
 ```
 
-Same-origin routes after deploy (or with both Vite apps locally):
+Same-origin routes after deploy:
 
 | Path | Serves |
 | --- | --- |
-| `/` | Desk UI |
-| `/puzzles` | Puzzle SPA |
-| `/puzzles-api/v1/...` | Puzzle API |
+| `/` | Desk UI (HashRouter; tactics at `#/puzzles`) |
+| `/puzzles-api/v1/...` | Puzzle catalog API |
 | `/health` | Desk health (`service: desk`, includes `puzzle_count`) |
 
 ## Prerequisites
@@ -57,10 +56,9 @@ pip install -r apps/api/requirements.txt
 pip install -r apps/puzzles/backend/requirements.txt
 
 npm --prefix apps/web install
-npm --prefix apps/puzzles/web install
 ```
 
-**Terminal A — API** (flashcards + puzzles API + built `/puzzles` if dist exists)
+**Terminal A — API** (flashcards + puzzles catalog API)
 
 ```bash
 source .venv/bin/activate
@@ -69,16 +67,10 @@ export PYTHONPATH=apps/puzzles/backend:${PYTHONPATH:-}
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8100 --app-dir apps/api
 ```
 
-**Terminal B — Desk UI** (port **5174**)
+**Terminal B — Desk UI** (port **5174**; tactics live in-app at `#/puzzles`)
 
 ```bash
 npm --prefix apps/web run dev
-```
-
-**Terminal C — Puzzles UI** (port **5175**, proxied at `/puzzles` from Desk Vite)
-
-```bash
-npm --prefix apps/puzzles/web run dev
 ```
 
 Open **http://127.0.0.1:5174/** — nav is Desk · Learn · Gym · Library.
@@ -93,13 +85,13 @@ Open **http://127.0.0.1:5174/** — nav is Desk · Learn · Gym · Library.
 
 **Lessons · Create card from position:** on video or article lessons, bookmark the current board as a Review card. Tags default to `lesson:<id>` (editable). After save, **Review lesson cards** opens `/#/cards/review?tag=lesson%3A<id>`.
 
-If you use the API origin alone (`http://127.0.0.1:8100/`), build the puzzles UI once so `/puzzles` is not an empty iframe:
+If you use the API origin alone (`http://127.0.0.1:8100/`), build Desk once:
 
 ```bash
-npm --prefix apps/puzzles/web run build:desk
+npm --prefix apps/web run build
 ```
 
-Optional env: [`.env.example`](./.env.example). Desk Vite proxies `/v1`, `/health`, `/puzzles-api`, and `/puzzles`. Puzzles default to same-origin `/puzzles` (no external URL).
+Optional env: [`.env.example`](./.env.example). Desk Vite proxies `/v1`, `/health`, and `/puzzles-api`. Tactics UI is `#/puzzles` inside Desk (no second frontend).
 
 ### Article lessons (PDF)
 
@@ -146,6 +138,15 @@ export PYTHONPATH=apps/puzzles/backend:${PYTHONPATH:-}
 cd apps/api && pytest
 ```
 
+## Database migrations
+
+- **Local SQLite:** `init_db()` still runs `create_all` + lightweight `_migrate_sqlite` on API startup.
+- **Postgres deploys:** run `alembic upgrade head` from `apps/api` before starting uvicorn (the root `Dockerfile` CMD does this).
+
+```bash
+cd apps/api && alembic upgrade head
+```
+
 ## Render
 
 Single Docker service from **this repo root** (`Dockerfile`): builds `apps/web` + `apps/puzzles` (with `VITE_BASE=/puzzles/`), runs uvicorn from `apps/api`. No sibling folders, no separate Relaxed deploy.
@@ -157,4 +158,4 @@ Env to set on the service:
 - `OPENAI_API_KEY` (TTS)
 - `SEED_PATH` / `SEED_DIR` (defaults in image point at `apps/puzzles/data/seed`)
 
-No `VITE_RELAXED_URL` needed — puzzles are same-origin `/puzzles`.
+Tactics are in-app at `#/puzzles`; the catalog API stays at `/puzzles-api`.

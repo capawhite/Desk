@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useT } from "../i18n";
 
 export type LessonVideoHandle = {
   play: () => void;
@@ -23,6 +24,7 @@ export const LessonVideo = forwardRef<LessonVideoHandle, Props>(function LessonV
   { src, durationHintSec, onTime, onPlayState },
   ref,
 ) {
+  const t = useT();
   const videoRef = useRef<HTMLVideoElement>(null);
   const onTimeRef = useRef(onTime);
   const onPlayStateRef = useRef(onPlayState);
@@ -95,8 +97,8 @@ export const LessonVideo = forwardRef<LessonVideoHandle, Props>(function LessonV
   useEffect(() => {
     if (!playingSynth || !fileMissing) return;
     const id = window.setInterval(() => {
-      setSynthetic((t) => {
-        const next = Math.min(durationHintSec, t + 0.25);
+      setSynthetic((current) => {
+        const next = Math.min(durationHintSec, current + 0.25);
         onTimeRef.current(next, { seeking: false });
         if (next >= durationHintSec) {
           setPlayingSynth(false);
@@ -111,14 +113,14 @@ export const LessonVideo = forwardRef<LessonVideoHandle, Props>(function LessonV
   if (fileMissing) {
     return (
       <div className="lesson-video lesson-video-placeholder">
-        <p className="lesson-video-placeholder-title">No lesson video file yet</p>
-        <p className="lesson-video-placeholder-body">
-          Add an MP4 under <code>web/public</code> (served as <code>{src}</code>).
-          Until then, use the scrubber below to test board sync.
-        </p>
+        <p className="lesson-video-placeholder-title">{t("lesson.noVideoTitle")}</p>
+        <p className="lesson-video-placeholder-body">{t("lesson.noVideoBody", { src })}</p>
         <label className="lesson-scrubber">
           <span>
-            Time {synthetic.toFixed(1)}s / {durationHintSec}s
+            {t("lesson.timeScrubber", {
+              current: synthetic.toFixed(1),
+              total: durationHintSec,
+            })}
           </span>
           <input
             type="range"
@@ -145,7 +147,7 @@ export const LessonVideo = forwardRef<LessonVideoHandle, Props>(function LessonV
               });
             }}
           >
-            {playingSynth ? "Pause" : "Play"}
+            {playingSynth ? t("lesson.pause") : t("lesson.play")}
           </button>
         </div>
       </div>
@@ -168,13 +170,13 @@ export const LessonVideo = forwardRef<LessonVideoHandle, Props>(function LessonV
         }}
         onError={() => {
           // Keep the element mounted; show a banner instead of tearing down playback UI.
-          setStreamError("Video hit a playback error (large file / buffer). Try pause, wait a moment, then play again.");
+          setStreamError(t("lesson.playbackError"));
         }}
         onStalled={() => {
-          setStreamError("Video stalled buffering…");
+          setStreamError(t("lesson.stalled"));
         }}
         onWaiting={() => {
-          setStreamError("Buffering…");
+          setStreamError(t("lesson.buffering"));
         }}
         onPlaying={() => {
           setStreamError(null);
@@ -193,7 +195,7 @@ export const LessonVideo = forwardRef<LessonVideoHandle, Props>(function LessonV
           onTimeRef.current(e.currentTarget.currentTime, { seeking: seekingRef.current });
         }}
       />
-      {!mediaReady && <p className="lesson-video-loading muted">Loading video…</p>}
+      {!mediaReady && <p className="lesson-video-loading muted">{t("lesson.loadingVideo")}</p>}
       {streamError && <p className="lesson-video-loading muted">{streamError}</p>}
     </div>
   );

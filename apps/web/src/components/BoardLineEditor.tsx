@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useT } from "../i18n";
 import { tryDropUci } from "../lib/lesson/tryDrop";
 import { fenAfterUci, lastMoveSquares, safeFen, uciLineToSan, uciToSan } from "../lib/uci";
 import { ChessBoard, type CustomSquareStyles } from "./ChessBoard";
@@ -25,12 +26,16 @@ export function BoardLineEditor({
   line,
   onChange,
   suggestedUci,
-  suggestionLabel = "Use suggestion",
-  label = "Best move",
+  suggestionLabel,
+  label,
   boardWidth = 280,
   disabled = false,
-  hint = "Drag pieces on the board to set the move. Shown as chess notation; stored as UCI.",
+  hint,
 }: BoardLineEditorProps) {
+  const t = useT();
+  const resolvedLabel = label ?? t("board.bestMove");
+  const resolvedHint = hint ?? t("board.dragHint");
+  const resolvedSuggestionLabel = suggestionLabel ?? t("board.useSuggestion");
   const baseFen = useMemo(() => safeFen(startFen) ?? "", [startFen]);
   const suggestion = useMemo(() => parseSuggestion(suggestedUci), [suggestedUci]);
   const positionFen = useMemo(
@@ -74,7 +79,7 @@ export function BoardLineEditor({
   }
 
   if (!baseFen || !positionFen) {
-    return <p className="error">Board unavailable for this position.</p>;
+    return <p className="error">{t("board.boardUnavailable")}</p>;
   }
 
   return (
@@ -90,11 +95,11 @@ export function BoardLineEditor({
         />
       </div>
       <div className="board-line-editor-meta">
-        <p className="board-line-label">{label}</p>
+        <p className="board-line-label">{resolvedLabel}</p>
         <p className="board-line-san" aria-live="polite">
-          {sanLine || <span className="muted">No move yet — drag a piece</span>}
+          {sanLine || <span className="muted">{t("board.noMoveYet")}</span>}
         </p>
-        {hint && <p className="hint board-line-hint">{hint}</p>}
+        {resolvedHint && <p className="hint board-line-hint">{resolvedHint}</p>}
         <div className="board-line-actions">
           <button
             type="button"
@@ -102,7 +107,7 @@ export function BoardLineEditor({
             disabled={disabled || line.length === 0}
             onClick={() => onChange(line.slice(0, -1))}
           >
-            Undo
+            {t("board.undo")}
           </button>
           <button
             type="button"
@@ -110,7 +115,7 @@ export function BoardLineEditor({
             disabled={disabled || line.length === 0}
             onClick={() => onChange([])}
           >
-            Clear
+            {t("board.clear")}
           </button>
           {suggestion.length > 0 && !matchesSuggestion && (
             <button
@@ -119,7 +124,7 @@ export function BoardLineEditor({
               disabled={disabled}
               onClick={() => onChange(suggestion)}
             >
-              {suggestionLabel}
+              {resolvedSuggestionLabel}
               {suggestionSan ? ` (${suggestionSan})` : ""}
             </button>
           )}

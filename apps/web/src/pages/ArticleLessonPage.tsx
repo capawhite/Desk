@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { LessonBoard, type LessonBoardMode, type LessonSaveRequest } from "../components/LessonBoard";
 import { MoveNav } from "../components/MoveNav";
 import { SaveCardSheet, type SaveCardDraft } from "../components/SaveCardSheet";
+import { useT } from "../i18n";
 import { watchBoardWidth } from "../lib/fitBoardWidth";
 import { loadArticleLesson } from "../lib/lesson/articleCatalog";
 import { mainlineStep, occurrenceIndex, resolveMainlineCursor } from "../lib/lesson/articleNav";
@@ -52,6 +53,7 @@ function startFenOf(block: ArticleBlock, fallback: string): string {
 }
 
 export function ArticleLessonPage() {
+  const t = useT();
   const { lessonId = "lesson-caro-avance" } = useParams();
   const [lesson, setLesson] = useState<ArticleLesson | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -89,7 +91,7 @@ export function ArticleLessonPage() {
         if (!live) return;
         setLesson(data);
         if (data) setActiveFen(data.initialFen);
-        else setLoadError("Lesson not found.");
+        else setLoadError(t("lesson.notFound"));
       })
       .catch((err: unknown) => {
         if (live) setLoadError(err instanceof Error ? err.message : String(err));
@@ -97,7 +99,7 @@ export function ArticleLessonPage() {
     return () => {
       live = false;
     };
-  }, [lessonId]);
+  }, [lessonId, t]);
 
   useEffect(
     () =>
@@ -271,7 +273,7 @@ export function ArticleLessonPage() {
     return (
       <main className="page lesson-page">
         <p className="muted">{loadError}</p>
-        <Link to="/library">Back to courses</Link>
+        <Link to="/library">{t("lesson.backToCourses")}</Link>
       </main>
     );
   }
@@ -279,7 +281,7 @@ export function ArticleLessonPage() {
   if (!lesson) {
     return (
       <main className="page lesson-page">
-        <p className="muted">Loading lesson…</p>
+        <p className="muted">{t("lesson.loading")}</p>
       </main>
     );
   }
@@ -295,24 +297,24 @@ export function ArticleLessonPage() {
       <header className="lesson-header">
         <p className="brand">
           <Link className="back" to="/library">
-            ← Courses
+            {t("lesson.backCourses")}
           </Link>
         </p>
         <h1 className="lesson-title">{lesson.title}</h1>
         <p className="lesson-desc muted">{lesson.description}</p>
         <p className="home-tertiary-links">
-          <Link to="/gym">Review in Gym</Link>
+          <Link to="/gym">{t("lesson.reviewInGym")}</Link>
           {" · "}
-          <Link to="/library">All courses</Link>
+          <Link to="/library">{t("series.allCourses")}</Link>
         </p>
-        <div className="article-listen" role="group" aria-label="Voice reader">
+        <div className="article-listen" role="group" aria-label={t("lesson.voiceReader")}>
           {speech.status === "playing" ? (
             <button type="button" className="home-cta" onClick={() => speech.pause()}>
-              Pause
+              {t("lesson.pause")}
             </button>
           ) : speech.status === "paused" ? (
             <button type="button" className="home-cta home-cta-primary" onClick={() => speech.resume()}>
-              Resume
+              {t("lesson.resume")}
             </button>
           ) : (
             <button
@@ -320,7 +322,7 @@ export function ArticleLessonPage() {
               className="home-cta home-cta-primary"
               onClick={() => chapterFromQuery && void speech.play(chapterFromQuery)}
             >
-              Listen
+              {t("lesson.listen")}
             </button>
           )}
           {speech.status === "idle" ? (
@@ -335,11 +337,11 @@ export function ArticleLessonPage() {
                 void speech.play(chapterFromQuery, from);
               }}
             >
-              From here
+              {t("lesson.fromHere")}
             </button>
           ) : (
             <button type="button" className="home-cta" onClick={() => speech.stop()}>
-              Stop
+              {t("lesson.stop")}
             </button>
           )}
           <label className="article-listen-notes">
@@ -348,13 +350,13 @@ export function ArticleLessonPage() {
               checked={speech.includeNotes}
               onChange={(e) => speech.setIncludeNotes(e.target.checked)}
             />
-            Read notes
+            {t("lesson.readNotes")}
           </label>
           {speech.voiceError ? <span className="muted">{speech.voiceError}</span> : null}
         </div>
       </header>
 
-      <nav className="article-toc" aria-label="Chapters">
+      <nav className="article-toc" aria-label={t("lesson.chapters")}>
         {lesson.chapters.map((ch) => (
           <button
             key={ch.id}
@@ -363,17 +365,17 @@ export function ArticleLessonPage() {
             onClick={() => goChapter(ch.number)}
           >
             {ch.number}. {ch.title}
-            {ch.draft ? <span className="article-draft">draft</span> : null}
+            {ch.draft ? <span className="article-draft">{t("lesson.draft")}</span> : null}
           </button>
         ))}
       </nav>
 
       <div className="lesson-layout article-layout">
-        <article className="lesson-media article-body" ref={articleRef} aria-label="Lesson text">
+        <article className="lesson-media article-body" ref={articleRef} aria-label={t("lesson.lessonText")}>
           {lesson.chapters.map((ch) => (
             <section key={ch.id} id={ch.id} className="article-chapter">
               <h2 className="article-chapter-title">
-                Clase #{ch.number}. {ch.title}
+                {t("lesson.chapterHeading", { n: ch.number, title: ch.title })}
               </h2>
               {ch.blocks.map((block) => (
                 <ArticleBlockView
@@ -411,9 +413,7 @@ export function ArticleLessonPage() {
                   onChange={jumpMainlinePly}
                 />
               )}
-              <p className="lesson-move muted">
-                ← → steps the main line. Space listens. Click a sideline to view it.
-              </p>
+              <p className="lesson-move muted">{t("lesson.navHint")}</p>
               <div className="lesson-save-row">
                 <button
                   type="button"
@@ -433,7 +433,7 @@ export function ArticleLessonPage() {
                     });
                   }}
                 >
-                  Create card from position
+                  {t("lesson.createCardFromPosition")}
                 </button>
               </div>
             </>
@@ -447,8 +447,8 @@ export function ArticleLessonPage() {
               defaultTags: saveTags,
               annotation:
                 req.mode === "play"
-                  ? `From play vs computer · ${lesson.title}`
-                  : `From engine analysis · ${lesson.title}`,
+                  ? t("lesson.fromPlayAnnotation", { title: lesson.title })
+                  : t("lesson.fromAnalyzeAnnotation", { title: lesson.title }),
               lessonId: lesson.id,
               source: req.mode,
               sourceLabel: lesson.title,
@@ -491,6 +491,7 @@ function ArticleBlockView({
   onMoveClick: (block: ArticleBlock, nodeId: string, inlineIndex: number) => void;
   onSelectStart: () => void;
 }) {
+  const t = useT();
   const headSpeaking = speakingBlockId === block.id && speakingInlineIndex == null;
   const inlineProps = {
     block,
@@ -516,9 +517,9 @@ function ArticleBlockView({
           data-game-head={block.id}
           onClick={onSelectStart}
         >
-          <strong>Position</strong>
+          <strong>{t("lesson.position")}</strong>
           {block.caption ? <span className="article-game-event">{block.caption}</span> : null}
-          {block.needsReview ? <span className="article-draft">review</span> : null}
+          {block.needsReview ? <span className="article-draft">{t("lesson.needsReview")}</span> : null}
         </button>
         {block.body && block.body.length > 0 && (
           <p className="article-prose">
@@ -537,11 +538,11 @@ function ArticleBlockView({
         onClick={onSelectStart}
       >
         <strong>
-          {block.white} vs {block.black}
+          {block.white} {t("common.vs")} {block.black}
         </strong>
         {block.event ? <span className="article-game-event">{block.event}</span> : null}
         {block.result ? <span className="article-game-result">{block.result}</span> : null}
-        {block.needsReview ? <span className="article-draft">review</span> : null}
+        {block.needsReview ? <span className="article-draft">{t("lesson.needsReview")}</span> : null}
       </button>
       <p className="article-prose">
         <Inlines inlines={block.body} {...inlineProps} />

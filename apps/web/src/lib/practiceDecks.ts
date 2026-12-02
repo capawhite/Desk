@@ -1,11 +1,16 @@
+import type { MessageKey, TFunction } from "../i18n";
+
 /** Curated practice decks: filters over the Demo card tags. */
 
 export type PracticeDeck = {
   id: string;
+  /** English fallback title when no translator is passed. */
   title: string;
   tease: string;
   tag: string;
   accent: string;
+  titleKey: MessageKey;
+  teaseKey: MessageKey;
 };
 
 export const PRACTICE_DECKS: PracticeDeck[] = [
@@ -15,6 +20,8 @@ export const PRACTICE_DECKS: PracticeDeck[] = [
     tease: "First punches from Morphy’s games.",
     tag: "opening",
     accent: "#6b8f71",
+    titleKey: "themes.opening",
+    teaseKey: "themes.teaseOpening",
   },
   {
     id: "middlegame",
@@ -22,6 +29,8 @@ export const PRACTICE_DECKS: PracticeDeck[] = [
     tease: "Plans, pressure, and piece play.",
     tag: "middlegame",
     accent: "#d4a85c",
+    titleKey: "themes.middlegame",
+    teaseKey: "themes.teaseMiddlegame",
   },
   {
     id: "endgame",
@@ -29,6 +38,8 @@ export const PRACTICE_DECKS: PracticeDeck[] = [
     tease: "Convert when the board is thin.",
     tag: "endgame",
     accent: "#ffe49e",
+    titleKey: "themes.endgame",
+    teaseKey: "themes.teaseEndgame",
   },
   {
     id: "exposed-king",
@@ -36,6 +47,8 @@ export const PRACTICE_DECKS: PracticeDeck[] = [
     tease: "Hunt the king that stayed too long.",
     tag: "exposedKing",
     accent: "#ff8f7a",
+    titleKey: "themes.exposedKing",
+    teaseKey: "themes.teaseExposedKing",
   },
   {
     id: "mate-in-1",
@@ -43,6 +56,8 @@ export const PRACTICE_DECKS: PracticeDeck[] = [
     tease: "One move. Close it.",
     tag: "mateIn1",
     accent: "#f5c542",
+    titleKey: "themes.mateIn1",
+    teaseKey: "themes.teaseMateIn1",
   },
   {
     id: "mate-in-2",
@@ -50,6 +65,8 @@ export const PRACTICE_DECKS: PracticeDeck[] = [
     tease: "A short speed run.",
     tag: "mateIn2",
     accent: "#e8a23a",
+    titleKey: "themes.mateIn2",
+    teaseKey: "themes.teaseMateIn2",
   },
   {
     id: "fork",
@@ -57,6 +74,8 @@ export const PRACTICE_DECKS: PracticeDeck[] = [
     tease: "One move, two targets.",
     tag: "fork",
     accent: "#7ec8c3",
+    titleKey: "themes.fork",
+    teaseKey: "themes.teaseFork",
   },
   {
     id: "pin",
@@ -64,6 +83,8 @@ export const PRACTICE_DECKS: PracticeDeck[] = [
     tease: "Nail a piece to something worse.",
     tag: "pin",
     accent: "#c4b5a0",
+    titleKey: "themes.pin",
+    teaseKey: "themes.teasePin",
   },
   {
     id: "sacrifice",
@@ -71,6 +92,8 @@ export const PRACTICE_DECKS: PracticeDeck[] = [
     tease: "Give material. Take the game.",
     tag: "sacrifice",
     accent: "#d4a5c9",
+    titleKey: "themes.sacrifice",
+    teaseKey: "themes.teaseSacrifice",
   },
 ];
 
@@ -98,7 +121,30 @@ export const TRAINABLE_TAGS = new Set<string>([
   "xRayAttack",
 ]);
 
-/** Explicit labels so Home never shows raw camelCase / snake_case. */
+const THEME_KEYS = new Set([
+  "hangingPiece",
+  "fork",
+  "pin",
+  "sacrifice",
+  "exposedKing",
+  "mateIn1",
+  "mateIn2",
+  "mateIn3",
+  "discoveredAttack",
+  "backRankMate",
+  "skewer",
+  "trappedPiece",
+  "advancedPawn",
+  "attraction",
+  "deflection",
+  "interference",
+  "xRayAttack",
+  "opening",
+  "middlegame",
+  "endgame",
+]);
+
+/** Explicit English labels so Home never shows raw camelCase / snake_case without t(). */
 const TAG_TITLES: Record<string, string> = {
   hangingPiece: "Hanging piece",
   fork: "Fork",
@@ -125,13 +171,21 @@ export const TODAY_THEME_TAGS: ReadonlySet<string> = new Set([
   ...PRACTICE_DECKS.map((d) => d.tag).filter((tag) => !PHASE_TAGS.has(tag)),
 ]);
 
-export function practiceDeckTitle(tag: string): string {
+export function practiceDeckTitle(tag: string, t?: TFunction): string {
+  if (t && THEME_KEYS.has(tag)) return t(`themes.${tag}` as MessageKey);
   const mapped = TAG_TITLES[tag];
   if (mapped) return mapped;
   const known = PRACTICE_DECKS.find((deck) => deck.tag === tag)?.title;
   if (known) return known;
   const spaced = tag.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ");
   return spaced.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export function practiceDeckTease(tag: string, t?: TFunction): string {
+  const deck = PRACTICE_DECKS.find((d) => d.tag === tag);
+  if (!deck) return "";
+  if (t) return t(deck.teaseKey);
+  return deck.tease;
 }
 
 export function isTodayThemeTag(tag: string | undefined | null): tag is string {
@@ -144,6 +198,7 @@ export type TrainTheme = { tag: string; title: string; count: number };
 export function pickTrainThemes(
   counts: Record<string, number> | Array<{ tag: string; cards: number }>,
   limit = 2,
+  t?: TFunction,
 ): TrainTheme[] {
   const map = new Map<string, number>();
   if (Array.isArray(counts)) {
@@ -160,7 +215,7 @@ export function pickTrainThemes(
     .slice(0, limit)
     .map(([tag, count]) => ({
       tag,
-      title: practiceDeckTitle(tag),
+      title: practiceDeckTitle(tag, t),
       count,
     }));
 }

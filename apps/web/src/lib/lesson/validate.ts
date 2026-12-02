@@ -109,7 +109,6 @@ export function validateLesson(lesson: Lesson): LessonValidation {
 
 export function isValidFen(fen: string): boolean {
   try {
-    // eslint-disable-next-line no-new
     new Chess(fen);
     return true;
   } catch {

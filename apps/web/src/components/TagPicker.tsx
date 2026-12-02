@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useT, type TFunction } from "../i18n";
 import { getStats } from "../lib/api";
 import { PRACTICE_DECKS, TRAINABLE_TAGS, practiceDeckTitle } from "../lib/practiceDecks";
 
@@ -20,9 +21,9 @@ function canonicalPool(extra: string[]): string[] {
   return [...set].sort((a, b) => a.localeCompare(b));
 }
 
-function tagLabel(tag: string): string {
+function tagLabel(tag: string, t: TFunction): string {
   if (tag.startsWith("lesson:")) return tag;
-  return practiceDeckTitle(tag);
+  return practiceDeckTitle(tag, t);
 }
 
 function normalizeQuery(q: string): string {
@@ -39,11 +40,13 @@ export function TagPicker({
   value,
   onChange,
   disabled = false,
-  label = "Tags",
+  label,
 }: TagPickerProps) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [existing, setExisting] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
+  const fieldLabel = label ?? t("tagPicker.label");
 
   useEffect(() => {
     let live = true;
@@ -65,8 +68,8 @@ export function TagPicker({
   const selected = useMemo(() => {
     const seen = new Set<string>();
     const out: string[] = [];
-    for (const t of value) {
-      const key = t.trim();
+    for (const tag of value) {
+      const key = tag.trim();
       if (!key || seen.has(key.toLowerCase())) continue;
       seen.add(key.toLowerCase());
       out.push(key);
@@ -77,13 +80,13 @@ export function TagPicker({
   const filtered = useMemo(() => {
     const q = normalizeQuery(query).toLowerCase();
     const unselected = pool.filter(
-      (t) => !selected.some((s) => s.toLowerCase() === t.toLowerCase()),
+      (tag) => !selected.some((s) => s.toLowerCase() === tag.toLowerCase()),
     );
     if (!q) return unselected;
     return unselected.filter(
-      (t) => t.toLowerCase().includes(q) || tagLabel(t).toLowerCase().includes(q),
+      (tag) => tag.toLowerCase().includes(q) || tagLabel(tag, t).toLowerCase().includes(q),
     );
-  }, [pool, query, selected]);
+  }, [pool, query, selected, t]);
 
   const exact = normalizeQuery(query) ? findExact(pool, normalizeQuery(query)) : null;
   const canAddCustom =
@@ -106,7 +109,7 @@ export function TagPicker({
   }
 
   function removeTag(tag: string) {
-    onChange(selected.filter((t) => t !== tag));
+    onChange(selected.filter((item) => item !== tag));
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -124,14 +127,10 @@ export function TagPicker({
 
   return (
     <div className="tag-picker">
-      <span className="tag-picker-label">{label}</span>
-      <p className="hint tag-picker-hint">
-        Type to search themes (fork, pin, opening…). Click a match to add it. Selected tags appear
-        above — click one to remove. If nothing matches, choose <strong>Add “…”</strong> to create a
-        new tag.
-      </p>
+      <span className="tag-picker-label">{fieldLabel}</span>
+      <p className="hint tag-picker-hint">{t("tagPicker.hint")}</p>
       <div className="tag-picker-selected" role="list">
-        {selected.length === 0 && <span className="muted">No tags yet</span>}
+        {selected.length === 0 && <span className="muted">{t("tagPicker.noTagsYet")}</span>}
         {selected.map((tag) => (
           <button
             key={tag}
@@ -140,9 +139,9 @@ export function TagPicker({
             role="listitem"
             disabled={disabled}
             onClick={() => removeTag(tag)}
-            title={`Remove ${tag}`}
+            title={t("tagPicker.removeTitle", { tag })}
           >
-            {tagLabel(tag)}
+            {tagLabel(tag, t)}
             <span aria-hidden="true"> ×</span>
           </button>
         ))}
@@ -154,8 +153,8 @@ export function TagPicker({
           type="text"
           value={query}
           disabled={disabled}
-          placeholder="Search tags — e.g. fork, mate in 2…"
-          aria-label="Search tags"
+          placeholder={t("tagPicker.placeholder")}
+          aria-label={t("tagPicker.searchAria")}
           aria-autocomplete="list"
           aria-expanded={open}
           onChange={(e) => {
@@ -178,7 +177,7 @@ export function TagPicker({
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => addTag(tag)}
                 >
-                  {tagLabel(tag)}
+                  {tagLabel(tag, t)}
                   <span className="muted"> {tag}</span>
                 </button>
               </li>
@@ -191,7 +190,7 @@ export function TagPicker({
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => addTag(normalizeQuery(query))}
                 >
-                  Add “{normalizeQuery(query)}”
+                  {t("tagPicker.addCustom", { query: normalizeQuery(query) })}
                 </button>
               </li>
             )}

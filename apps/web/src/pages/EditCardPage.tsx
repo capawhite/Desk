@@ -1,11 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ChessBoard } from "../components/ChessBoard";
+import { useT, type MessageKey } from "../i18n";
 import { getCard, patchCard } from "../lib/api";
 import { displayTags } from "../lib/cardTags";
-import { EDITABLE_SOURCES } from "../lib/cardSource";
+import { EDITABLE_SOURCE_VALUES, severityLabel } from "../lib/cardSource";
+
+const SEVERITIES = ["brilliant", "excellent", "good", "inaccuracy", "mistake", "blunder"] as const;
 
 export function EditCardPage() {
+  const t = useT();
   const { cardId } = useParams<{ cardId: string }>();
   const nav = useNavigate();
   const [fen, setFen] = useState("");
@@ -62,7 +66,7 @@ export function EditCardPage() {
         best_line: best.trim() ? best.trim().split(/\s+/) : [],
         tags: tags
           .split(",")
-          .map((t) => t.trim())
+          .map((tag) => tag.trim())
           .filter(Boolean),
         annotation_text: annotation,
         severity: severity || null,
@@ -80,7 +84,7 @@ export function EditCardPage() {
   if (loading) {
     return (
       <div className="page">
-        <p className="hint">Loading card…</p>
+        <p className="hint">{t("editCard.loading")}</p>
       </div>
     );
   }
@@ -90,11 +94,11 @@ export function EditCardPage() {
       <header className="topbar">
         <div>
           <Link className="back" to="/cards/browse">
-            ← Your cards
+            {t("editCard.backCards")}
           </Link>
           <p className="brand">EDAMI</p>
-          <h1>Edit card</h1>
-          <p className="lede">Update position, provenance, tags, and notes.</p>
+          <h1>{t("editCard.title")}</h1>
+          <p className="lede">{t("editCard.lede")}</p>
         </div>
       </header>
 
@@ -105,68 +109,67 @@ export function EditCardPage() {
           <ChessBoard fen={fen || "start"} boardOrientation={orientation} boardWidth={320} />
           <div className="create-fields">
             <label className="field">
-              FEN
+              {t("editCard.fen")}
               <textarea rows={3} value={fen} onChange={(e) => setFen(e.target.value)} required />
             </label>
             <label className="field">
-              You played (UCI)
+              {t("editCard.youPlayedUci")}
               <input value={played} onChange={(e) => setPlayed(e.target.value)} />
             </label>
             <label className="field">
-              Best line (UCI)
+              {t("editCard.bestLineUci")}
               <input value={best} onChange={(e) => setBest(e.target.value)} />
             </label>
             <div className="filter-row">
               <label className="field inline">
-                Source
+                {t("editCard.source")}
                 <select
                   value={lockedDemo ? "demo" : source}
                   onChange={(e) => setSource(e.target.value)}
                   disabled={lockedDemo || busy}
                 >
-                  {lockedDemo && <option value="demo">Curated</option>}
-                  {EDITABLE_SOURCES.map((item) => (
-                    <option key={item.value} value={item.value}>
-                      {item.label}
+                  {lockedDemo && <option value="demo">{t("sources.demo")}</option>}
+                  {EDITABLE_SOURCE_VALUES.map((value) => (
+                    <option key={value} value={value}>
+                      {t(`sources.${value}` as MessageKey)}
                     </option>
                   ))}
                 </select>
               </label>
               <label className="field inline">
-                From (label)
+                {t("editCard.fromLabel")}
                 <input
                   value={event}
                   onChange={(e) => setEvent(e.target.value)}
-                  placeholder="Lesson title, game name…"
+                  placeholder={t("editCard.fromPlaceholder")}
                   disabled={busy}
                 />
               </label>
             </div>
             <label className="field">
-              Tags (comma-separated)
+              {t("editCard.tagsComma")}
               <input value={tags} onChange={(e) => setTags(e.target.value)} />
             </label>
             <label className="field">
-              Annotation
+              {t("editCard.annotation")}
               <textarea rows={2} value={annotation} onChange={(e) => setAnnotation(e.target.value)} />
             </label>
             <div className="filter-row">
               <label className="field inline">
-                Severity
+                {t("editCard.severity")}
                 <select value={severity} onChange={(e) => setSeverity(e.target.value)}>
-                  <option value="">—</option>
-                  <option value="brilliant">Brilliant</option>
-                  <option value="excellent">Excellent</option>
-                  <option value="good">Good</option>
-                  <option value="inaccuracy">Inaccuracy</option>
-                  <option value="mistake">Mistake</option>
-                  <option value="blunder">Blunder</option>
+                  <option value="">{severityLabel(null, t)}</option>
+                  {SEVERITIES.map((item) => (
+                    <option key={item} value={item}>
+                      {severityLabel(item, t)}
+                    </option>
+                  ))}
                 </select>
               </label>
             </div>
             <div className="actions">
               <button type="submit" disabled={busy}>
-                {busy ? "Saving…" : "Save changes"}
+                {busy ? t("editCard.saving") : t("editCard.saveChanges")}
               </button>
             </div>
           </div>

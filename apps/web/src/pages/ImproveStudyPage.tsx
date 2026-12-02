@@ -1,5 +1,5 @@
 import { Chess } from "chess.js";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ChessBoard } from "../components/ChessBoard";
 import { MoveNav } from "../components/MoveNav";
@@ -15,14 +15,33 @@ import {
 import { stashAnalyzeHandoff } from "../lib/analyzeHandoff";
 import { displayTags, formatTagLabel } from "../lib/cardTags";
 import { watchBoardWidth } from "../lib/fitBoardWidth";
+import { GYM_TEST_BOARD_FIT } from "../lib/gymBoardFit";
 import { practiceDeckTitle } from "../lib/practiceDecks";
 import { stashPlayHandoff } from "../lib/playHandoff";
-import { fenAfterUci, lastMoveSquares, uciLineToNumberedParts, uciLineToSan, uciToArrow } from "../lib/uci";
+import {
+  clearTestResume,
+  readTestResume,
+  stashTestResume,
+  type TestResume,
+} from "../lib/studyResume";
+import { playBoardPly, playSfx } from "../lib/sfx/soundBus";
+import { fenAfterUci, lastMoveSquares, plyFlags, uciLineToNumberedParts, uciLineToSan, uciToArrow } from "../lib/uci";
 
 type Phase = "play" | "result";
 
 function isCorrect(classification: EvaluateResult["classification"]): boolean {
   return classification === "BEST" || classification === "EQUIVALENT";
+}
+
+function resumeMatchesTest(
+  resume: TestResume | null,
+  tag: string | undefined,
+  limit: number | undefined,
+): boolean {
+  if (!resume) return false;
+  const resumeTag = resume.tag?.trim() || undefined;
+  const resumeLimit = resume.limit ?? undefined;
+  return resumeTag === tag && resumeLimit === limit;
 }
 
 export function ImproveStudyPage() {
@@ -31,7 +50,7 @@ export function ImproveStudyPage() {
   const [searchParams] = useSearchParams();
   const tag = searchParams.get("tag")?.trim() || undefined;
   const limit = parseStudyLimit(searchParams.get("limit"));
-  const deckTitle = tag ? practiceDeckTitle(tag) : null;
+  const deckTitle = tag ? practiceDeckTitle(tag, t) : null;
   const [queue, setQueue] = useState<Card[]>([]);
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("play");
@@ -48,6 +67,9 @@ export function ImproveStudyPage() {
   const [finished, setFinished] = useState(false);
   const [boardWidth, setBoardWidth] = useState(400);
   const [wrongHint, setWrongHint] = useState(false);
+  const pendingResumeRef = useRef<TestResume | null>(null);
+
+  const resumeId = searchParams.get("resume")?.trim() || undefined;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -55,8 +77,32 @@ export function ImproveStudyPage() {
     setDone(false);
     setFinished(false);
     try {
+      const resume = readTestResume();
+      // Prefer the stashed queue: a correct answer updates due_at, so a fresh
+      // listDue often omits the card the user just left for Analyze/Play.
+      if (
+        resumeId &&
+        resume &&
+        resume.cardId === resumeId &&
+        resumeMatchesTest(resume, tag, limit) &&
+        resume.queue.length > 0
+      ) {
+        const resumeIdx = resume.queue.findIndex((c) => c.id === resume.cardId);
+        const useIdx =
+          resumeIdx >= 0
+            ? resumeIdx
+            : Math.min(Math.max(0, resume.index), resume.queue.length - 1);
+        pendingResumeRef.current = resume;
+        setQueue(resume.queue);
+        setIndex(useIdx);
+        return;
+      }
+
+      if (!resumeId) clearTestResume();
+
       const res = await listDue({ mode: "all", tag, limit });
       setQueue(res.data);
+      pendingResumeRef.current = null;
       setIndex(0);
       setPhase("play");
       setResult(null);
@@ -71,10 +117,11 @@ export function ImproveStudyPage() {
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      pendingResumeRef.current = null;
     } finally {
       setLoading(false);
     }
-  }, [tag, limit]);
+  }, [tag, limit, resumeId]);
 
   useEffect(() => {
     void load();
@@ -82,12 +129,7 @@ export function ImproveStudyPage() {
 
   useEffect(
     () =>
-      watchBoardWidth(setBoardWidth, {
-        max: 420,
-        min: 240,
-        widthPad: 48,
-        heightChrome: 360,
-      }),
+      watchBoardWidth(setBoardWidth, GYM_TEST_BOARD_FIT),
     [],
   );
 
@@ -95,6 +137,19 @@ export function ImproveStudyPage() {
 
   useEffect(() => {
     if (!card) return;
+    const pending = pendingResumeRef.current;
+    if (pending && pending.cardId === card.id) {
+      pendingResumeRef.current = null;
+      setPhase(pending.phase);
+      setPositionFen(pending.positionFen || card.fen);
+      setAttemptUci(pending.attemptUci);
+      setResult(pending.result);
+      setShowBest(pending.showBest);
+      setBestStep(pending.bestStep || 1);
+      setWrongHint(pending.wrongHint);
+      setAnnotation(pending.annotation || card.annotation_text || "");
+      return;
+    }
     setPhase("play");
     setPositionFen(card.fen);
     setAttemptUci(null);
@@ -157,6 +212,17 @@ export function ImproveStudyPage() {
     return q ? `/cards/test?${q}` : "/cards/test";
   }, [tag, limit]);
 
+  const testReturnHref = useCallback(
+    (resumeCardId: string) => {
+      const params = new URLSearchParams();
+      if (tag) params.set("tag", tag);
+      if (limit != null) params.set("limit", String(limit));
+      params.set("resume", resumeCardId);
+      return `/cards/test?${params.toString()}`;
+    },
+    [tag, limit],
+  );
+
   const reviewThemeHref = useMemo(() => {
     if (!tag) return "/cards/review";
     return `/cards/review?tag=${encodeURIComponent(tag)}`;
@@ -181,6 +247,7 @@ export function ImproveStudyPage() {
         setResult(res);
         setPhase("result");
         setPositionFen(fenAfter);
+        playSfx("correct");
         if (card.best_line.length > 0) {
           setShowBest(true);
           setBestStep(1);
@@ -197,6 +264,7 @@ export function ImproveStudyPage() {
         setPositionFen(card.fen);
         setPhase("play");
         setWrongHint(true);
+        playSfx("wrong");
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -218,8 +286,13 @@ export function ImproveStudyPage() {
       to: target,
       promotion: isPromo ? "q" : undefined,
     });
-    if (!move) return false;
+    if (!move) {
+      playSfx("illegal");
+      return false;
+    }
     const uci = move.from + move.to + (move.promotion ?? "");
+    const flags = plyFlags(card.fen, uci);
+    playBoardPly({ capture: flags.capture, check: flags.check });
     setAttemptUci(uci);
     setPositionFen(game.fen());
     void submitUci(uci, game.fen());
@@ -227,15 +300,37 @@ export function ImproveStudyPage() {
   }
 
   function goNext() {
+    clearTestResume();
     const next = index + 1;
     if (next >= queue.length) {
       setFinished(true);
       setDone(true);
       setQueue([]);
       setIndex(0);
+      playSfx("correct");
     } else {
+      playSfx("next");
       setIndex(next);
     }
+  }
+
+  function stashCurrentTestResume() {
+    if (!card) return;
+    stashTestResume({
+      tag,
+      limit: limit ?? null,
+      cardId: card.id,
+      index,
+      queue,
+      phase,
+      attemptUci,
+      result,
+      positionFen,
+      showBest,
+      bestStep,
+      annotation,
+      wrongHint,
+    });
   }
 
   function openAnalyze() {
@@ -243,23 +338,25 @@ export function ImproveStudyPage() {
     const fen = displayFen?.trim();
     if (!fen || fen === "start") return;
     const best = (card.best_line ?? []).find((u) => u && u.length >= 4) ?? null;
+    stashCurrentTestResume();
     stashAnalyzeHandoff({
       fen,
       orientation,
       suggestedBestUci: fen === card.fen ? best : null,
       title: cardTitle(),
-      returnTo: testAgainHref,
+      returnTo: testReturnHref(card.id),
     });
     navigate("/analyze");
   }
 
   function openPlay() {
     if (!card?.fen?.trim()) return;
+    stashCurrentTestResume();
     stashPlayHandoff({
       fen: card.fen,
       orientation,
       title: cardTitle(),
-      returnTo: testAgainHref,
+      returnTo: testReturnHref(card.id),
     });
     navigate("/play");
   }
@@ -305,12 +402,10 @@ export function ImproveStudyPage() {
           <Link className="back" to="/gym">
             {t("common.backGym")}
           </Link>
-          <p className="brand">{t("test.brand")}</p>
           <h1>
             {deckTitle ? t("test.titleDeck", { deck: deckTitle }) : t("test.title")}
           </h1>
-          {!empty && <p className="lede">{t("test.lead")}</p>}
-          {empty && !error && <p className="lede">{emptyHint}</p>}
+          {empty && !error ? <p className="lede">{emptyHint}</p> : null}
         </div>
       </header>
 

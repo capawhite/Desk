@@ -76,6 +76,9 @@ def test_ingest_seed_then_dedupe(tmp_path):
 
 
 def test_api_serves_db_when_present(tmp_path, monkeypatch):
+    from relaxed.puzzles import clear_seed_cache
+
+    clear_seed_cache()
     db = tmp_path / "puzzles.sqlite3"
     ingest_files([FIXTURES / "black_to_solve.json"], db_path=db, use_engine=False)
     monkeypatch.setattr("relaxed.db.DB_PATH", db)
@@ -91,6 +94,9 @@ def test_api_serves_db_when_present(tmp_path, monkeypatch):
 
 
 def test_api_falls_back_to_seed():
+    from relaxed.puzzles import clear_seed_cache
+
+    clear_seed_cache()
     client = TestClient(app)
     res = client.get("/v1/puzzles")
     assert res.status_code == 200

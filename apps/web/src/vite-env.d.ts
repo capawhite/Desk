@@ -2,7 +2,8 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_URL?: string;
-  readonly VITE_RELAXED_URL?: string;
+  readonly VITE_PUZZLES_API_URL?: string;
+  readonly VITE_CREATE_PUZZLE_URL?: string;
 }
 
 interface ImportMeta {

@@ -7,7 +7,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app import catalog
-from app.limits import assert_can_tts
+from app.limits import assert_can_tts, client_ip_from
 from app.tts.openai_tts import MAX_TTS_CHARS, TtsConfigError, TtsUpstreamError, synthesize
 
 router = APIRouter(prefix="/v1", tags=["tts"])
@@ -25,7 +25,7 @@ def synthesize_speech(body: TtsRequest, request: Request) -> Response:
     if len(text) > MAX_TTS_CHARS:
         raise HTTPException(status_code=400, detail=f"text exceeds {MAX_TTS_CHARS} characters")
     sid = catalog.session_id_from(request)
-    assert_can_tts(sid)
+    assert_can_tts(sid, client_ip_from(request))
     try:
         audio = synthesize(text)
     except TtsConfigError as exc:

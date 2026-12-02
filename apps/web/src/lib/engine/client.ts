@@ -17,11 +17,16 @@ export class CachedAnalyzer implements Analyzer {
     const hit = this.cache.get(fen);
     if (hit) return hit;
     const result = await this.inner.analyze(fen, limits ?? this.limits);
+    // Always store/return fenKey so callers can match analysis to the board FEN.
     return this.cache.set(fen, { ...result, fen: fenKey(fen) });
   }
 
   peek(fen: string): Analysis | undefined {
     return this.cache.get(fen);
+  }
+
+  cancel() {
+    this.inner.cancel?.();
   }
 
   dispose() {

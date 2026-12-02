@@ -31,7 +31,7 @@ export function LibraryPreview({ limit = 6, showBrowseLink = true, tease = false
         : "All"
   ) as ProgressFilter;
 
-  const lessons = useMemo(() => getLibraryLessons(), []);
+  const lessons = useMemo(() => getLibraryLessons(t), [t]);
   const sliceLimit = tease ? Math.min(limit, 4) : limit;
   const filtered = useMemo(
     () => filterLessons(lessons, tag, progress).slice(0, sliceLimit),
@@ -134,7 +134,7 @@ export function LibraryPreview({ limit = 6, showBrowseLink = true, tease = false
 
       {!tease && (
         <>
-          <div className="home-chip-row" role="toolbar" aria-label="Theme tags">
+          <div className="home-chip-row" role="toolbar" aria-label={t("homeFilters.themeTagsAria")}>
             {LIBRARY_TAGS.map((tagName) => (
               <button
                 key={tagName}
@@ -142,11 +142,23 @@ export function LibraryPreview({ limit = 6, showBrowseLink = true, tease = false
                 className={`home-chip${tag === tagName ? " is-active" : ""}`}
                 onClick={() => setTag(tagName)}
               >
-                {tagName}
+                {t(
+                  tagName === "All"
+                    ? "homeFilters.tagAll"
+                    : tagName === "Tactics"
+                      ? "homeFilters.tagTactics"
+                      : tagName === "Openings"
+                        ? "homeFilters.tagOpenings"
+                        : tagName === "Endgames"
+                          ? "homeFilters.tagEndgames"
+                          : tagName === "Attack"
+                            ? "homeFilters.tagAttack"
+                            : "homeFilters.tagMasterclass",
+                )}
               </button>
             ))}
           </div>
-          <div className="home-chip-row" role="toolbar" aria-label="Progress">
+          <div className="home-chip-row" role="toolbar" aria-label={t("homeFilters.progressAria")}>
             {PROGRESS_FILTERS.map((p) => (
               <button
                 key={p}
@@ -154,7 +166,15 @@ export function LibraryPreview({ limit = 6, showBrowseLink = true, tease = false
                 className={`home-chip home-chip-quiet${progress === p ? " is-active" : ""}`}
                 onClick={() => setProgress(p)}
               >
-                {p}
+                {t(
+                  p === "All"
+                    ? "homeFilters.progressAll"
+                    : p === "New"
+                      ? "homeFilters.progressNew"
+                      : p === "In progress"
+                        ? "homeFilters.progressInProgress"
+                        : "homeFilters.progressCompleted",
+                )}
               </button>
             ))}
           </div>

@@ -201,6 +201,32 @@ export function uciToArrow(uci: string, color = "rgba(212, 168, 92, 0.85)"): [st
   return [sq.from, sq.to, color];
 }
 
+/** Flags after applying UCI — for board SFX (capture / check, not mate). */
+export function plyFlags(
+  fenBefore: string,
+  uci: string,
+): { capture: boolean; check: boolean; mate: boolean } {
+  const fen = safeFen(fenBefore);
+  if (!fen || !uci || uci.length < 4) return { capture: false, check: false, mate: false };
+  try {
+    const game = new Chess(fen);
+    const move = game.move({
+      from: uci.slice(0, 2),
+      to: uci.slice(2, 4),
+      promotion: uci.length > 4 ? uci[4] : undefined,
+    });
+    if (!move) return { capture: false, check: false, mate: false };
+    const mate = game.isCheckmate();
+    return {
+      capture: Boolean(move.captured),
+      check: game.isCheck() && !mate,
+      mate,
+    };
+  } catch {
+    return { capture: false, check: false, mate: false };
+  }
+}
+
 export const PLAYED_ARROW_COLOR = "rgba(255, 143, 122, 0.95)";
 export const BEST_ARROW_COLOR = "rgba(212, 168, 92, 0.95)";
 

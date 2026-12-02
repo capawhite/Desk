@@ -11,6 +11,7 @@ import {
   listJobs,
   type AnalyzeJob,
 } from "../lib/api";
+import { severityLabel } from "../lib/cardSource";
 
 const DEFAULT_IMPORT_GAMES = 10;
 const MAX_IMPORT_GAMES_UI = 30;
@@ -274,7 +275,7 @@ export function UploadPage() {
                       {job.result.cards!.map((c) => (
                         <li key={c.id}>
                           {t("upload.cardLine", {
-                            severity: c.severity ?? "—",
+                            severity: severityLabel(c.severity, t),
                             move: c.move_number ?? "—",
                             played: c.played ?? "—",
                             best: c.best ?? "—",

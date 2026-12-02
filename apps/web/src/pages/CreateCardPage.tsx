@@ -2,11 +2,15 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { BoardLineEditor } from "../components/BoardLineEditor";
 import { TagPicker } from "../components/TagPicker";
+import { useT } from "../i18n";
 import { createCard } from "../lib/api";
+import { severityLabel } from "../lib/cardSource";
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const SEVERITIES = ["brilliant", "excellent", "good", "inaccuracy", "mistake", "blunder"] as const;
 
 export function CreateCardPage() {
+  const t = useT();
   const nav = useNavigate();
   const [fen, setFen] = useState(START_FEN);
   const [playedLine, setPlayedLine] = useState<string[]>([]);
@@ -30,7 +34,7 @@ export function CreateCardPage() {
         annotation_text: annotation,
         severity: severity || undefined,
         source: "manual",
-        event: "Manual card",
+        event: t("createCard.manualEvent"),
       });
       nav("/");
     } catch (err) {
@@ -45,14 +49,11 @@ export function CreateCardPage() {
       <header className="topbar">
         <div>
           <Link className="back" to="/cards/browse">
-            ← Your cards
+            {t("createCard.backCards")}
           </Link>
           <p className="brand">EDAMI</p>
-          <h1>Create card</h1>
-          <p className="lede">
-            Set the position, drag the moves on the board, and pick tags from the list. It lasts until
-            you close the browser.
-          </p>
+          <h1>{t("createCard.title")}</h1>
+          <p className="lede">{t("createCard.lede")}</p>
         </div>
       </header>
 
@@ -60,7 +61,7 @@ export function CreateCardPage() {
 
       <form className="stack-form shell-panel" onSubmit={(e) => void onSubmit(e)}>
         <label className="field">
-          FEN
+          {t("createCard.fen")}
           <textarea
             rows={3}
             value={fen}
@@ -79,26 +80,26 @@ export function CreateCardPage() {
             startFen={fen || START_FEN}
             line={bestLine}
             onChange={setBestLine}
-            label="Best move"
+            label={t("createCard.bestMove")}
             boardWidth={280}
             disabled={busy}
-            hint="Drag the best move (or short line) from this position."
+            hint={t("createCard.bestHint")}
           />
           <BoardLineEditor
             startFen={fen || START_FEN}
             line={playedLine}
             onChange={setPlayedLine}
-            label="You played (optional)"
+            label={t("createCard.youPlayedOptional")}
             boardWidth={280}
             disabled={busy}
-            hint="Optional — what you actually played in the game."
+            hint={t("createCard.playedHint")}
           />
         </div>
 
         <TagPicker value={tags} onChange={setTags} disabled={busy} />
 
         <label className="field">
-          Annotation
+          {t("createCard.annotation")}
           <textarea
             rows={2}
             value={annotation}
@@ -108,25 +109,24 @@ export function CreateCardPage() {
         </label>
         <div className="filter-row">
           <label className="field inline">
-            Severity
+            {t("createCard.severity")}
             <select
               value={severity}
               onChange={(e) => setSeverity(e.target.value)}
               disabled={busy}
             >
-              <option value="">—</option>
-              <option value="brilliant">Brilliant</option>
-              <option value="excellent">Excellent</option>
-              <option value="good">Good</option>
-              <option value="inaccuracy">Inaccuracy</option>
-              <option value="mistake">Mistake</option>
-              <option value="blunder">Blunder</option>
+              <option value="">{severityLabel(null, t)}</option>
+              {SEVERITIES.map((item) => (
+                <option key={item} value={item}>
+                  {severityLabel(item, t)}
+                </option>
+              ))}
             </select>
           </label>
         </div>
         <div className="actions">
           <button type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Create card"}
+            {busy ? t("createCard.saving") : t("createCard.submit")}
           </button>
         </div>
       </form>

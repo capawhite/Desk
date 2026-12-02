@@ -1,7 +1,9 @@
+import { useEffect } from "react";
 import { HashRouter, Navigate, Route, Routes, useParams, useSearchParams } from "react-router-dom";
 import { BoardStudio } from "./components/BoardStudio";
 import { SiteNav } from "./components/SiteNav";
 import { isArticleLessonId } from "./lib/lesson/articleCatalog";
+import { unlockAudio } from "./lib/sfx/soundBus";
 import { BrowserPage } from "./pages/BrowserPage";
 import { CreateCardPage } from "./pages/CreateCardPage";
 import { EditCardPage } from "./pages/EditCardPage";
@@ -20,6 +22,18 @@ import { PuzzlesPage } from "./pages/PuzzlesPage";
 import { ReviewStudyPage } from "./pages/ReviewStudyPage";
 import { UploadPage } from "./pages/UploadPage";
 
+function AudioUnlock() {
+  useEffect(() => {
+    function unlock() {
+      unlockAudio();
+      window.removeEventListener("pointerdown", unlock);
+    }
+    window.addEventListener("pointerdown", unlock, { once: true });
+    return () => window.removeEventListener("pointerdown", unlock);
+  }, []);
+  return null;
+}
+
 function TestRedirect() {
   const [params] = useSearchParams();
   const q = params.toString();
@@ -35,6 +49,7 @@ function LessonRoute() {
 export function App() {
   return (
     <HashRouter>
+      <AudioUnlock />
       <SiteNav />
       <BoardStudio />
       <Routes>

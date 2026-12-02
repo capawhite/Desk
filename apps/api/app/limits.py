@@ -1,18 +1,29 @@
-"""Shared hosting caps for imports and personal card libraries."""
+"""Shared hosting caps for imports, TTS, and PGN size."""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from threading import Lock
+from typing import Optional
 
-from fastapi import HTTPException
+import chess.pgn
+from fastapi import HTTPException, Request
+from io import StringIO
 
 from app import store
-from app.config import MAX_IMPORTS_PER_DAY, MAX_PERSONAL_CARDS, MAX_TTS_PER_DAY
+from app.config import (
+    MAX_IMPORTS_PER_DAY,
+    MAX_LOGIN_ATTEMPTS_PER_IP_PER_DAY,
+    MAX_PERSONAL_CARDS,
+    MAX_PGN_GAMES,
+    MAX_REGISTER_ATTEMPTS_PER_IP_PER_DAY,
+    MAX_TTS_PER_DAY,
+)
 
-_tts_lock = Lock()
-# session_id -> (utc_date_iso, count)
-_tts_counts: dict[str, tuple[str, int]] = {}
+_lock = Lock()
+# key -> (utc_date_iso, count); keys are "tts:s:{sid}", "tts:ip:{ip}", "imp:ip:{ip}",
+# "login:ip:{ip}", "register:ip:{ip}"
+_daily_counts: dict[str, tuple[str, int]] = {}
 
 
 def _utc_day() -> str:
@@ -20,12 +31,51 @@ def _utc_day() -> str:
 
 
 def clear_tts_counts() -> None:
-    """Test helper — reset in-memory TTS quotas."""
-    with _tts_lock:
-        _tts_counts.clear()
+    """Test helper — reset in-memory daily quotas (TTS + IP import)."""
+    with _lock:
+        _daily_counts.clear()
 
 
-def assert_can_import(session_id: str) -> None:
+def clear_daily_counts() -> None:
+    """Alias for tests that clear all process-local abuse counters."""
+    clear_tts_counts()
+
+
+def client_ip_from(request: Request) -> str:
+    """Best-effort client IP (Render: first X-Forwarded-For hop)."""
+    forwarded = request.headers.get("x-forwarded-for") or request.headers.get("X-Forwarded-For")
+    if forwarded:
+        hop = forwarded.split(",")[0].strip()
+        if hop:
+            return hop
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+def _bump_and_check(key: str, limit: int, label: str) -> None:
+    day = _utc_day()
+    with _lock:
+        prev_day, count = _daily_counts.get(key, (day, 0))
+        if prev_day != day:
+            count = 0
+        if count >= limit:
+            raise HTTPException(
+                429,
+                f"{label} limit reached ({limit} per day). Try again tomorrow.",
+            )
+        _daily_counts[key] = (day, count + 1)
+
+
+def assert_can_tts(session_id: str, ip: Optional[str] = None) -> None:
+    """Enforce per-session and per-IP daily TTS POSTs (process-local)."""
+    _bump_and_check(f"tts:s:{session_id}", MAX_TTS_PER_DAY, "TTS")
+    if ip:
+        _bump_and_check(f"tts:ip:{ip}", MAX_TTS_PER_DAY, "TTS")
+
+
+def assert_can_import(session_id: str, ip: Optional[str] = None) -> None:
+    """Session import jobs (DB) + per-IP import starts (process-local) + card library."""
     if store.imports_today(session_id) >= MAX_IMPORTS_PER_DAY:
         raise HTTPException(
             429,
@@ -36,18 +86,36 @@ def assert_can_import(session_id: str) -> None:
             429,
             f"Card library is full ({MAX_PERSONAL_CARDS} personal cards). Delete some before importing again.",
         )
+    if ip:
+        _bump_and_check(f"imp:ip:{ip}", MAX_IMPORTS_PER_DAY, "Import")
 
 
-def assert_can_tts(session_id: str) -> None:
-    """Increment and enforce per-session daily TTS POSTs (process-local)."""
-    day = _utc_day()
-    with _tts_lock:
-        prev_day, count = _tts_counts.get(session_id, (day, 0))
-        if prev_day != day:
-            count = 0
-        if count >= MAX_TTS_PER_DAY:
-            raise HTTPException(
-                429,
-                f"TTS limit reached ({MAX_TTS_PER_DAY} per day for this browser). Try again tomorrow.",
-            )
-        _tts_counts[session_id] = (day, count + 1)
+def assert_can_login(ip: str) -> None:
+    """Per-IP daily login POSTs (counts every attempt, including failures)."""
+    _bump_and_check(f"login:ip:{ip}", MAX_LOGIN_ATTEMPTS_PER_IP_PER_DAY, "Login")
+
+
+def assert_can_register(ip: str) -> None:
+    """Per-IP daily register POSTs (counts every attempt, including failures)."""
+    _bump_and_check(f"register:ip:{ip}", MAX_REGISTER_ATTEMPTS_PER_IP_PER_DAY, "Register")
+
+
+def count_pgn_games(pgn: str) -> int:
+    """Count games in a PGN string (python-chess)."""
+    handle = StringIO(pgn)
+    n = 0
+    while True:
+        game = chess.pgn.read_game(handle)
+        if game is None:
+            break
+        n += 1
+    return n
+
+
+def assert_pgn_game_count(pgn: str) -> None:
+    n = count_pgn_games(pgn)
+    if n > MAX_PGN_GAMES:
+        raise HTTPException(
+            400,
+            f"PGN has too many games ({n}). Maximum is {MAX_PGN_GAMES} games per import.",
+        )

@@ -18,11 +18,13 @@ type Props = {
   onPieceDrop?: (sourceSquare: string, targetSquare: string, piece: string) => boolean;
 };
 
-/** Board (react-chessboard). */
+/**
+ * Desk Gym board chrome (hexes + 4px radius, no rim shadow).
+ */
 export function ChessBoard({
   fen,
   boardOrientation = "white",
-  boardWidth = 440,
+  boardWidth = 420,
   customSquareStyles,
   customArrows,
   animationDuration = 200,

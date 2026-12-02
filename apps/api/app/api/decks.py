@@ -13,7 +13,7 @@ from app import catalog, store
 from app.api.cards import CardOut, _card_out
 from app.config import MAX_PERSONAL_CARDS
 from app.db import SessionLocal
-from app.limits import assert_can_import
+from app.limits import assert_can_import, client_ip_from
 from app.models import Card, Job
 
 router = APIRouter(prefix="/v1/decks", tags=["decks"])
@@ -136,7 +136,7 @@ def import_deck(body: DeckImportIn, request: Request):
         name = body.deck.get("name")
     name = name or "Imported"
     sid = catalog.session_id_from(request)
-    assert_can_import(sid)
+    assert_can_import(sid, client_ip_from(request))
     room = max(0, MAX_PERSONAL_CARDS - store.personal_card_count(sid))
     deck = catalog.deck_named(sid, name)
     imported = 0

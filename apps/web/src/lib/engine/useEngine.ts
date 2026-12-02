@@ -4,6 +4,10 @@ import { legalFallback, StockfishAnalyzer } from "./stockfish";
 import type { Analysis, SearchLimits } from "./types";
 import { DEFAULT_SEARCH } from "./types";
 
+function isAbortError(err: unknown): boolean {
+  return err instanceof Error && err.name === "AbortError";
+}
+
 export function useEngine() {
   const client = useRef<CachedAnalyzer | null>(null);
   const [version, setVersion] = useState(0);
@@ -25,7 +29,8 @@ export function useEngine() {
       // the Promise should not force a parent re-render on every analyze().
       setVersion((n) => n + 1);
       return result;
-    } catch {
+    } catch (err) {
+      if (isAbortError(err)) throw err;
       return legalFallback(fen);
     }
   }, []);
@@ -34,5 +39,9 @@ export function useEngine() {
     return client.current?.peek(fen);
   }, []);
 
-  return { analyze, peek, version };
+  const cancel = useCallback(() => {
+    client.current?.cancel();
+  }, []);
+
+  return { analyze, peek, cancel, version };
 }

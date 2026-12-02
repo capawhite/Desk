@@ -1,4 +1,8 @@
+import type { TFunction } from "../i18n";
 import { PHASE_TAGS, practiceDeckTitle } from "./practiceDecks";
+import { severityLabel } from "./cardSource";
+
+export { severityLabel };
 
 /** Severity grades — shown as the badge, not as free tags. */
 export const SEVERITY_TAGS = new Set([
@@ -41,6 +45,6 @@ export function displayTags(tags: readonly string[] | null | undefined, limit?: 
 }
 
 /** Readable label for UI (Mate in 1, not mateIn1). */
-export function formatTagLabel(tag: string): string {
-  return practiceDeckTitle(tag);
+export function formatTagLabel(tag: string, t?: TFunction): string {
+  return practiceDeckTitle(tag, t);
 }

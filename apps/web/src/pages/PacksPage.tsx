@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useT } from "../i18n";
 import { listPacks, setPackEnabled, type CuratedPack } from "../lib/api";
 
 type StatusFilter = "all" | "enabled" | "available";
 
 export function PacksPage() {
+  const t = useT();
   const [packs, setPacks] = useState<CuratedPack[]>([]);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
@@ -66,45 +68,46 @@ export function PacksPage() {
       <header className="topbar">
         <div>
           <Link className="back" to="/cards/browse">
-            ← Your cards
+            {t("packs.backCards")}
           </Link>
-          <p className="brand">Cards</p>
-          <h1>Curated packs</h1>
-          <p className="lede">
-            System packs you can enable for Review — they are not part of your personal collection and
-            do not use your card limit. Add or remove packs here as the catalog grows.
-          </p>
+          <p className="brand">{t("packs.brand")}</p>
+          <h1>{t("packs.title")}</h1>
+          <p className="lede">{t("packs.lede")}</p>
         </div>
       </header>
 
       <div className="filter-row browse-filters packs-filters">
         <label className="field inline packs-search">
-          Search
+          {t("packs.search")}
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Name or topic"
+            placeholder={t("packs.searchPlaceholder")}
             autoComplete="off"
           />
         </label>
         <label className="field inline">
-          Status
+          {t("packs.status")}
           <select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
-            <option value="all">All</option>
-            <option value="enabled">Enabled</option>
-            <option value="available">Not enabled</option>
+            <option value="all">{t("packs.statusAll")}</option>
+            <option value="enabled">{t("packs.statusEnabled")}</option>
+            <option value="available">{t("packs.statusAvailable")}</option>
           </select>
         </label>
         {!loading && (
           <span className="hint filter-count">
-            {visible.length} shown · {enabledCount} enabled · {packs.length} total
+            {t("packs.filterCount", {
+              shown: visible.length,
+              enabled: enabledCount,
+              total: packs.length,
+            })}
           </span>
         )}
       </div>
 
       {error && <p className="error">{error}</p>}
-      {loading && <p className="hint">Loading packs…</p>}
-      {!loading && visible.length === 0 && <p className="hint">No packs match these filters.</p>}
+      {loading && <p className="hint">{t("packs.loading")}</p>}
+      {!loading && visible.length === 0 && <p className="hint">{t("packs.empty")}</p>}
 
       <ul className="packs-list">
         {visible.map((pack) => (
@@ -113,8 +116,8 @@ export function PacksPage() {
               <h2 className="packs-row-title">{pack.name}</h2>
               <p className="packs-row-desc">{pack.description}</p>
               <p className="hint">
-                {pack.card_count} card{pack.card_count === 1 ? "" : "s"}
-                {pack.enabled ? " · enabled in Your cards & Review" : " · not in your library"}
+                {t("packs.cardCount", { count: pack.card_count })}
+                {pack.enabled ? t("packs.enabledHint") : t("packs.disabledHint")}
               </p>
             </div>
             <div className="packs-row-actions">
@@ -124,7 +127,11 @@ export function PacksPage() {
                 disabled={busyId === pack.id}
                 onClick={() => void onToggle(pack)}
               >
-                {busyId === pack.id ? "Saving…" : pack.enabled ? "Remove" : "Add"}
+                {busyId === pack.id
+                  ? t("packs.saving")
+                  : pack.enabled
+                    ? t("packs.remove")
+                    : t("packs.add")}
               </button>
             </div>
           </li>

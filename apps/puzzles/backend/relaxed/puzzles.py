@@ -10,6 +10,15 @@ from relaxed.config import SEED_DIR, SEED_PATH
 from relaxed.db import fetch_all, fetch_by_id
 from relaxed.ingest.validate import is_legal_fen
 
+# In-process seed cache: { "sig": tuple[(path_str, mtime_ns), ...], "items": [...] }
+_seed_cache: dict[str, Any] | None = None
+
+
+def clear_seed_cache() -> None:
+    """Drop cached seed (tests / after in-process seed rewrite)."""
+    global _seed_cache
+    _seed_cache = None
+
 
 def _legal_puzzle(puzzle: dict[str, Any]) -> bool:
     start = puzzle.get("start_fen")
@@ -25,6 +34,28 @@ def _fen_key(fen: str) -> str:
     return " ".join(fen.split()[:4])
 
 
+def _seed_files() -> list[Path]:
+    files: list[Path] = []
+    if SEED_PATH.is_file():
+        files.append(SEED_PATH)
+    if SEED_DIR.is_dir():
+        for path in sorted(SEED_DIR.glob("*.json")):
+            if path.resolve() != SEED_PATH.resolve():
+                files.append(path)
+    return files
+
+
+def _seed_sig(files: list[Path]) -> tuple[tuple[str, int], ...]:
+    sig: list[tuple[str, int]] = []
+    for path in files:
+        try:
+            st = path.stat()
+            sig.append((str(path.resolve()), int(st.st_mtime_ns)))
+        except OSError:
+            sig.append((str(path), -1))
+    return tuple(sig)
+
+
 def _load_seed_file(path: Path) -> list[dict[str, Any]]:
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, list):
@@ -34,15 +65,14 @@ def _load_seed_file(path: Path) -> list[dict[str, Any]]:
 
 def load_seed() -> list[dict[str, Any]]:
     """Load every *.json array under the seed directory (teaching first, then packs)."""
-    files: list[Path] = []
-    if SEED_PATH.is_file():
-        files.append(SEED_PATH)
-    if SEED_DIR.is_dir():
-        for path in sorted(SEED_DIR.glob("*.json")):
-            if path.resolve() != SEED_PATH.resolve():
-                files.append(path)
+    global _seed_cache
+    files = _seed_files()
     if not files:
         raise FileNotFoundError(f"No seed JSON in {SEED_DIR}")
+
+    sig = _seed_sig(files)
+    if _seed_cache is not None and _seed_cache.get("sig") == sig:
+        return _seed_cache["items"]
 
     merged: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
@@ -60,6 +90,8 @@ def load_seed() -> list[dict[str, Any]]:
             if key:
                 seen_fens.add(key)
             merged.append(item)
+
+    _seed_cache = {"sig": sig, "items": merged}
     return merged
 
 

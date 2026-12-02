@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CardTile } from "../components/CardTile";
+import { useT } from "../i18n";
 import { getStats, type Stats } from "../lib/api";
+import { formatTagLabel } from "../lib/cardTags";
+import { severityLabel } from "../lib/cardSource";
 
 export function StatsPage() {
+  const t = useT();
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,58 +31,64 @@ export function StatsPage() {
       <header className="topbar">
         <div>
           <Link className="back" to="/cards/browse">
-            ← Your cards
+            {t("stats.backCards")}
           </Link>
-          <p className="brand">Cards · Stats</p>
-          <h1>Stats</h1>
-          <p className="lede">Due counts, tags, and repeated mistakes.</p>
+          <p className="brand">{t("stats.brand")}</p>
+          <h1>{t("stats.title")}</h1>
+          <p className="lede">{t("stats.lede")}</p>
         </div>
       </header>
 
       {error && <p className="error">{error}</p>}
-      {!stats && !error && <p className="hint">Loading…</p>}
+      {!stats && !error && <p className="hint">{t("stats.loading")}</p>}
 
       {stats && (
         <>
           <section className="shell-panel stats-grid">
             <div>
-              <h2>Overview</h2>
+              <h2>{t("stats.overview")}</h2>
               <ul className="stats-list">
                 <li>
-                  <strong>{stats.total_cards}</strong> total cards
+                  <strong>{stats.total_cards}</strong> {t("stats.totalCards")}
                 </li>
                 <li>
-                  <strong>{stats.due_review}</strong> due
+                  <strong>{stats.due_review}</strong> {t("stats.due")}
                 </li>
                 <li>
-                  <strong>{stats.total_repeated_mistake_events}</strong> repeated-mistake events
+                  <strong>{stats.total_repeated_mistake_events}</strong> {t("stats.repeatedEvents")}
                 </li>
               </ul>
             </div>
             <div>
-              <h2>By severity</h2>
+              <h2>{t("stats.bySeverity")}</h2>
               <ul className="stats-list">
                 {Object.entries(stats.by_severity).map(([k, v]) => (
                   <li key={k}>
-                    {k}: <strong>{v}</strong>
+                    {severityLabel(k, t)}: <strong>{v}</strong>
                   </li>
                 ))}
-                {Object.keys(stats.by_severity).length === 0 && <li className="hint">—</li>}
+                {Object.keys(stats.by_severity).length === 0 && (
+                  <li className="hint">{t("severity.none")}</li>
+                )}
               </ul>
             </div>
           </section>
 
           <section className="shell-panel" style={{ marginTop: "1rem" }}>
-            <h2>Weak tags</h2>
-            <p className="hint">Highest repeated mistakes + lapses first.</p>
+            <h2>{t("stats.weakTags")}</h2>
+            <p className="hint">{t("stats.weakTagsHint")}</p>
             {stats.weak_tags.length === 0 ? (
-              <p className="hint">No tags yet.</p>
+              <p className="hint">{t("stats.noTagsYet")}</p>
             ) : (
               <ul className="stats-list">
-                {stats.weak_tags.map((t) => (
-                  <li key={t.tag}>
-                    <strong>{t.tag}</strong> — {t.cards} cards, {t.repeated_mistakes} repeats, {t.lapses}{" "}
-                    lapses
+                {stats.weak_tags.map((row) => (
+                  <li key={row.tag}>
+                    {t("stats.weakTagRow", {
+                      tag: formatTagLabel(row.tag, t),
+                      cards: row.cards,
+                      repeats: row.repeated_mistakes,
+                      lapses: row.lapses,
+                    })}
                   </li>
                 ))}
               </ul>
@@ -86,13 +96,10 @@ export function StatsPage() {
           </section>
 
           <section style={{ marginTop: "1rem" }}>
-            <h2>Repeated mistakes</h2>
-            <p className="hint">
-              Positions where Test saw you play the same wrong move again. Click a card to
-              flip it.
-            </p>
+            <h2>{t("stats.repeatedMistakes")}</h2>
+            <p className="hint">{t("stats.repeatedHint")}</p>
             {stats.repeated_mistakes.length === 0 ? (
-              <p className="hint">None yet.</p>
+              <p className="hint">{t("stats.noneYet")}</p>
             ) : (
               <ul className="card-grid">
                 {stats.repeated_mistakes.map((c) => (
