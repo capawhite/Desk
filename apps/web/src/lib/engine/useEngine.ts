@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CachedAnalyzer } from "./client";
 import { legalFallback, StockfishAnalyzer } from "./stockfish";
 import type { Analysis, SearchLimits } from "./types";
@@ -11,6 +11,8 @@ function isAbortError(err: unknown): boolean {
 export function useEngine() {
   const client = useRef<CachedAnalyzer | null>(null);
   const [version, setVersion] = useState(0);
+  const versionRef = useRef(0);
+  versionRef.current = version;
 
   useEffect(() => {
     const inner = new StockfishAnalyzer();
@@ -43,5 +45,18 @@ export function useEngine() {
     client.current?.cancel();
   }, []);
 
-  return { analyze, peek, cancel, version };
+  // Stable identity: version bumps must re-render consumers (eval UI) but must
+  // NOT change `engine` referential equality — SolvePage layout effects depend
+  // on it and would infinite-loop otherwise.
+  return useMemo(
+    () => ({
+      analyze,
+      peek,
+      cancel,
+      get version() {
+        return versionRef.current;
+      },
+    }),
+    [analyze, peek, cancel],
+  );
 }

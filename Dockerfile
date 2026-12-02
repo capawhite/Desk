@@ -36,4 +36,4 @@ ENV SEED_DIR=/app/apps/puzzles/data/seed
 ENV SEED_PATH=/app/apps/puzzles/data/seed/puzzles.json
 EXPOSE 10000
 # Postgres: alembic upgrade before serving. SQLite keeps create_all + _migrate_sqlite via init_db().
-CMD ["sh", "-c", "case \"${DATABASE_URL:-}\" in postgres://*|postgresql://*) (cd apps/api && alembic upgrade head);; esac; uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000} --app-dir apps/api"]
+CMD ["sh", "-c", "set -e; case \"${DATABASE_URL:-}\" in postgres://*|postgresql://*) (cd apps/api && alembic upgrade head);; esac; exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000} --app-dir apps/api"]
