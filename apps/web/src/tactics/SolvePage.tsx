@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useT, type TFunction } from "../i18n";
+import { useT } from "../i18n";
 import { ChessBoard } from "./components/ChessBoard";
 import { EmptyState } from "./components/EmptyState";
 import { EvalDisplay } from "./components/EvalDisplay";
 import { PuzzleFilters } from "./components/PuzzleFilters";
-import { createPuzzleUrl, getPuzzle, listPuzzles } from "./lib/puzzleApi";
+import { getPuzzle, listPuzzles } from "./lib/puzzleApi";
 import { useEngine } from "../lib/engine/useEngine";
 import { composeUci, destsFrom, isOurPiece, isPromotion } from "./lib/chess/square";
 import { isLegalPuzzle } from "./lib/chess/fen";
-import { lastMoveSquares, plyFlags } from "./lib/chess/uci";
+import { lastMoveSquares } from "./lib/chess/uci";
 import { replyDelayMs, wait } from "./lib/puzzle/delay";
 import { clearImportedPuzzle, takeImportedPuzzle } from "./lib/puzzle/payload";
 import { notifySequenceComplete, setSequenceCompleteHandler } from "./lib/puzzle/sequenceComplete";
@@ -42,9 +42,9 @@ import { hintFromUci, moveHint, storedHintUci, type HintTarget, type HintView } 
 import { playBoardPly, playSound, unlockAudio } from "./lib/settings/sounds";
 import type { PlayMode, PlayResult, Puzzle, StrictSession } from "./lib/puzzle/types";
 
-function playAcceptedPly(fenBefore: string, uci: string, enabled: boolean) {
-  const flags = plyFlags(fenBefore, uci);
-  playBoardPly({ capture: flags.capture, check: flags.check, enabled });
+function playAcceptedPly(_fenBefore: string, _uci: string, enabled: boolean) {
+  // Tactics: no capture/check SFX — they mask correct/wrong; check is shown on the king square.
+  playBoardPly({ capture: false, check: false, enabled });
 }
 
 type Phase = "loading" | "lead_in" | "ready";
@@ -380,6 +380,14 @@ export function SolvePage({ handoffPayload = null, onSequenceComplete }: SolvePa
         playAcceptedPly(fenBefore, uci, settings.sounds);
         playSound("correct", settings.sounds);
         setHint(null);
+      } else if (
+        played.result.kind === "off_track" ||
+        (played.session.leftBook && !(current as DiscoverySession).leftBook)
+      ) {
+        // Discovery accepts deviations — still cue "wrong" so it isn't only a quiet move.
+        playSound("wrong", settings.sounds);
+        setBoardShake(true);
+        window.setTimeout(() => setBoardShake(false), 380);
       } else {
         playAcceptedPly(fenBefore, uci, settings.sounds);
       }
@@ -702,6 +710,13 @@ export function SolvePage({ handoffPayload = null, onSequenceComplete }: SolvePa
   const currentEval = session ? engine.peek(session.fen)?.eval : undefined;
   void engine.version;
 
+  // Solver color = STM on the solving FEN (stable through lead-in).
+  const boardOrientation = useMemo<"white" | "black">(() => {
+    const fen = puzzle?.start_fen;
+    if (!fen) return "white";
+    return fen.split(/\s+/)[1] === "b" ? "black" : "white";
+  }, [puzzle?.start_fen]);
+
   const offBook =
     !!discovery?.leftBook &&
     (discovery.status === "solving" || discovery.status === "off_track") &&
@@ -717,12 +732,11 @@ export function SolvePage({ handoffPayload = null, onSequenceComplete }: SolvePa
     lastResult?.kind !== "illegal" &&
     lastResult?.kind !== "alternate_ok";
 
+  // Transient play feedback (wrong / off-book / keep-going) lives in the
+  // reserved banner under the board so the turn prompt above stays stable.
   const statusText = useMemo(() => {
     if (phase === "lead_in") return t("puzzles.statusLeadIn");
     if (showingSolution) return t("puzzles.statusSolution");
-    if (lastResult?.kind === "alternate_ok") {
-      return t("puzzles.statusAlternateOk");
-    }
     if (waitingReply) return "…";
     if (discovery?.status === "checkmated") return t("puzzles.statusCheckmated");
     if (discovery?.status === "abandoned") return t("puzzles.statusAbandoned");
@@ -738,17 +752,15 @@ export function SolvePage({ handoffPayload = null, onSequenceComplete }: SolvePa
         ? t("puzzles.statusSolvedComment", { comment: lastResult.comment })
         : t("puzzles.statusSolved");
     }
-    if (offBook) {
-      return t("puzzles.statusOffBook");
-    }
-    if (lastResult?.kind === "wrong") return t("puzzles.statusWrong");
-    if (lastResult?.kind === "illegal") return t("puzzles.statusIllegal");
     if (lastResult?.comment && (lastResult.kind === "accepted" || lastResult.kind === "solved")) {
       return lastResult.comment;
     }
-    if (midLine) return t("puzzles.statusKeepGoing");
-    return t("puzzles.statusYourMove");
-  }, [discovery, lastResult, midLine, offBook, phase, session, showingSolution, t, waitingReply]);
+    return null;
+  }, [discovery, lastResult, phase, session, showingSolution, t, waitingReply]);
+
+  const idleSideToMove =
+    boardOrientation === "black" ? t("puzzles.blackToMove") : t("puzzles.whiteToMove");
+  const statusIdle = statusText === null;
 
   const puzzleEnded =
     !!session && "status" in session && session.status === "solved" && !showingSolution;
@@ -863,10 +875,20 @@ export function SolvePage({ handoffPayload = null, onSequenceComplete }: SolvePa
 
   const modeToggle = (
     <div className="mode-toggle" role="group" aria-label={t("puzzles.modeAria")}>
-      <button type="button" className={mode === "discovery" ? "on" : ""} onClick={() => onMode("discovery")}>
+      <button
+        type="button"
+        className={mode === "discovery" ? "on" : ""}
+        title={t("puzzles.modeDiscoveryHint")}
+        onClick={() => onMode("discovery")}
+      >
         {t("puzzles.modeDiscovery")}
       </button>
-      <button type="button" className={mode === "strict" ? "on" : ""} onClick={() => onMode("strict")}>
+      <button
+        type="button"
+        className={mode === "strict" ? "on" : ""}
+        title={t("puzzles.modeStrictHint")}
+        onClick={() => onMode("strict")}
+      >
         {t("puzzles.modeStrict")}
       </button>
     </div>
@@ -874,14 +896,21 @@ export function SolvePage({ handoffPayload = null, onSequenceComplete }: SolvePa
 
   const statusBlock = (
     <p
-      className={`status${
+      className={`status${statusIdle ? " is-idle" : ""}${
         puzzleEnded || discovery?.status === "checkmated" ? " ended" : ""
       }${feedbackTone === "good" ? " is-good" : ""}${
         feedbackTone === "bad" ? " is-bad" : ""
       }${feedbackTone === "warn" || offBook ? " is-warn" : ""}`}
       role="status"
     >
-      {statusText}
+      {statusIdle ? (
+        <>
+          <span className="status-lead">{t("puzzles.statusYourMove")}</span>
+          <span className="status-side">{idleSideToMove}</span>
+        </>
+      ) : (
+        statusText
+      )}
     </p>
   );
 
@@ -914,17 +943,16 @@ export function SolvePage({ handoffPayload = null, onSequenceComplete }: SolvePa
               })}
               {puzzle?.rating != null ? ` · ${puzzle.rating}` : ""}
             </p>
-            <h1 className="solve-meta-goal">{goalLabel(t, puzzle?.goal)}</h1>
           </div>
           {modeToggle}
         </div>
-        {statusBlock}
-        {metaSecondary ? <p className="solve-meta-secondary">{metaSecondary}</p> : null}
+        <p className="solve-meta-secondary">{metaSecondary || "\u00a0"}</p>
         {settings.showEval && phase === "ready" && <EvalDisplay score={currentEval} />}
       </header>
 
       <div className="solve-play">
-        <div className="board-stage">
+        <div className="board-stage" style={{ width: boardWidth }}>
+          <div className="board-status-slot">{statusBlock}</div>
           <ChessBoard
             fen={displayFen}
             boardWidth={boardWidth}
@@ -938,37 +966,39 @@ export function SolvePage({ handoffPayload = null, onSequenceComplete }: SolvePa
             boardTheme={settings.boardTheme}
             pieceTheme={settings.pieceTheme}
             gymChrome={embed}
+            boardOrientation={boardOrientation}
             autoQueen={settings.autoQueen}
             onSquareClick={onSquareClick}
             onPieceDrop={onPieceDrop}
             shake={boardShake}
           />
-          {boardBanner && (
-            <p
-              className={`solve-banner solve-banner-${boardBanner.tone}`}
-              role="status"
-            >
-              {boardBanner.text}
-            </p>
-          )}
+          <div className="board-feedback-slot" aria-live="polite">
+            {boardBanner ? (
+              <p className={`solve-banner solve-banner-${boardBanner.tone}`} role="status">
+                {boardBanner.text}
+              </p>
+            ) : pendingPromo ? (
+              <div className="promo-choice" role="group" aria-label={t("puzzles.promoteAria")}>
+                {([
+                  ["q", "Queen"],
+                  ["r", "Rook"],
+                  ["b", "Bishop"],
+                  ["n", "Knight"],
+                ] as const).map(([code, label]) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => requestMove(pendingPromo.from, pendingPromo.to, code)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
         </div>
         {filters ? <aside className="solve-filters">{filters}</aside> : null}
       </div>
-
-      {pendingPromo && (
-        <div className="promo-choice" role="group" aria-label={t("puzzles.promoteAria")}>
-          {([
-            ["q", "Queen"],
-            ["r", "Rook"],
-            ["b", "Bishop"],
-            ["n", "Knight"],
-          ] as const).map(([code, label]) => (
-            <button key={code} type="button" onClick={() => requestMove(pendingPromo.from, pendingPromo.to, code)}>
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
 
       <div className="solve-actions">
         <button type="button" onClick={onPrev} disabled={index === 0}>
@@ -1013,14 +1043,15 @@ export function SolvePage({ handoffPayload = null, onSequenceComplete }: SolvePa
         )}
       </div>
 
-      {session && session.history.length > 0 && (
-        <p className="move-list">{formatScore(session.history, fullmoveFromFen(session.puzzle.start_fen))}</p>
-      )}
+      <div className="solve-score-slot">
+        {session && session.history.length > 0 ? (
+          <p className="move-list">
+            {formatScore(session.history, fullmoveFromFen(session.puzzle.start_fen))}
+          </p>
+        ) : null}
+      </div>
 
       <p className="hint-keys">{t("puzzles.shortcuts")}</p>
-      <p className="create-link">
-        <a href={createPuzzleUrl()}>{t("puzzles.createLink")}</a>
-      </p>
     </div>
   );
 }
@@ -1029,17 +1060,3 @@ function canPlay(session: AnySession): boolean {
   return session.status === "solving" || session.status === "off_track";
 }
 
-function goalLabel(t: TFunction, goal: Puzzle["goal"] | undefined): string {
-  switch (goal) {
-    case "mate":
-      return t("puzzles.goalMate");
-    case "win_material":
-      return t("puzzles.goalMaterial");
-    case "draw":
-      return t("puzzles.goalDraw");
-    case "win":
-      return t("puzzles.goalWin");
-    default:
-      return t("puzzles.goalWin");
-  }
-}

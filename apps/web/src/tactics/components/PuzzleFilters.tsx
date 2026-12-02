@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useT } from "../../i18n";
 import { formatThemeLabel, RATING_BOUNDS } from "../lib/puzzle/filters";
 import type { RatingBand } from "../lib/settings/types";
 
@@ -12,11 +13,12 @@ type Props = {
   collapsible?: boolean;
 };
 
-function summaryLabel(theme: string, rating: RatingBand): string {
-  const ratingLabel = RATING_BOUNDS[rating]?.label ?? "Any rating";
-  const themeLabel = theme ? formatThemeLabel(theme) : "All themes";
-  return `Filters · ${themeLabel} · ${ratingLabel}`;
-}
+const RATING_I18N: Record<RatingBand, string> = {
+  all: "puzzles.filterAnyRating",
+  gentle: "puzzles.filterUpTo700",
+  steady: "puzzles.filter701to900",
+  firm: "puzzles.filter901plus",
+};
 
 export function PuzzleFilters({
   themes,
@@ -26,12 +28,16 @@ export function PuzzleFilters({
   onRating,
   collapsible = false,
 }: Props) {
+  const t = useT();
   const [open, setOpen] = useState(!collapsible);
+
+  const ratingLabel = t(RATING_I18N[rating] ?? "puzzles.filterAnyRating");
+  const themeLabel = theme ? formatThemeLabel(theme) : t("puzzles.filterAllThemes");
 
   const body = (
     <div className="filters">
-      <p className="filter-label">Rating</p>
-      <div className="filter-row" role="group" aria-label="Rating">
+      <p className="filter-label">{t("puzzles.filterRating")}</p>
+      <div className="filter-row" role="group" aria-label={t("puzzles.filterRating")}>
         {(Object.keys(RATING_BOUNDS) as RatingBand[]).map((band) => (
           <button
             key={band}
@@ -39,16 +45,16 @@ export function PuzzleFilters({
             className={rating === band ? "on" : ""}
             onClick={() => onRating(band)}
           >
-            {RATING_BOUNDS[band].label}
+            {t(RATING_I18N[band])}
           </button>
         ))}
       </div>
       {themes.length > 0 && (
         <>
-          <p className="filter-label">Themes</p>
-          <div className="filter-row themes-row" role="group" aria-label="Theme">
+          <p className="filter-label">{t("puzzles.filterThemes")}</p>
+          <div className="filter-row themes-row" role="group" aria-label={t("puzzles.filterThemes")}>
             <button type="button" className={theme === "" ? "on" : ""} onClick={() => onTheme("")}>
-              All themes
+              {t("puzzles.filterAllThemes")}
             </button>
             {themes.map((item) => (
               <button
@@ -74,9 +80,18 @@ export function PuzzleFilters({
         type="button"
         className="filters-toggle"
         aria-expanded={open}
+        aria-label={t("puzzles.filterSummary", { theme: themeLabel, rating: ratingLabel })}
         onClick={() => setOpen((value) => !value)}
       >
-        {summaryLabel(theme, rating)}
+        <span className="filters-toggle-text">
+          <span className="filters-toggle-label">{t("puzzles.filters")}</span>
+          <span className="filters-toggle-values">
+            {themeLabel} · {ratingLabel}
+          </span>
+        </span>
+        <span className="filters-toggle-chevron" aria-hidden="true">
+          {open ? "▴" : "▾"}
+        </span>
       </button>
       {open ? body : null}
     </div>

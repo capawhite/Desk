@@ -9,29 +9,44 @@ const WINNING = 0.9;
 const LOST = 0.4;
 const MATERIAL_GAIN = 3;
 
+/** Side the solver plays — STM on the solving FEN. */
+export function solverColor(puzzle: Pick<Puzzle, "start_fen">): "w" | "b" {
+  return puzzle.start_fen.split(/\s+/)[1] === "b" ? "b" : "w";
+}
+
 /**
- * Goal check from the White solver's point of view.
- * Eval is optional; without it we only use terminal rules and material.
+ * Goal check from the solver's point of view (STM of start_fen).
+ * `whiteEval` is always White-POV; it is flipped when Black is solving.
  */
 export function judgeGoal(
   puzzle: Puzzle,
   fen: string,
   whiteEval?: EvalScore,
 ): GoalState {
+  const solver = solverColor(puzzle);
   const game = new Chess(fen);
-  if (whiteIsCheckmated(fen, game)) return "lost";
+  if (solverIsCheckmated(fen, solver, game)) return "lost";
   if (game.isCheckmate()) {
-    return game.turn() === "b" ? "achieved" : "lost";
+    // Side to move is mated → the other side delivered mate.
+    return game.turn() === solver ? "lost" : "achieved";
   }
   if (game.isDraw()) {
     return puzzle.goal === "draw" ? "achieved" : "lost";
   }
-  return byGoal(puzzle.goal, puzzle.start_fen, fen, whiteEval);
+  return byGoal(puzzle.goal, puzzle.start_fen, fen, whiteEval, solver);
 }
 
-function byGoal(goal: Goal, startFen: string, fen: string, whiteEval?: EvalScore): GoalState {
-  const win = whiteEval ? winProbabilityWhite(whiteEval) : null;
-  const matDelta = materialBalance(fen) - materialBalance(startFen);
+function byGoal(
+  goal: Goal,
+  startFen: string,
+  fen: string,
+  whiteEval: EvalScore | undefined,
+  solver: "w" | "b",
+): GoalState {
+  const whiteWin = whiteEval ? winProbabilityWhite(whiteEval) : null;
+  const win = whiteWin === null ? null : solver === "w" ? whiteWin : 1 - whiteWin;
+  const whiteMatDelta = materialBalance(fen) - materialBalance(startFen);
+  const matDelta = solver === "w" ? whiteMatDelta : -whiteMatDelta;
 
   if (goal === "mate") {
     if (win !== null && win < LOST) return "lost";
@@ -54,9 +69,18 @@ function byGoal(goal: Goal, startFen: string, fen: string, whiteEval?: EvalScore
   return "ongoing";
 }
 
-/** White to move and no legal escape — the solver has been mated. */
+/** Solver to move and no legal escape — they have been mated. */
+export function solverIsCheckmated(
+  fen: string,
+  solver: "w" | "b",
+  game = new Chess(fen),
+): boolean {
+  return game.turn() === solver && game.isCheckmate();
+}
+
+/** @deprecated Prefer solverIsCheckmated — kept for White-solver call sites. */
 export function whiteIsCheckmated(fen: string, game = new Chess(fen)): boolean {
-  return game.turn() === "w" && game.isCheckmate();
+  return solverIsCheckmated(fen, "w", game);
 }
 
 export function isAlternateSolution(

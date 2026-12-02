@@ -187,6 +187,92 @@ describe("discovery goals and outcomes", () => {
     expect(after.result.kind).toBe("solved");
   });
 
+  it("does not complete a truncated side branch while a deeper solution exists", () => {
+    // Bone-Rico shape: Bb2/Kxe5 leaf vs a much longer Ba3 win line.
+    const puzzle: Puzzle = {
+      id: "truncated-side-branch",
+      start_fen: "8/8/8/4p3/4Kp2/2k5/3p4/2bB4 b - - 0 1",
+      original_fen: "8/8/8/4p3/4Kp2/2k5/3p4/2bB4 b - - 0 1",
+      goal: "win",
+      themes: ["illescas"],
+      was_flipped: false,
+      tree: [
+        {
+          uci: "c1a3",
+          san: "Ba3",
+          is_solution: true,
+          children: [
+            {
+              uci: "e4e5",
+              san: "Kxe5",
+              is_solution: true,
+              children: [
+                {
+                  uci: "a3d6",
+                  san: "Bd6+",
+                  is_solution: true,
+                  children: [
+                    {
+                      uci: "e5d6",
+                      san: "Kxd6",
+                      is_solution: true,
+                      children: [
+                        {
+                          uci: "c3d4",
+                          san: "Kd4",
+                          is_solution: true,
+                          children: [],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          uci: "c1b2",
+          san: "Bb2",
+          is_solution: true,
+          children: [{ uci: "e4e5", san: "Kxe5", is_solution: true, children: [] }],
+        },
+      ],
+    };
+    const first = playDiscoveryUserMove(createDiscoverySession(puzzle), "c1b2");
+    expect(first.replyNeeded).toBe("stored");
+    const after = applyDiscoveryReply(first.session, "e4e5");
+    expect(after.session.status).toBe("solving");
+    expect(after.result.kind).not.toBe("solved");
+  });
+
+  it("does not treat White winning after a Black blunder as a Black-solver win", () => {
+    const puzzle: Puzzle = {
+      id: "black-solver-blunder",
+      start_fen: "8/8/8/4p3/4Kp2/2k5/3p4/2bB4 b - - 0 1",
+      original_fen: "8/8/8/4p3/4Kp2/2k5/3p4/2bB4 b - - 0 1",
+      goal: "win",
+      themes: [],
+      was_flipped: false,
+      tree: [
+        {
+          uci: "c1a3",
+          san: "Ba3",
+          is_solution: true,
+          children: [{ uci: "e4e5", san: "Kxe5", is_solution: true, children: [] }],
+        },
+      ],
+    };
+    // Off-book king move, then White captures — White-POV eval is winning for White.
+    const first = playDiscoveryUserMove(createDiscoverySession(puzzle), "c3b4", {
+      whiteEvalAfter: { cp: 450, mate: null },
+    });
+    expect(first.session.leftBook).toBe(true);
+    expect(first.session.status).not.toBe("solved");
+    const after = applyDiscoveryReply(first.session, "e4e5", { cp: 550, mate: null });
+    expect(after.session.status).not.toBe("solved");
+  });
+
   it("ends the session when the opponent checkmates White", () => {
     const puzzle: Puzzle = {
       id: "get-mated",

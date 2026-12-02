@@ -13,7 +13,6 @@ type Props = {
 /** Shared Gym header + mode switch — same layout on cards hub and tactics. */
 export function GymChrome({ active }: Props) {
   const t = useT();
-  const lead = active === "cards" ? t("gym.cardsLead") : t("gym.tacticsLead");
   const [soundsOn, setSoundsOn] = useState(() => getSfxPrefs().enabled);
 
   useEffect(() => {
@@ -53,7 +52,7 @@ export function GymChrome({ active }: Props) {
         </button>
       </div>
       <GymModeSwitch active={active} />
-      <p className="gym-mode-lead">{lead}</p>
+      {active === "cards" ? <p className="gym-mode-lead">{t("gym.cardsLead")}</p> : null}
     </header>
   );
 }

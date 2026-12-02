@@ -2,9 +2,9 @@ import { Chess } from "chess.js";
 import { classifyWinDrop } from "../chess/winprob";
 import { isLegalUci } from "../chess/uci";
 import { DEFAULT_PLY_CAP, rememberAttempt } from "./attempts";
-import { isAlternateSolution, judgeGoal, whiteIsCheckmated } from "./goal";
+import { isAlternateSolution, judgeGoal, solverColor, solverIsCheckmated } from "./goal";
 import { applyMove, nodesAfterHistory } from "./session";
-import { findChild } from "./tree";
+import { findChild, maxTreePlies } from "./tree";
 import type {
   AttemptLine,
   EvalScore,
@@ -99,7 +99,8 @@ function applyTerminal(
   whiteEval?: EvalScore,
   moveWasMate = false,
 ): { session: DiscoverySession; kind: PlayResult["kind"] } | null {
-  if (whiteIsCheckmated(fen) || (moveWasMate && new Chess(fen).turn() === "w")) {
+  const solver = solverColor(session.puzzle);
+  if (solverIsCheckmated(fen, solver) || (moveWasMate && new Chess(fen).turn() === solver)) {
     return {
       session: finish(
         {
@@ -141,14 +142,23 @@ function applyTerminal(
       return { session: next, kind: alternate ? "alternate_route" : "solved" };
     }
   }
-  // Finished the stored book line (Morphy-style even/odd plies) without an eval mate/win signal.
+  // Finished the stored book line (Morphy-style) without an eval mate/win signal.
+  // Truncated side branches (much shorter than the deepest leaf) must not auto-complete —
+  // e.g. Illescas Bone-Rico Bb2/Kxe5 vs the long Ba3 line.
   if (!leftBook && nodes.length === 0) {
-    const next = finish(
-      { ...session, fen, history, nodes, leftBook },
-      "solved",
-      outcomeForSolve({ ...session, leftBook }, false),
-    );
-    return { session: next, kind: "solved" };
+    const deepest = maxTreePlies(session.puzzle.tree);
+    const truncatedSideBranch = deepest > plies && goal !== "achieved" && !terminalMate;
+    const mateWithoutMate =
+      session.puzzle.goal === "mate" && !terminalMate && goal !== "achieved";
+    if (!truncatedSideBranch && !mateWithoutMate) {
+      const next = finish(
+        { ...session, fen, history, nodes, leftBook },
+        "solved",
+        outcomeForSolve({ ...session, leftBook }, false),
+      );
+      return { session: next, kind: "solved" };
+    }
+    // Fall through: keep playing with an empty book (engine replies) instead of rubber-stamping.
   }
   const gameDraw = goal === "lost" && isDrawFen(fen) && session.puzzle.goal !== "draw";
   if (gameDraw) {
@@ -215,9 +225,15 @@ export function playDiscoveryUserMove(
   const history = [...session.history, userPly];
   const afterUserNodes = node?.children ?? [];
 
-  const band = opts?.whiteEvalBefore && opts.whiteEvalAfter
-    ? classifyWinDrop(opts.whiteEvalBefore, opts.whiteEvalAfter).band
-    : null;
+  const band =
+    opts?.whiteEvalBefore && opts.whiteEvalAfter
+      ? classifyWinDrop(
+          opts.whiteEvalBefore,
+          opts.whiteEvalAfter,
+          undefined,
+          solverColor(session.puzzle),
+        ).band
+      : null;
   const goal = judgeGoal(session.puzzle, played.fen, opts?.whiteEvalAfter);
   const alternate = isAlternateSolution(Boolean(node), goal, band);
 

@@ -44,3 +44,19 @@ export function collectSolutionLeaves(nodes: MoveNode[]): MoveNode[] {
   visit(nodes);
   return leaves;
 }
+
+/** Deepest ply count in the authored tree (user + opponent moves). */
+export function maxTreePlies(nodes: MoveNode[]): number {
+  let best = 0;
+  const visit = (list: MoveNode[], depth: number) => {
+    if (list.length === 0) {
+      best = Math.max(best, depth);
+      return;
+    }
+    for (const node of list) {
+      visit(node.children, depth + 1);
+    }
+  };
+  visit(nodes, 0);
+  return best;
+}

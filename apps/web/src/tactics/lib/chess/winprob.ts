@@ -34,13 +34,18 @@ export const DEFAULT_WIN_THRESHOLDS = {
   inaccuracy: 0.15,
 } as const;
 
-/** Drop in solver win probability → coarse band. */
+/** Drop in solver win probability → coarse band. Scores are White-POV. */
 export function classifyWinDrop(
   before: EvalScore,
   after: EvalScore,
   thresholds = DEFAULT_WIN_THRESHOLDS,
+  solver: "w" | "b" = "w",
 ): { drop: number; band: DeviationBand } {
-  const drop = Math.max(0, winProbabilityWhite(before) - winProbabilityWhite(after));
+  const beforeWin =
+    solver === "w" ? winProbabilityWhite(before) : 1 - winProbabilityWhite(before);
+  const afterWin =
+    solver === "w" ? winProbabilityWhite(after) : 1 - winProbabilityWhite(after);
+  const drop = Math.max(0, beforeWin - afterWin);
   let band: DeviationBand = "fine";
   if (drop > thresholds.inaccuracy) band = "mistake";
   else if (drop > thresholds.fine) band = "inaccuracy";

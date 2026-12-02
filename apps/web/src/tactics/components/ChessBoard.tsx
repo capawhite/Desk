@@ -6,10 +6,13 @@ import {
   DESK_BOARD_LIGHT,
   DESK_BOARD_RADIUS,
 } from "../lib/deskBoardChrome";
+import { checkedKingSquare } from "../lib/chess/fen";
 import { boardColors } from "../lib/settings/themes";
 import type { BoardThemeId, PieceThemeId } from "../lib/settings/types";
 
 export type CustomSquareStyles = Partial<Record<string, Record<string, string | number>>>;
+
+type BoardOrientation = "white" | "black";
 
 type Props = {
   fen: string;
@@ -27,6 +30,8 @@ type Props = {
   gymChrome?: boolean;
   /** Tint the last-move squares for outcome feedback. */
   lastMoveTone?: "good" | "bad" | "warn" | null;
+  /** Solver perspective — bottom side of the board. */
+  boardOrientation?: BoardOrientation;
   onSquareClick?: (square: string) => void;
   onPieceDrop?: (sourceSquare: string, targetSquare: string, piece: string) => boolean;
   shake?: boolean;
@@ -38,7 +43,9 @@ const LAST = "rgba(214, 176, 74, 0.38)";
 const LAST_GOOD = "rgba(76, 158, 110, 0.55)";
 const LAST_BAD = "rgba(196, 84, 72, 0.55)";
 const LAST_WARN = "rgba(212, 168, 92, 0.55)";
-const HINT = "rgba(61, 107, 90, 0.5)";
+const CHECK = "rgba(196, 84, 72, 0.72)";
+const HINT_FILL = "rgba(214, 176, 74, 0.35)";
+const HINT_RING = "inset 0 0 0 3px rgba(214, 176, 74, 0.95)";
 
 function lastMoveColor(tone: Props["lastMoveTone"]): string {
   if (tone === "good") return LAST_GOOD;
@@ -73,6 +80,7 @@ export function ChessBoard({
   autoQueen = true,
   gymChrome = false,
   lastMoveTone = null,
+  boardOrientation = "white",
   onSquareClick,
   onPieceDrop,
   shake = false,
@@ -85,6 +93,7 @@ export function ChessBoard({
   const coarsePointer = useCoarsePointer();
   const customArrows = useMemo(() => (arrows ?? []) as Arrow[], [arrows]);
   const lastTint = lastMoveColor(lastMoveTone);
+  const checkSquare = useMemo(() => checkedKingSquare(fen), [fen]);
 
   const customSquareStyles = useMemo(() => {
     const styles: CustomSquareStyles = {};
@@ -92,8 +101,15 @@ export function ChessBoard({
       styles[lastMove.from] = { backgroundColor: lastTint };
       styles[lastMove.to] = { backgroundColor: lastTint };
     }
+    // After last-move so the king stays red even if it was part of the last ply.
+    if (checkSquare) {
+      styles[checkSquare] = { backgroundColor: CHECK };
+    }
     if (hintSquare) {
-      styles[hintSquare] = { backgroundColor: HINT };
+      styles[hintSquare] = {
+        backgroundColor: HINT_FILL,
+        boxShadow: HINT_RING,
+      };
     }
     if (selectedSquare) {
       styles[selectedSquare] = { backgroundColor: SELECT };
@@ -104,7 +120,7 @@ export function ChessBoard({
       };
     }
     return styles;
-  }, [destSquares, hintSquare, lastMove, lastTint, selectedSquare]);
+  }, [checkSquare, destSquares, hintSquare, lastMove, lastTint, selectedSquare]);
 
   return (
     <div
@@ -119,7 +135,7 @@ export function ChessBoard({
         onSquareClick={(square) => onSquareClick?.(square)}
         autoPromoteToQueen={autoQueen}
         boardWidth={boardWidth}
-        boardOrientation="white"
+        boardOrientation={boardOrientation}
         animationDuration={220}
         customArrows={customArrows}
         customSquareStyles={customSquareStyles}
