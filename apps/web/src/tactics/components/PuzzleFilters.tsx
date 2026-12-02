@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useT } from "../../i18n";
+import { useT, type MessageKey } from "../../i18n";
 import { formatThemeLabel, RATING_BOUNDS } from "../lib/puzzle/filters";
 import type { RatingBand } from "../lib/settings/types";
 
@@ -13,7 +13,7 @@ type Props = {
   collapsible?: boolean;
 };
 
-const RATING_I18N: Record<RatingBand, string> = {
+const RATING_I18N: Record<RatingBand, MessageKey> = {
   all: "puzzles.filterAnyRating",
   gentle: "puzzles.filterUpTo700",
   steady: "puzzles.filter701to900",
