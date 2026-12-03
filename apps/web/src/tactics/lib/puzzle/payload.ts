@@ -6,6 +6,9 @@ import type { MoveNode, Puzzle } from "./types";
 
 const MAX_PAYLOAD_CHARS = 100_000;
 
+/** Stable code — translate with `puzzles.practiceOpenError` at the UI boundary. */
+export const PRACTICE_HANDOFF_ERROR = "practice_handoff";
+
 export type PuzzleFromHash =
   | { ok: true; puzzle: Puzzle }
   | { ok: false; error: string }
@@ -73,7 +76,7 @@ function acceptEncoded(encoded: string): PuzzleFromHash {
   const puzzle = decodePuzzlePayload(encoded);
   if (!puzzle) {
     memoryImported = null;
-    return { ok: false, error: "Could not open the practice puzzle from your card." };
+    return { ok: false, error: PRACTICE_HANDOFF_ERROR };
   }
   memoryImported = puzzle;
   return { ok: true, puzzle };

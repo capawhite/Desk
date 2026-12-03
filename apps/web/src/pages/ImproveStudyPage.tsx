@@ -244,7 +244,7 @@ export function ImproveStudyPage() {
   const cardTitle = useCallback(() => {
     if (!card) return null;
     const tags = displayTags(card.tags);
-    if (tags[0]) return formatTagLabel(tags[0]);
+    if (tags[0]) return formatTagLabel(tags[0], t);
     return deckTitle ?? t("test.title");
   }, [card, deckTitle, t]);
 
@@ -621,7 +621,7 @@ export function ImproveStudyPage() {
                     <div className="tag-row">
                       {tags.map((tagName) => (
                         <span key={tagName} className="tag">
-                          {formatTagLabel(tagName)}
+                          {formatTagLabel(tagName, t)}
                         </span>
                       ))}
                     </div>

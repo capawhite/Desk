@@ -1,6 +1,11 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it } from "vitest";
-import { clearImportedPuzzle, decodePuzzlePayload, takeImportedPuzzle } from "./payload";
+import {
+  clearImportedPuzzle,
+  decodePuzzlePayload,
+  PRACTICE_HANDOFF_ERROR,
+  takeImportedPuzzle,
+} from "./payload";
 import type { Puzzle } from "./types";
 
 const QUEEN_MATE_FEN = "7k/5K2/8/8/8/8/8/6Q1 w - - 0 1";
@@ -80,7 +85,7 @@ describe("takeImportedPuzzle", () => {
     const result = takeImportedPuzzle();
     expect(result).toEqual({
       ok: false,
-      error: "Could not open the practice puzzle from your card.",
+      error: PRACTICE_HANDOFF_ERROR,
     });
     expect(window.location.hash).toBe("");
   });

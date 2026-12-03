@@ -399,6 +399,13 @@ export const en = {
     filterUpTo700: "Up to 700",
     filter701to900: "701–900",
     filter901plus: "901+",
+    sourceIllescas: "Illescas",
+    sourceMorphy: "Morphy",
+    practiceOpenError: "Could not open the practice puzzle from your card.",
+    promoteQueen: "Queen",
+    promoteRook: "Rook",
+    promoteBishop: "Bishop",
+    promoteKnight: "Knight",
   },
   learn: {
     eyebrow: "Learn",

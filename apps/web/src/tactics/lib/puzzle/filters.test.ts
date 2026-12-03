@@ -2,12 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import {
   collectThemes,
   filterPuzzles,
+  formatPuzzleSourceLabel,
   formatThemeLabel,
   nextUnseenIndex,
   previousIndex,
   shufflePuzzles,
 } from "./filters";
 import type { Puzzle } from "./types";
+import type { TFunction } from "../../../i18n";
 
 function puzzle(partial: Partial<Puzzle> & Pick<Puzzle, "id">): Puzzle {
   return {
@@ -20,6 +22,16 @@ function puzzle(partial: Partial<Puzzle> & Pick<Puzzle, "id">): Puzzle {
     ...partial,
   };
 }
+
+const t = ((key: string) => {
+  const map: Record<string, string> = {
+    "puzzles.sourceIllescas": "Illescas",
+    "puzzles.sourceMorphy": "Morphy",
+    "themes.mateIn1": "Mate in 1",
+    "themes.middlegame": "Middlegame",
+  };
+  return map[key] ?? key;
+}) as TFunction;
 
 const corpus = [
   puzzle({ id: "a", rating: 600, themes: ["mate", "backRankMate"] }),
@@ -48,9 +60,46 @@ describe("filters", () => {
     ]);
   });
 
-  it("labels Illescas theme for players", () => {
-    expect(formatThemeLabel("illescas")).toBe("Illescas puzzles");
-    expect(formatThemeLabel("mate")).toBe("mate");
+  it("labels Illescas and known themes via i18n", () => {
+    expect(formatThemeLabel("illescas", t)).toBe("Illescas");
+    expect(formatThemeLabel("mateIn1", t)).toBe("Mate in 1");
+    expect(formatThemeLabel("hangingPiece")).toBe("Hanging piece");
+  });
+
+  it("shows source labels on the solve board without motif spoilers", () => {
+    expect(
+      formatPuzzleSourceLabel(
+        puzzle({
+          id: "lcc",
+          themes: ["illescas"],
+          source: { name: "lcc_interactive" },
+        }),
+        t,
+      ),
+    ).toBe("Illescas");
+    expect(
+      formatPuzzleSourceLabel(
+        puzzle({
+          id: "morphy",
+          themes: ["advantage", "middlegame"],
+          source: { name: "morphy-cook" },
+        }),
+        t,
+      ),
+    ).toBe("Morphy");
+    expect(
+      formatPuzzleSourceLabel(
+        puzzle({
+          id: "seed",
+          themes: ["mate", "fork"],
+          source: { name: "relaxed-seed" },
+        }),
+        t,
+      ),
+    ).toBe("Relaxed Seed");
+    expect(
+      formatPuzzleSourceLabel(puzzle({ id: "bare", themes: ["advantage", "middlegame"] }), t),
+    ).toBe("");
   });
 
   it("filters by theme and rating band", () => {

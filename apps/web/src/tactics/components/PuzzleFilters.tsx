@@ -32,7 +32,7 @@ export function PuzzleFilters({
   const [open, setOpen] = useState(!collapsible);
 
   const ratingLabel = t(RATING_I18N[rating] ?? "puzzles.filterAnyRating");
-  const themeLabel = theme ? formatThemeLabel(theme) : t("puzzles.filterAllThemes");
+  const themeLabel = theme ? formatThemeLabel(theme, t) : t("puzzles.filterAllThemes");
 
   const body = (
     <div className="filters">
@@ -63,7 +63,7 @@ export function PuzzleFilters({
                 className={theme === item ? "on" : ""}
                 onClick={() => onTheme(theme === item ? "" : item)}
               >
-                {formatThemeLabel(item)}
+                {formatThemeLabel(item, t)}
               </button>
             ))}
           </div>

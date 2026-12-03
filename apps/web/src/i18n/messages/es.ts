@@ -405,6 +405,13 @@ export const es: MessageTree = {
     filterUpTo700: "Hasta 700",
     filter701to900: "701–900",
     filter901plus: "901+",
+    sourceIllescas: "Illescas",
+    sourceMorphy: "Morphy",
+    practiceOpenError: "No se pudo abrir la táctica de práctica desde tu carta.",
+    promoteQueen: "Dama",
+    promoteRook: "Torre",
+    promoteBishop: "Alfil",
+    promoteKnight: "Caballo",
   },
   learn: {
     eyebrow: "Aprender",

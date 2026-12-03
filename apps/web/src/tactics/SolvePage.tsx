@@ -11,7 +11,11 @@ import { composeUci, destsFrom, isOurPiece, isPromotion } from "./lib/chess/squa
 import { isLegalPuzzle } from "./lib/chess/fen";
 import { lastMoveSquares } from "./lib/chess/uci";
 import { replyDelayMs, wait } from "./lib/puzzle/delay";
-import { clearImportedPuzzle, takeImportedPuzzle } from "./lib/puzzle/payload";
+import {
+  clearImportedPuzzle,
+  PRACTICE_HANDOFF_ERROR,
+  takeImportedPuzzle,
+} from "./lib/puzzle/payload";
 import { notifySequenceComplete, setSequenceCompleteHandler } from "./lib/puzzle/sequenceComplete";
 import { parseSequenceIds } from "./lib/puzzle/sequence";
 import {
@@ -26,11 +30,10 @@ import {
 import {
   collectThemes,
   filterPuzzles,
+  formatPuzzleSourceLabel,
   nextUnseenIndex,
   previousIndex,
   shufflePuzzles,
-  formatThemeLabel,
-  visibleThemes,
 } from "./lib/puzzle/filters";
 import { historyFromLine } from "./lib/puzzle/playback";
 import { formatScore, fullmoveFromFen } from "./lib/puzzle/score";
@@ -157,7 +160,11 @@ export function SolvePage({ handoffPayload = null, onSequenceComplete }: SolvePa
       // Failed card handoff — do not fall through to a random catalog puzzle.
       if ("error" in imported) {
         clearImportedPuzzle();
-        setError(imported.error);
+        setError(
+          imported.error === PRACTICE_HANDOFF_ERROR
+            ? t("puzzles.practiceOpenError")
+            : imported.error,
+        );
         setCatalog([]);
         setIndex(0);
         setExhausted(false);
@@ -863,15 +870,12 @@ export function SolvePage({ handoffPayload = null, onSequenceComplete }: SolvePa
     />
   ) : null;
 
-  const themeLine =
-    puzzle && visibleThemes(puzzle.themes).length > 0
-      ? visibleThemes(puzzle.themes).map(formatThemeLabel).join(" · ")
-      : "";
+  const sourceLine = puzzle ? formatPuzzleSourceLabel(puzzle, t) : "";
   const missLine =
     session && session.missCount > 0 && mode === "strict"
       ? t("puzzles.misses", { n: session.missCount })
       : "";
-  const metaSecondary = [themeLine, missLine].filter(Boolean).join(" · ");
+  const metaSecondary = [sourceLine, missLine].filter(Boolean).join(" · ");
 
   const modeToggle = (
     <div className="mode-toggle" role="group" aria-label={t("puzzles.modeAria")}>
@@ -979,18 +983,20 @@ export function SolvePage({ handoffPayload = null, onSequenceComplete }: SolvePa
               </p>
             ) : pendingPromo ? (
               <div className="promo-choice" role="group" aria-label={t("puzzles.promoteAria")}>
-                {([
-                  ["q", "Queen"],
-                  ["r", "Rook"],
-                  ["b", "Bishop"],
-                  ["n", "Knight"],
-                ] as const).map(([code, label]) => (
+                {(
+                  [
+                    ["q", "puzzles.promoteQueen"],
+                    ["r", "puzzles.promoteRook"],
+                    ["b", "puzzles.promoteBishop"],
+                    ["n", "puzzles.promoteKnight"],
+                  ] as const
+                ).map(([code, labelKey]) => (
                   <button
                     key={code}
                     type="button"
                     onClick={() => requestMove(pendingPromo.from, pendingPromo.to, code)}
                   >
-                    {label}
+                    {t(labelKey)}
                   </button>
                 ))}
               </div>

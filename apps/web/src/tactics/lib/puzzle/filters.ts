@@ -1,3 +1,5 @@
+import type { TFunction } from "../../../i18n";
+import { practiceDeckTitle } from "../../../lib/practiceDecks";
 import type { RatingBand } from "../settings/types";
 import type { Puzzle } from "./types";
 
@@ -11,18 +13,48 @@ export const RATING_BOUNDS: Record<RatingBand, { min?: number; max?: number; lab
 /** Pipeline / bookkeeping tags — not chess motifs for the player. */
 export const HIDDEN_THEMES = new Set(["cook", "lcc"]);
 
-/** Player-facing theme names (raw ids stay in data/filters). */
-const THEME_LABELS: Record<string, string> = {
-  illescas: "Illescas puzzles",
-};
+/** Catalog / provenance tags shown as sources, not motif spoilers. */
+const CATALOG_THEMES = new Set(["illescas"]);
 
 export function visibleThemes(themes: readonly string[]): string[] {
   return themes.filter((theme) => !HIDDEN_THEMES.has(theme.trim().toLowerCase()));
 }
 
-export function formatThemeLabel(theme: string): string {
+function cleanSourceName(name: string): string {
+  return name
+    .replace(/-cook$/i, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .trim();
+}
+
+/** Player-facing theme chip label (filters). Prefer i18n over raw ids. */
+export function formatThemeLabel(theme: string, t?: TFunction): string {
   const key = theme.trim().toLowerCase();
-  return THEME_LABELS[key] ?? theme;
+  if (key === "illescas") {
+    return t ? t("puzzles.sourceIllescas") : "Illescas";
+  }
+  return practiceDeckTitle(theme, t);
+}
+
+/**
+ * Solve-board provenance only — never motif tags (those spoil the tactic).
+ * Prefers catalog/source mapping, then a cleaned source.name.
+ */
+export function formatPuzzleSourceLabel(puzzle: Puzzle, t: TFunction): string {
+  const themes = puzzle.themes.map((theme) => theme.trim().toLowerCase());
+  const sourceName = (puzzle.source?.name ?? "").trim().toLowerCase();
+
+  if (themes.includes("illescas") || sourceName === "lcc_interactive") {
+    return t("puzzles.sourceIllescas");
+  }
+  if (sourceName.includes("morphy") || themes.includes("morphy")) {
+    return t("puzzles.sourceMorphy");
+  }
+  if (sourceName) return cleanSourceName(puzzle.source!.name!);
+  const catalog = themes.find((theme) => CATALOG_THEMES.has(theme));
+  if (catalog) return formatThemeLabel(catalog, t);
+  return "";
 }
 
 export function collectThemes(puzzles: Puzzle[]): string[] {
