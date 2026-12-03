@@ -452,7 +452,7 @@ export const es: MessageTree = {
     gradeAria: "¿Cuánto recordaste?",
     shortcut: "Atajo: {key}",
     revealAria: "Mostrar jugadas en el tablero",
-    more: "Más",
+    more: "Más…",
     youPlayed: "Jugaste",
     youPlayedCaption: "Jugaste {moves}",
     bestCaption: "Mejor {moves}",

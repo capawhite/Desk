@@ -446,7 +446,7 @@ export const en = {
     gradeAria: "How well did you remember?",
     shortcut: "Shortcut: {key}",
     revealAria: "Show moves on the board",
-    more: "More",
+    more: "More…",
     youPlayed: "You played",
     youPlayedCaption: "You played {moves}",
     bestCaption: "Best {moves}",
