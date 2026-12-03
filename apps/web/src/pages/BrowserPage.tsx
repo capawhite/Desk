@@ -2,10 +2,17 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { Link, useSearchParams } from "react-router-dom";
 import { CardTile } from "../components/CardTile";
 import { useT, type MessageKey } from "../i18n";
-import { clearPersonalCards, deleteCard, getHealth, listCards, type Card } from "../lib/api";
+import {
+  clearPersonalCards,
+  deleteCard,
+  getHealth,
+  listCardPlayers,
+  listCards,
+  type Card,
+  type CardPlayerFacet,
+} from "../lib/api";
 import { displayTags, formatTagLabel, isDisplayTag } from "../lib/cardTags";
 import {
-  BROWSE_SOURCE_VALUES,
   fromFilterValue,
   isCuratedSource,
   severityLabel,
@@ -46,7 +53,8 @@ export function BrowserPage() {
   const [phase, setPhase] = useState("");
   const [severity, setSeverity] = useState("");
   const [tag, setTag] = useState("");
-  const [source, setSource] = useState("");
+  const [player, setPlayer] = useState("");
+  const [playerOptions, setPlayerOptions] = useState<CardPlayerFacet[]>([]);
   const [from, setFrom] = useState("");
   const [ownership, setOwnership] = useState<Ownership>("");
   const [sort, setSort] = useState<SortKey>("swing");
@@ -86,7 +94,7 @@ export function BrowserPage() {
         deck_id: deckFilter,
         severity: severity || undefined,
         tag: tag || undefined,
-        source: source || undefined,
+        player: player || undefined,
         phase: phase || undefined,
         ownership: ownership || undefined,
         limit: PAGE_SIZE,
@@ -95,7 +103,7 @@ export function BrowserPage() {
       setCards((prev) => (append ? [...prev, ...res.data] : res.data));
       setTotal(typeof res.total === "number" ? res.total : res.count);
     },
-    [jobFilter, deckFilter, severity, tag, source, phase, ownership],
+    [jobFilter, deckFilter, severity, tag, player, phase, ownership],
   );
 
   useEffect(() => {
@@ -114,6 +122,29 @@ export function BrowserPage() {
       cancelled = true;
     };
   }, [fetchPage, reloadToken]);
+
+  useEffect(() => {
+    let cancelled = false;
+    listCardPlayers({
+      min_count: 5,
+      ownership: ownership || undefined,
+      job_id: jobFilter,
+      deck_id: deckFilter,
+    })
+      .then((res) => {
+        if (cancelled) return;
+        setPlayerOptions(res.data);
+        setPlayer((current) =>
+          current && !res.data.some((row) => row.name === current) ? "" : current,
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setPlayerOptions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ownership, jobFilter, deckFilter, reloadToken]);
 
   async function loadMore() {
     setLoadingMore(true);
@@ -164,7 +195,7 @@ export function BrowserPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cards, t]);
 
-  // Server already applies severity/tag/source/phase/ownership; keep only from + within-group sort.
+  // Server already applies severity/tag/player/phase/ownership; keep only from + within-group sort.
   // Always group by motif; Sort controls order inside each group (default: biggest swing).
   const visible = useMemo(() => {
     return from ? cards.filter((card) => fromFilterValue(card) === from) : cards;
@@ -269,12 +300,12 @@ export function BrowserPage() {
           </select>
         </label>
         <label className="field inline">
-          {t("cards.source")}
-          <select value={source} onChange={(e) => setSource(e.target.value)}>
+          {t("cards.player")}
+          <select value={player} onChange={(e) => setPlayer(e.target.value)}>
             <option value="">{t("common.all")}</option>
-            {BROWSE_SOURCE_VALUES.map((value) => (
-              <option key={value} value={value}>
-                {t(`sources.${value}` as MessageKey)}
+            {playerOptions.map((row) => (
+              <option key={row.name} value={row.name}>
+                {row.name} ({row.count})
               </option>
             ))}
           </select>

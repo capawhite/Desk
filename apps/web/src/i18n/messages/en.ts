@@ -560,6 +560,7 @@ export const en = {
     yours: "Yours",
     curated: "Curated",
     source: "Source",
+    player: "Player",
     from: "From",
     phase: "Phase",
     tag: "Tag",

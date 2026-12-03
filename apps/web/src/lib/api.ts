@@ -314,6 +314,7 @@ export function listCards(opts?: {
   source?: string;
   phase?: string;
   ownership?: string;
+  player?: string;
   limit?: number;
   offset?: number;
 }) {
@@ -325,6 +326,7 @@ export function listCards(opts?: {
   if (opts?.source) qs.set("source", opts.source);
   if (opts?.phase) qs.set("phase", opts.phase);
   if (opts?.ownership) qs.set("ownership", opts.ownership);
+  if (opts?.player) qs.set("player", opts.player);
   const limit =
     typeof opts?.limit === "number" && Number.isFinite(opts.limit)
       ? Math.min(2000, Math.max(1, Math.floor(opts.limit)))
@@ -339,6 +341,23 @@ export function listCards(opts?: {
   return api<{ data: Card[]; count: number; total?: number; offset?: number; limit?: number }>(
     `/v1/cards?${q}`,
   );
+}
+
+export type CardPlayerFacet = { name: string; count: number };
+
+export function listCardPlayers(opts?: {
+  min_count?: number;
+  ownership?: string;
+  job_id?: string;
+  deck_id?: string;
+}) {
+  const qs = new URLSearchParams();
+  if (opts?.min_count != null) qs.set("min_count", String(opts.min_count));
+  if (opts?.ownership) qs.set("ownership", opts.ownership);
+  if (opts?.job_id) qs.set("job_id", opts.job_id);
+  if (opts?.deck_id) qs.set("deck_id", opts.deck_id);
+  const q = qs.toString();
+  return api<{ data: CardPlayerFacet[] }>(`/v1/cards/players${q ? `?${q}` : ""}`);
 }
 
 export function getCard(id: string) {

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from typing import Annotated, List, Optional
 from uuid import uuid4
@@ -162,6 +163,16 @@ def _normalize_create_source(raw: Optional[str]) -> str:
     return _normalize_source_value(str(raw), allowed=CREATE_SOURCES)
 
 
+def _player_name_on_card(card: Card, want: str) -> bool:
+    needle = want.strip().casefold()
+    if not needle:
+        return False
+    for raw in (card.white, card.black):
+        if raw and raw.strip().casefold() == needle:
+            return True
+    return False
+
+
 def _matches(
     card: Card,
     *,
@@ -172,6 +183,7 @@ def _matches(
     source: Optional[str],
     phase: Optional[str] = None,
     ownership: Optional[str] = None,
+    player: Optional[str] = None,
 ) -> bool:
     if severity and card.severity != severity:
         return False
@@ -186,6 +198,8 @@ def _matches(
                 return False
         elif card.source != want:
             return False
+    if player and not _player_name_on_card(card, player):
+        return False
     tags = json.loads(card.tags_json or "[]")
     if tag and tag not in tags:
         return False
@@ -211,6 +225,7 @@ def list_cards(
     source: Optional[str] = None,
     phase: Optional[str] = None,
     ownership: Optional[str] = None,
+    player: Optional[str] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=2000)] = 100,
 ):
@@ -227,6 +242,7 @@ def list_cards(
             source=source,
             phase=phase,
             ownership=ownership,
+            player=player,
         )
     ]
     total = len(matched)
@@ -239,6 +255,50 @@ def list_cards(
         "offset": offset,
         "limit": limit,
     }
+
+
+@router.get("/players")
+def list_card_players(
+    request: Request,
+    min_count: Annotated[int, Query(ge=1)] = 5,
+    ownership: Optional[str] = None,
+    job_id: Optional[str] = None,
+    deck_id: Optional[str] = None,
+):
+    """Player usernames (white/black) that appear on at least min_count cards."""
+    sid = catalog.session_id_from(request)
+    counts: Counter[str] = Counter()
+    spellings: dict[str, Counter[str]] = defaultdict(Counter)
+    for card in catalog.visible_cards(sid):
+        if not _matches(
+            card,
+            severity=None,
+            tag=None,
+            job_id=job_id,
+            deck_id=deck_id,
+            source=None,
+            ownership=ownership,
+        ):
+            continue
+        seen: set[str] = set()
+        for raw in (card.white, card.black):
+            name = (raw or "").strip()
+            if not name:
+                continue
+            key = name.casefold()
+            if key in seen:
+                continue
+            seen.add(key)
+            counts[key] += 1
+            spellings[key][name] += 1
+    rows = []
+    for key, count in counts.items():
+        if count < min_count:
+            continue
+        display = spellings[key].most_common(1)[0][0]
+        rows.append({"name": display, "count": count})
+    rows.sort(key=lambda row: (-row["count"], row["name"].casefold()))
+    return {"data": rows}
 
 
 @router.post("", response_model=CardOut)

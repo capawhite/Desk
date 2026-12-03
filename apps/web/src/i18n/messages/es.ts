@@ -567,6 +567,7 @@ export const es: MessageTree = {
     yours: "Tuyas",
     curated: "Curadas",
     source: "Origen",
+    player: "Jugador",
     from: "Desde",
     phase: "Fase",
     tag: "Etiqueta",
