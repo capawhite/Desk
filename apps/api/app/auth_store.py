@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Iterable, Optional
 from uuid import uuid4
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import select, update
 
 from app.auth_passwords import hash_password, verify_password
 from app.db import SessionLocal
 from app.models import Account, Card, Deck, Job, PackPref, SessionAccount
+
+# Sentinel hash for PrestaShop-backed accounts (local bcrypt verify always fails).
+PRESTASHOP_PASSWORD_SENTINEL = "!prestashop"
 
 
 def guest_key(session_id: str) -> str:
@@ -27,17 +30,23 @@ def linked_account_id(session_id: str) -> Optional[str]:
         return row.account_id if row else None
 
 
+def _detached(row: Account) -> Account:
+    return Account(
+        id=row.id,
+        email=row.email,
+        password_hash=row.password_hash,
+        created_at=row.created_at,
+        prestashop_customer_id=row.prestashop_customer_id,
+        prestashop_group_ids=row.prestashop_group_ids,
+    )
+
+
 def get_account(account_id: str) -> Optional[Account]:
     with SessionLocal() as db:
         row = db.get(Account, account_id)
         if row is None:
             return None
-        return Account(
-            id=row.id,
-            email=row.email,
-            password_hash=row.password_hash,
-            created_at=row.created_at,
-        )
+        return _detached(row)
 
 
 def get_account_by_email(email: str) -> Optional[Account]:
@@ -46,12 +55,17 @@ def get_account_by_email(email: str) -> Optional[Account]:
         row = db.scalars(select(Account).where(Account.email == normalized)).first()
         if row is None:
             return None
-        return Account(
-            id=row.id,
-            email=row.email,
-            password_hash=row.password_hash,
-            created_at=row.created_at,
-        )
+        return _detached(row)
+
+
+def get_account_by_prestashop_id(customer_id: str) -> Optional[Account]:
+    with SessionLocal() as db:
+        row = db.scalars(
+            select(Account).where(Account.prestashop_customer_id == str(customer_id))
+        ).first()
+        if row is None:
+            return None
+        return _detached(row)
 
 
 def create_account(email: str, password: str) -> Account:
@@ -61,22 +75,70 @@ def create_account(email: str, password: str) -> Account:
         email=normalized,
         password_hash=hash_password(password),
         created_at=datetime.now(timezone.utc),
+        prestashop_customer_id=None,
+        prestashop_group_ids=None,
     )
     with SessionLocal() as db:
         db.add(account)
         db.commit()
         db.refresh(account)
-        return Account(
-            id=account.id,
-            email=account.email,
-            password_hash=account.password_hash,
-            created_at=account.created_at,
-        )
+        return _detached(account)
+
+
+def upsert_prestashop_account(
+    *,
+    customer_id: str,
+    email: str,
+    group_ids: Iterable[int],
+) -> Account:
+    """Create or update a Desk account linked to a PrestaShop customer."""
+    normalized = email.strip().lower()
+    cid = str(customer_id)
+    groups_csv = ",".join(str(int(g)) for g in sorted({int(g) for g in group_ids}))
+    with SessionLocal() as db:
+        row = db.scalars(select(Account).where(Account.prestashop_customer_id == cid)).first()
+        if row is None:
+            row = db.scalars(select(Account).where(Account.email == normalized)).first()
+        if row is None:
+            row = Account(
+                id=uuid4().hex,
+                email=normalized,
+                password_hash=PRESTASHOP_PASSWORD_SENTINEL,
+                created_at=datetime.now(timezone.utc),
+                prestashop_customer_id=cid,
+                prestashop_group_ids=groups_csv or None,
+            )
+            db.add(row)
+        else:
+            row.email = normalized
+            row.prestashop_customer_id = cid
+            row.prestashop_group_ids = groups_csv or None
+            # Stop issuing local passwords for PS-linked accounts.
+            if not row.password_hash or row.password_hash.startswith("!"):
+                row.password_hash = PRESTASHOP_PASSWORD_SENTINEL
+        db.commit()
+        db.refresh(row)
+        return _detached(row)
+
+
+def set_account_group_ids(account_id: str, group_ids: Iterable[int]) -> Optional[Account]:
+    groups_csv = ",".join(str(int(g)) for g in sorted({int(g) for g in group_ids}))
+    with SessionLocal() as db:
+        row = db.get(Account, account_id)
+        if row is None:
+            return None
+        row.prestashop_group_ids = groups_csv or None
+        db.commit()
+        db.refresh(row)
+        return _detached(row)
 
 
 def authenticate(email: str, password: str) -> Optional[Account]:
+    """Local bcrypt login (legacy / when PrestaShop is unset)."""
     account = get_account_by_email(email)
     if account is None:
+        return None
+    if account.password_hash.startswith("!"):
         return None
     if not verify_password(password, account.password_hash):
         return None

@@ -36,16 +36,47 @@ def get_db() -> Generator[Session, None, None]:
 def _migrate_sqlite() -> None:
     if not _ENGINE_URL.startswith("sqlite"):
         return
-    alters = [
+    card_alters = [
         ("fsrs_state", "INTEGER DEFAULT 0"),
         ("fsrs_card_json", "TEXT"),
         ("last_review_at", "DATETIME"),
     ]
+    account_alters = [
+        ("prestashop_customer_id", "VARCHAR(64)"),
+        ("prestashop_group_ids", "VARCHAR(256)"),
+    ]
     with engine.begin() as conn:
         cols = {row[1] for row in conn.execute(text("PRAGMA table_info(cards)")).fetchall()}
-        for name, decl in alters:
+        for name, decl in card_alters:
             if name not in cols:
                 conn.execute(text(f"ALTER TABLE cards ADD COLUMN {name} {decl}"))
+        tables = {
+            row[0]
+            for row in conn.execute(
+                text("SELECT name FROM sqlite_master WHERE type='table'")
+            ).fetchall()
+        }
+        if "accounts" in tables:
+            acct_cols = {
+                row[1]
+                for row in conn.execute(text("PRAGMA table_info(accounts)")).fetchall()
+            }
+            for name, decl in account_alters:
+                if name not in acct_cols:
+                    conn.execute(text(f"ALTER TABLE accounts ADD COLUMN {name} {decl}"))
+            # Unique index for PrestaShop customer id (SQLite allows multiple NULLs).
+            indexes = {
+                row[1]
+                for row in conn.execute(text("PRAGMA index_list(accounts)")).fetchall()
+            }
+            if "ix_accounts_prestashop_customer_id" not in indexes:
+                conn.execute(
+                    text(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS "
+                        "ix_accounts_prestashop_customer_id "
+                        "ON accounts (prestashop_customer_id)"
+                    )
+                )
 
 
 def init_db() -> None:

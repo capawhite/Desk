@@ -47,8 +47,12 @@ def test_analyze_fen_reuses_shared_engine(monkeypatch):
     stockfish.clear_engine_available_cache()
 
 
-def test_eval_and_import_use_separate_engines():
+def test_eval_and_import_use_separate_engines(monkeypatch):
     stockfish.clear_engine_available_cache()
+    monkeypatch.setattr(stockfish, "ENGINE_EVAL_HASH_MB", 16)
+    monkeypatch.setattr(stockfish, "ENGINE_IMPORT_HASH_MB", 64)
+    monkeypatch.setattr(stockfish, "ENGINE_THREADS", 1)
+
     eval_eng = MagicMock()
     import_eng = MagicMock()
 
@@ -73,4 +77,31 @@ def test_eval_and_import_use_separate_engines():
         assert eval_eng.analyse.call_count == 1
         assert import_eng.analyse.call_count == 1
         assert eval_eng is not import_eng
+        eval_eng.configure.assert_called_with({"Threads": 1, "Hash": 16})
+        import_eng.configure.assert_called_with({"Threads": 1, "Hash": 64})
+    stockfish.clear_engine_available_cache()
+
+
+def test_spawn_uses_distinct_hash_budgets(monkeypatch):
+    stockfish.clear_engine_available_cache()
+    monkeypatch.setattr(stockfish, "ENGINE_EVAL_HASH_MB", 16)
+    monkeypatch.setattr(stockfish, "ENGINE_IMPORT_HASH_MB", 64)
+    monkeypatch.setattr(stockfish, "ENGINE_THREADS", 1)
+
+    hashes: list[int] = []
+
+    def popen(_path):
+        eng = MagicMock()
+
+        def configure(opts):
+            hashes.append(int(opts["Hash"]))
+
+        eng.configure.side_effect = configure
+        return eng
+
+    with patch.object(stockfish.chess.engine.SimpleEngine, "popen_uci", side_effect=popen):
+        assert stockfish.engine_available() is True
+        with stockfish._import_lock:
+            stockfish._get_import_engine()
+    assert hashes == [16, 64]
     stockfish.clear_engine_available_cache()

@@ -10,7 +10,8 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from app import catalog
-from app.config import MAX_PERSONAL_CARDS
+from app.entitlements import limits_for_session
+from app.limits import card_library_full_message
 from app import store
 from app.models import Card
 
@@ -247,11 +248,9 @@ def create_card(body: CardCreateIn, request: Request):
         raise HTTPException(400, "preferred_mode must be review|improve")
     source = _normalize_create_source(body.source)
     sid = catalog.session_id_from(request)
-    if store.personal_card_count(sid) >= MAX_PERSONAL_CARDS:
-        raise HTTPException(
-            429,
-            f"Card library is full ({MAX_PERSONAL_CARDS} personal cards). Delete some first.",
-        )
+    lim = limits_for_session(sid)
+    if store.personal_card_count(sid) >= lim.personal_cards:
+        raise HTTPException(429, card_library_full_message(sid))
     if body.deck_name:
         deck = catalog.deck_named(sid, body.deck_name)
     else:

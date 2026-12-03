@@ -11,11 +11,12 @@ from app import catalog
 from app.config import (
     CARDS_PER_GAME,
     COOKIE_SECURE,
-    MAX_IMPORTS_PER_DAY,
     MAX_LICHESS_GAMES,
-    MAX_PERSONAL_CARDS,
     ROOT,
+    TIER_GUEST_IMPORTS_PER_DAY,
+    TIER_GUEST_MAX_CARDS,
 )
+from app.entitlements import entitlements_for, limits_for_session, tier_for_session
 
 from app.api.auth import router as auth_router
 from app.api.cards import router as cards_router
@@ -137,24 +138,32 @@ def health():
             "lichess_games": MAX_LICHESS_GAMES,
             "chesscom_games": MAX_LICHESS_GAMES,
             "cards_per_game": CARDS_PER_GAME,
-            "personal_cards": MAX_PERSONAL_CARDS,
-            "imports_per_day": MAX_IMPORTS_PER_DAY,
+            "personal_cards": TIER_GUEST_MAX_CARDS,
+            "imports_per_day": TIER_GUEST_IMPORTS_PER_DAY,
         },
     }
 
 
 @app.get("/v1/meta")
-def meta():
+def meta(request: Request):
+    sid = catalog.session_id_from(request)
+    tier = tier_for_session(sid)
+    lim = limits_for_session(sid)
+    ent = entitlements_for(tier)
     return {
         "name": "Desk",
         "version": "0.9.0",
         "milestone": "M8",
         "engine_available": engine_available(),
+        "tier": tier,
         "limits": {
             "lichess_games": MAX_LICHESS_GAMES,
             "chesscom_games": MAX_LICHESS_GAMES,
             "cards_per_game": CARDS_PER_GAME,
-            "personal_cards": MAX_PERSONAL_CARDS,
-            "imports_per_day": MAX_IMPORTS_PER_DAY,
+            "personal_cards": lim.personal_cards,
+            "imports_per_day": lim.imports_per_day,
+        },
+        "entitlements": {
+            "member_bonuses": ent.member_bonuses,
         },
     }

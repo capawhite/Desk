@@ -84,6 +84,19 @@ export function AccountPage() {
   }
 
   const signedIn = Boolean(me?.authenticated);
+  const tier = me?.tier ?? (signedIn ? "registered" : "guest");
+  const tierLabel =
+    tier === "member"
+      ? t("account.tierMember")
+      : tier === "registered"
+        ? t("account.tierRegistered")
+        : t("account.tierGuest");
+  const lead =
+    tier === "member"
+      ? t("account.leadMember")
+      : signedIn
+        ? t("account.leadSignedIn")
+        : t("account.leadGuest");
 
   return (
     <div className="page account-page">
@@ -94,7 +107,16 @@ export function AccountPage() {
           </Link>
           <p className="brand">{t("account.title")}</p>
           <h1>{signedIn ? me?.email : t("nav.guest")}</h1>
-          <p className="lede">{signedIn ? t("account.leadSignedIn") : t("account.leadGuest")}</p>
+          <p className="lede">{lead}</p>
+          <p className="hint">
+            {t("account.tierLabel")}: <strong>{tierLabel}</strong>
+            {me?.limits
+              ? ` · ${t("account.limitsHint", {
+                  cards: me.limits.personal_cards,
+                  imports: me.limits.imports_per_day,
+                })}`
+              : null}
+          </p>
         </div>
       </header>
 

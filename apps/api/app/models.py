@@ -72,6 +72,12 @@ class Account(Base):
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(128))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    # PrestaShop bridge (nullable for legacy local-only rows).
+    prestashop_customer_id: Mapped[Optional[str]] = mapped_column(
+        String(64), unique=True, nullable=True, index=True
+    )
+    # Comma-separated group ids cached at login /me refresh.
+    prestashop_group_ids: Mapped[Optional[str]] = mapped_column(String(256), nullable=True)
 
 
 class SessionAccount(Base):

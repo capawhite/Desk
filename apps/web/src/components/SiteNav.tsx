@@ -85,9 +85,12 @@ export function SiteNav() {
     };
   }, [pathname]);
 
-  const accountLabel = me?.authenticated
-    ? (me.email?.split("@")[0] ?? t("nav.account"))
-    : t("nav.guest");
+  const accountLabel =
+    me?.tier === "member"
+      ? t("nav.member")
+      : me?.authenticated
+        ? (me.email?.split("@")[0] ?? t("nav.account"))
+        : t("nav.guest");
 
   return (
     <nav className="site-nav">

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<module>
+  <name>deskauth</name>
+  <displayName><![CDATA[EDAMI Desk Auth]]></displayName>
+  <version><![CDATA[1.0.0]]></version>
+  <description><![CDATA[JSON login/register endpoints for EDAMI Desk.]]></description>
+  <author><![CDATA[EDAMI]]></author>
+  <tab><![CDATA[administration]]></tab>
+  <is_configurable>1</is_configurable>
+  <need_instance>0</need_instance>
+</module>

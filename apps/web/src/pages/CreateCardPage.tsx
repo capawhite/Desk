@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { BoardLineEditor } from "../components/BoardLineEditor";
 import { TagPicker } from "../components/TagPicker";
 import { useT } from "../i18n";
-import { createCard } from "../lib/api";
+import { createCard, limitErrorSuggestsAccount } from "../lib/api";
 import { severityLabel } from "../lib/cardSource";
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -57,7 +57,17 @@ export function CreateCardPage() {
         </div>
       </header>
 
-      {error && <p className="error">{error}</p>}
+      {error && (
+        <p className="error">
+          {error}
+          {limitErrorSuggestsAccount(error) ? (
+            <>
+              {" "}
+              <Link to="/account">{t("account.openAccount")}</Link>
+            </>
+          ) : null}
+        </p>
+      )}
 
       <form className="stack-form shell-panel" onSubmit={(e) => void onSubmit(e)}>
         <label className="field">

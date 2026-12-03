@@ -42,16 +42,34 @@ export async function getMeta(): Promise<{
   version: string;
   milestone: string;
   engine_available?: boolean;
+  tier?: AccessTier;
   limits?: ServiceLimits;
+  entitlements?: { member_bonuses?: boolean };
 }> {
   return api("/v1/meta");
 }
+
+export type AccessTier = "guest" | "registered" | "member";
 
 export type AuthMe = {
   authenticated: boolean;
   email: string | null;
   user_id: string;
+  tier?: AccessTier;
+  limits?: {
+    personal_cards: number;
+    imports_per_day: number;
+  };
+  entitlements?: {
+    member_bonuses: boolean;
+  };
 };
+
+/** Soft upsell link when API 429 mentions sign-in / members. */
+export function limitErrorSuggestsAccount(message: string): boolean {
+  const lower = message.toLowerCase();
+  return lower.includes("sign in") || lower.includes("member");
+}
 
 export function getAuthMe() {
   return api<AuthMe>("/v1/auth/me");

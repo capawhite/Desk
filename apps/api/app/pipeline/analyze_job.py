@@ -13,11 +13,11 @@ logger = logging.getLogger(__name__)
 from app import catalog
 from app.config import (
     CARDS_PER_GAME,
-    MAX_PERSONAL_CARDS,
     TACTICS_DEPTH,
     TACTICS_EVEN_CP,
     TACTICS_STRICT,
     TACTICS_WIN_CP,
+    TIER_GUEST_MAX_CARDS,
 )
 from app.db import SessionLocal
 from app.engine.stockfish import EngineError, engine_available
@@ -27,6 +27,7 @@ from app.game_identity import game_id_from_headers
 from app.pipeline.ingest import PlayerGame, parse_pgn_for_player
 from app.pipeline.tactics_gen import board_key, find_cards_in_game
 from app import store
+from app.entitlements import limits_for_session
 from app.tagging import get_tagger
 
 
@@ -246,11 +247,13 @@ def run_analyze_job(job_id: str, session_id: Optional[str] = None) -> None:
             owner = store.user_key(session_id)
             deck_id = catalog.inbox_deck(session_id).id
             already = store.personal_card_count(session_id)
+            cap = limits_for_session(session_id).personal_cards
         else:
             owner = "local"
             deck_id = _ensure_inbox(db, owner).id
             already = 0
-        room = max(0, MAX_PERSONAL_CARDS - already)
+            cap = TIER_GUEST_MAX_CARDS
+        room = max(0, cap - already)
         cards_created = 0
         card_summaries = []
         capped = False

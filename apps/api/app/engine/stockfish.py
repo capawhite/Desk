@@ -15,7 +15,8 @@ from sqlalchemy.orm import Session
 
 from app.config import (
     ENGINE_AVAILABLE_TTL_S,
-    ENGINE_HASH_MB,
+    ENGINE_EVAL_HASH_MB,
+    ENGINE_IMPORT_HASH_MB,
     ENGINE_MOVETIME_MS,
     ENGINE_MULTIPV,
     ENGINE_THREADS,
@@ -54,15 +55,16 @@ _eval_engine: chess.engine.SimpleEngine | None = None
 _avail_cache: tuple[float, bool] | None = None
 
 
-def _spawn_engine() -> chess.engine.SimpleEngine:
+def _spawn_engine(*, hash_mb: int) -> chess.engine.SimpleEngine:
     try:
         eng = chess.engine.SimpleEngine.popen_uci(STOCKFISH_PATH)
     except Exception as exc:
         raise EngineError(f"Cannot start Stockfish at {STOCKFISH_PATH!r}: {exc}") from exc
     threads = max(1, int(ENGINE_THREADS))
-    hash_mb = max(16, int(ENGINE_HASH_MB))
+    # Eval may be below 16; import stays at least 16 for depth scans.
+    configured_hash = max(1, int(hash_mb))
     try:
-        eng.configure({"Threads": threads, "Hash": hash_mb})
+        eng.configure({"Threads": threads, "Hash": configured_hash})
     except chess.engine.EngineError:
         # Older builds may reject unknown options; engine still usable.
         pass
@@ -83,7 +85,7 @@ def _get_import_engine() -> chess.engine.SimpleEngine:
     global _import_engine
     if _import_engine is not None:
         return _import_engine
-    _import_engine = _spawn_engine()
+    _import_engine = _spawn_engine(hash_mb=max(16, int(ENGINE_IMPORT_HASH_MB)))
     return _import_engine
 
 
@@ -93,7 +95,7 @@ def _get_eval_engine() -> chess.engine.SimpleEngine:
     if _eval_engine is not None:
         return _eval_engine
     try:
-        _eval_engine = _spawn_engine()
+        _eval_engine = _spawn_engine(hash_mb=max(1, int(ENGINE_EVAL_HASH_MB)))
     except EngineError:
         _avail_cache = (time.monotonic(), False)
         raise

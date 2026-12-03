@@ -22,7 +22,9 @@ from fastapi import Request
 from sqlalchemy import DateTime
 
 from app import store
-from app.config import MAX_PERSONAL_CARDS, SESSION_CACHE_MAX, SESSION_CACHE_TTL_S
+from app.config import SESSION_CACHE_MAX, SESSION_CACHE_TTL_S
+from app.entitlements import limits_for_session
+from app.limits import card_library_full_message
 from app.models import Card, Deck
 
 
@@ -380,10 +382,9 @@ def remember(session_id: str, card: Card) -> Card:
     with _lock:
         bucket = _bucket(session_id)
         is_new = card.id not in bucket.cards and card.id not in _all_curated_ids
-        if is_new and store.personal_card_count(session_id) >= MAX_PERSONAL_CARDS:
-            raise CatalogFullError(
-                f"Card library is full ({MAX_PERSONAL_CARDS} personal cards). Delete some first."
-            )
+        lim = limits_for_session(session_id)
+        if is_new and store.personal_card_count(session_id) >= lim.personal_cards:
+            raise CatalogFullError(card_library_full_message(session_id))
         bucket.cards[card.id] = card
         bucket.hidden.discard(card.id)
     if card.id not in _all_curated_ids:

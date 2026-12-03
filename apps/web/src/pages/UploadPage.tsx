@@ -6,8 +6,10 @@ import {
   createJobUpload,
   getHealth,
   getJob,
+  getMeta,
   importChessCom,
   importLichess,
+  limitErrorSuggestsAccount,
   listJobs,
   type AnalyzeJob,
 } from "../lib/api";
@@ -27,6 +29,8 @@ export function UploadPage() {
   const [busy, setBusy] = useState<"lichess" | "chesscom" | "pgn" | null>(null);
   const [importMax, setImportMax] = useState(MAX_IMPORT_GAMES_UI);
   const [importGames, setImportGames] = useState(DEFAULT_IMPORT_GAMES);
+  const [planCards, setPlanCards] = useState<number | null>(null);
+  const [planImports, setPlanImports] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -41,6 +45,14 @@ export function UploadPage() {
       })
       .catch(() => {
         /* keep default */
+      });
+    void getMeta()
+      .then((m) => {
+        if (typeof m.limits?.personal_cards === "number") setPlanCards(m.limits.personal_cards);
+        if (typeof m.limits?.imports_per_day === "number") setPlanImports(m.limits.imports_per_day);
+      })
+      .catch(() => {
+        /* optional */
       });
   }, []);
 
@@ -204,9 +216,24 @@ export function UploadPage() {
           </button>
         </div>
         <p className="hint">{t("upload.platformHint")}</p>
+        {planCards != null && planImports != null ? (
+          <p className="hint">
+            {t("upload.limitsHint", { cards: planCards, imports: planImports })}
+          </p>
+        ) : null}
       </section>
 
-      {error && <p className="error">{error}</p>}
+      {error && (
+        <p className="error">
+          {error}
+          {limitErrorSuggestsAccount(error) ? (
+            <>
+              {" "}
+              <Link to="/account">{t("account.openAccount")}</Link>
+            </>
+          ) : null}
+        </p>
+      )}
 
       {(busy || job) && (
         <section className="shell-panel job-panel" aria-live="polite">

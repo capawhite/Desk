@@ -14,16 +14,42 @@ STOCKFISH_PATH = os.getenv("STOCKFISH_PATH", "stockfish")
 # Longer searches cut false one-movers / wrong PVs (was 500ms demo default).
 ENGINE_MOVETIME_MS = int(os.getenv("ENGINE_MOVETIME_MS", "1500"))
 ENGINE_MULTIPV = int(os.getenv("ENGINE_MULTIPV", "3"))
-# Shared UCI engine options (Render Starter–friendly defaults).
-ENGINE_THREADS = int(os.getenv("ENGINE_THREADS", "2"))
-ENGINE_HASH_MB = int(os.getenv("ENGINE_HASH_MB", "128"))
+# UCI engine options (Render 512Mi–friendly: dual Stockfish needs split Hash).
+ENGINE_THREADS = int(os.getenv("ENGINE_THREADS", "1"))
+# Legacy single Hash — used as import fallback when ENGINE_IMPORT_HASH_MB unset.
+ENGINE_HASH_MB = int(os.getenv("ENGINE_HASH_MB", "64"))
+ENGINE_IMPORT_HASH_MB = int(
+    os.getenv("ENGINE_IMPORT_HASH_MB", os.getenv("ENGINE_HASH_MB", "64"))
+)
+ENGINE_EVAL_HASH_MB = int(os.getenv("ENGINE_EVAL_HASH_MB", "16"))
 CARDS_PER_GAME = int(os.getenv("CARDS_PER_GAME", "8"))
 MAX_LICHESS_GAMES = int(os.getenv("MAX_LICHESS_GAMES", "30"))
+# Legacy global caps — used as registered-tier defaults when tier envs unset.
 MAX_PERSONAL_CARDS = int(os.getenv("MAX_PERSONAL_CARDS", "400"))
 MAX_IMPORTS_PER_DAY = int(os.getenv("MAX_IMPORTS_PER_DAY", "3"))
 MAX_TTS_PER_DAY = int(os.getenv("MAX_TTS_PER_DAY", "20"))
 MAX_LOGIN_ATTEMPTS_PER_IP_PER_DAY = int(os.getenv("MAX_LOGIN_ATTEMPTS_PER_IP_PER_DAY", "20"))
 MAX_REGISTER_ATTEMPTS_PER_IP_PER_DAY = int(os.getenv("MAX_REGISTER_ATTEMPTS_PER_IP_PER_DAY", "10"))
+
+# Access tiers (guest / registered / member). Env overrides starter matrix.
+TIER_GUEST_MAX_CARDS = int(os.getenv("TIER_GUEST_MAX_CARDS", "20"))
+TIER_GUEST_IMPORTS_PER_DAY = int(os.getenv("TIER_GUEST_IMPORTS_PER_DAY", "1"))
+TIER_REGISTERED_MAX_CARDS = int(os.getenv("TIER_REGISTERED_MAX_CARDS", "200"))
+TIER_REGISTERED_IMPORTS_PER_DAY = int(os.getenv("TIER_REGISTERED_IMPORTS_PER_DAY", "5"))
+TIER_MEMBER_MAX_CARDS = int(os.getenv("TIER_MEMBER_MAX_CARDS", "2000"))
+TIER_MEMBER_IMPORTS_PER_DAY = int(os.getenv("TIER_MEMBER_IMPORTS_PER_DAY", "20"))
+
+# PrestaShop bridge (empty BASE_URL = local bcrypt accounts only).
+PRESTASHOP_BASE_URL = os.getenv("PRESTASHOP_BASE_URL", "").rstrip("/")
+PRESTASHOP_WEBSERVICE_KEY = os.getenv("PRESTASHOP_WEBSERVICE_KEY", "").strip()
+# Comma-separated customer group ids that unlock the member tier.
+PRESTASHOP_MEMBER_GROUP_IDS = os.getenv("PRESTASHOP_MEMBER_GROUP_IDS", "").strip()
+# JSON auth endpoints relative to BASE_URL (custom module). Override if needed.
+PRESTASHOP_AUTH_LOGIN_PATH = os.getenv("PRESTASHOP_AUTH_LOGIN_PATH", "/module/deskauth/login").strip()
+PRESTASHOP_AUTH_REGISTER_PATH = os.getenv(
+    "PRESTASHOP_AUTH_REGISTER_PATH", "/module/deskauth/register"
+).strip()
+PRESTASHOP_TIMEOUT_S = float(os.getenv("PRESTASHOP_TIMEOUT_S", "12"))
 # Match Lichess download cap; reject oversized paste/upload PGNs.
 MAX_PGN_BYTES = int(os.getenv("MAX_PGN_BYTES", "2000000"))
 MAX_PGN_GAMES = int(os.getenv("MAX_PGN_GAMES", "50"))

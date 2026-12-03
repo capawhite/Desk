@@ -16,6 +16,7 @@ export const es: MessageTree = {
     importGames: "Importar partidas",
     language: "Idioma",
     guest: "Invitado",
+    member: "Miembro",
     account: "Cuenta",
     signIn: "Entrar",
     signOut: "Salir",
@@ -26,6 +27,13 @@ export const es: MessageTree = {
       "Puedes usar EDAMI como invitado — el progreso queda en este navegador. Crea una cuenta para conservar tus cartas si borras cookies o cambias de dispositivo.",
     leadSignedIn:
       "Has iniciado sesión. Tus cartas personales se sincronizan con esta cuenta en cualquier navegador tras entrar.",
+    leadMember:
+      "Acceso de miembro activo. La membresía de la tienda desbloquea límites más altos y extras a medida que salgan.",
+    tierGuest: "Invitado",
+    tierRegistered: "Registrado",
+    tierMember: "Miembro",
+    tierLabel: "Acceso",
+    limitsHint: "Cartas personales: {cards}. Importaciones al día: {imports}.",
     email: "Correo",
     password: "Contraseña",
     passwordHint: "Al menos 8 caracteres",
@@ -41,6 +49,7 @@ export const es: MessageTree = {
     savePromptImport:
       "Importación terminada. Crea una cuenta para que estas cartas sobrevivan a un navegador nuevo o cookies borradas.",
     openAccount: "Abrir cuenta",
+    upgradeHint: "¿Necesitas más espacio? Abre Cuenta para entrar o revisar la membresía.",
     sounds: "Sonidos del tablero",
     soundsHint: "Jugadas, jaques y resultados en Gimnasio, Jugar y lecciones.",
   },
@@ -502,6 +511,7 @@ export const es: MessageTree = {
     importChesscom_other: "Importar {count} partidas recientes de Chess.com",
     platformHint:
       "Solo partidas estándar (bullet, blitz, rapid, classical / daily), las más nuevas primero. El usuario debe coincidir con el jugador en las partidas.",
+    limitsHint: "Tu plan: {imports} importación(es) al día · hasta {cards} cartas personales.",
     errUsername: "Introduce tu usuario de Lichess o Chess.com.",
     errPgnUsername: "Introduce tu usuario (debe coincidir con Blancas o Negras en el PGN).",
     errPgn: "Pega un PGN o elige un archivo .pgn.",
