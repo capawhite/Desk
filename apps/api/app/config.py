@@ -27,8 +27,8 @@ MAX_LOGIN_ATTEMPTS_PER_IP_PER_DAY = int(os.getenv("MAX_LOGIN_ATTEMPTS_PER_IP_PER
 MAX_REGISTER_ATTEMPTS_PER_IP_PER_DAY = int(os.getenv("MAX_REGISTER_ATTEMPTS_PER_IP_PER_DAY", "10"))
 
 # Access tiers (guest / registered / member). Env overrides starter matrix.
-TIER_GUEST_MAX_CARDS = int(os.getenv("TIER_GUEST_MAX_CARDS", "20"))
-# Temporarily high for repeated testing; restore to 1 before public launch.
+# Temporarily high for testing; restore to 20 / 1 before public launch.
+TIER_GUEST_MAX_CARDS = int(os.getenv("TIER_GUEST_MAX_CARDS", "2000"))
 TIER_GUEST_IMPORTS_PER_DAY = int(os.getenv("TIER_GUEST_IMPORTS_PER_DAY", "50"))
 TIER_REGISTERED_MAX_CARDS = int(os.getenv("TIER_REGISTERED_MAX_CARDS", "200"))
 TIER_REGISTERED_IMPORTS_PER_DAY = int(os.getenv("TIER_REGISTERED_IMPORTS_PER_DAY", "5"))
