@@ -16,8 +16,14 @@ def _engine_url(url: str) -> str:
 
 
 _ENGINE_URL = _engine_url(DATABASE_URL)
-connect_args = {"check_same_thread": False} if _ENGINE_URL.startswith("sqlite") else {}
-engine = create_engine(_ENGINE_URL, connect_args=connect_args)
+_is_sqlite = _ENGINE_URL.startswith("sqlite")
+connect_args = {"check_same_thread": False} if _is_sqlite else {}
+# Render Postgres drops idle SSL connections during long Stockfish imports;
+# pre_ping + recycle avoid "SSL connection has been closed unexpectedly" 500s.
+_engine_kwargs: dict = {"connect_args": connect_args}
+if not _is_sqlite:
+    _engine_kwargs.update(pool_pre_ping=True, pool_recycle=280)
+engine = create_engine(_ENGINE_URL, **_engine_kwargs)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 

@@ -1,4 +1,7 @@
-"""Stockfish wrappers: import depth engine + short-eval engine (separate locks)."""
+"""Thin Stockfish MultiPV wrapper with optional FEN cache and a shared engine.
+
+One process only — dual eval/import engines blew past Render's 512Mi Hash budget.
+"""
 
 from __future__ import annotations
 
@@ -15,8 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.config import (
     ENGINE_AVAILABLE_TTL_S,
-    ENGINE_EVAL_HASH_MB,
-    ENGINE_IMPORT_HASH_MB,
+    ENGINE_HASH_MB,
     ENGINE_MOVETIME_MS,
     ENGINE_MULTIPV,
     ENGINE_THREADS,
@@ -44,100 +46,75 @@ class FenAnalysis:
     from_cache: bool
 
 
-# Long import / tactics scans (depth searches).
-_import_lock = threading.Lock()
-_import_engine: chess.engine.SimpleEngine | None = None
-
-# Short movetime evals + health/meta (must not wait behind imports).
-_eval_lock = threading.Lock()
-_eval_engine: chess.engine.SimpleEngine | None = None
+_lock = threading.Lock()
+_engine: chess.engine.SimpleEngine | None = None
 # (monotonic timestamp, available) — avoids spawning Stockfish on every health/meta hit.
 _avail_cache: tuple[float, bool] | None = None
 
 
-def _spawn_engine(*, hash_mb: int) -> chess.engine.SimpleEngine:
-    try:
-        eng = chess.engine.SimpleEngine.popen_uci(STOCKFISH_PATH)
-    except Exception as exc:
-        raise EngineError(f"Cannot start Stockfish at {STOCKFISH_PATH!r}: {exc}") from exc
-    threads = max(1, int(ENGINE_THREADS))
-    # Eval may be below 16; import stays at least 16 for depth scans.
-    configured_hash = max(1, int(hash_mb))
-    try:
-        eng.configure({"Threads": threads, "Hash": configured_hash})
-    except chess.engine.EngineError:
-        # Older builds may reject unknown options; engine still usable.
-        pass
-    return eng
-
-
-def _quit_unlocked(engine: chess.engine.SimpleEngine | None) -> None:
-    if engine is None:
+def _quit_engine_unlocked() -> None:
+    global _engine
+    if _engine is None:
         return
     try:
-        engine.quit()
+        _engine.quit()
     except Exception:
         pass
+    _engine = None
 
 
-def _get_import_engine() -> chess.engine.SimpleEngine:
-    """Caller must hold `_import_lock`."""
-    global _import_engine
-    if _import_engine is not None:
-        return _import_engine
-    _import_engine = _spawn_engine(hash_mb=max(16, int(ENGINE_IMPORT_HASH_MB)))
-    return _import_engine
-
-
-def _get_eval_engine() -> chess.engine.SimpleEngine:
-    """Caller must hold `_eval_lock`."""
-    global _eval_engine, _avail_cache
-    if _eval_engine is not None:
-        return _eval_engine
+def _get_engine() -> chess.engine.SimpleEngine:
+    """Return a live shared engine. Caller must hold `_lock`."""
+    global _engine, _avail_cache
+    if _engine is not None:
+        return _engine
     try:
-        _eval_engine = _spawn_engine(hash_mb=max(1, int(ENGINE_EVAL_HASH_MB)))
-    except EngineError:
+        _engine = chess.engine.SimpleEngine.popen_uci(STOCKFISH_PATH)
+        threads = max(1, int(ENGINE_THREADS))
+        hash_mb = max(16, int(ENGINE_HASH_MB))
+        try:
+            _engine.configure({"Threads": threads, "Hash": hash_mb})
+        except chess.engine.EngineError:
+            # Older builds may reject unknown options; engine still usable.
+            pass
+    except Exception as exc:
         _avail_cache = (time.monotonic(), False)
-        raise
+        _quit_engine_unlocked()
+        raise EngineError(f"Cannot start Stockfish at {STOCKFISH_PATH!r}: {exc}") from exc
     _avail_cache = (time.monotonic(), True)
-    return _eval_engine
+    return _engine
 
 
 def shutdown_engine() -> None:
-    """Quit both engines (lifespan / atexit / tests)."""
-    global _import_engine, _eval_engine
-    with _import_lock:
-        _quit_unlocked(_import_engine)
-        _import_engine = None
-    with _eval_lock:
-        _quit_unlocked(_eval_engine)
-        _eval_engine = None
+    """Quit the shared engine (lifespan / atexit / tests)."""
+    with _lock:
+        _quit_engine_unlocked()
 
 
 atexit.register(shutdown_engine)
 
 
 def engine_available() -> bool:
-    """Probe the eval engine (does not wait on import searches)."""
     global _avail_cache
     now = time.monotonic()
-    with _eval_lock:
-        if _eval_engine is not None:
+    with _lock:
+        if _engine is not None:
             return True
         if _avail_cache is not None and now - _avail_cache[0] < ENGINE_AVAILABLE_TTL_S:
             return _avail_cache[1]
         try:
-            _get_eval_engine()
+            _get_engine()
             return True
         except EngineError:
             return False
 
 
 def clear_engine_available_cache() -> None:
-    """Test helper — drop TTL cache and both engines."""
+    """Test helper — drop TTL cache and shared engine."""
     global _avail_cache
-    _avail_cache = None
-    shutdown_engine()
+    with _lock:
+        _avail_cache = None
+        _quit_engine_unlocked()
 
 
 def _fen_key(fen: str) -> str:
@@ -177,8 +154,6 @@ def analyze_fen(
     movetime_ms: Optional[int] = None,
     multipv: Optional[int] = None,
 ) -> FenAnalysis:
-    """Short movetime MultiPV on the eval engine (Test Yourself / line scores)."""
-    global _eval_engine
     mt = movetime_ms if movetime_ms is not None else ENGINE_MOVETIME_MS
     mpv = multipv if multipv is not None else ENGINE_MULTIPV
     key = _fen_key(fen)
@@ -192,14 +167,13 @@ def analyze_fen(
 
     board = chess.Board(fen)
     limit = chess.engine.Limit(time=mt / 1000.0)
-    with _eval_lock:
-        eng = _get_eval_engine()
+    with _lock:
+        eng = _get_engine()
         try:
             info = eng.analyse(board, limit, multipv=mpv)
         except Exception:
-            _quit_unlocked(_eval_engine)
-            _eval_engine = None
-            eng = _get_eval_engine()
+            _quit_engine_unlocked()
+            eng = _get_engine()
             info = eng.analyse(board, limit, multipv=mpv)
 
     if isinstance(info, dict):
@@ -220,17 +194,15 @@ def analyze_fen(
 
 
 def analyse_depth_relative(board: chess.Board, depth: int) -> chess.engine.Score:
-    """Single-PV relative score at fixed depth (import tactics) — import engine."""
-    global _import_engine
+    """Single-PV relative score at fixed depth (import tactics)."""
     limit = chess.engine.Limit(depth=max(1, int(depth)))
-    with _import_lock:
-        eng = _get_import_engine()
+    with _lock:
+        eng = _get_engine()
         try:
             info = eng.analyse(board, limit)
         except Exception:
-            _quit_unlocked(_import_engine)
-            _import_engine = None
-            eng = _get_import_engine()
+            _quit_engine_unlocked()
+            eng = _get_engine()
             info = eng.analyse(board, limit)
     score = info.get("score")
     if score is None:
@@ -244,18 +216,16 @@ def analyze_board_depth(
     *,
     multipv: int = 3,
 ) -> FenAnalysis:
-    """MultiPV at fixed depth (import own-error cards) — import engine."""
-    global _import_engine
+    """MultiPV at fixed depth (import own-error cards)."""
     limit = chess.engine.Limit(depth=max(1, int(depth)))
     mpv = max(1, int(multipv))
-    with _import_lock:
-        eng = _get_import_engine()
+    with _lock:
+        eng = _get_engine()
         try:
             info = eng.analyse(board, limit, multipv=mpv)
         except Exception:
-            _quit_unlocked(_import_engine)
-            _import_engine = None
-            eng = _get_import_engine()
+            _quit_engine_unlocked()
+            eng = _get_engine()
             info = eng.analyse(board, limit, multipv=mpv)
 
     if isinstance(info, dict):
@@ -269,17 +239,15 @@ def analyze_board_depth(
 def play_depth(
     board: chess.Board, depth: int
 ) -> tuple[chess.Move | None, chess.engine.Score | None]:
-    """Best move + relative score at fixed depth (import) — import engine."""
-    global _import_engine
+    """Best move + relative score at fixed depth (import)."""
     limit = chess.engine.Limit(depth=max(1, int(depth)))
-    with _import_lock:
-        eng = _get_import_engine()
+    with _lock:
+        eng = _get_engine()
         try:
             result = eng.play(board, limit, info=chess.engine.INFO_ALL)
         except Exception:
-            _quit_unlocked(_import_engine)
-            _import_engine = None
-            eng = _get_import_engine()
+            _quit_engine_unlocked()
+            eng = _get_engine()
             result = eng.play(board, limit, info=chess.engine.INFO_ALL)
     move = result.move
     score_info = (result.info or {}).get("score")

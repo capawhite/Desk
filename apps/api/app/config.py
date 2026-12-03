@@ -14,14 +14,9 @@ STOCKFISH_PATH = os.getenv("STOCKFISH_PATH", "stockfish")
 # Longer searches cut false one-movers / wrong PVs (was 500ms demo default).
 ENGINE_MOVETIME_MS = int(os.getenv("ENGINE_MOVETIME_MS", "1500"))
 ENGINE_MULTIPV = int(os.getenv("ENGINE_MULTIPV", "3"))
-# UCI engine options (Render 512Mi–friendly: dual Stockfish needs split Hash).
+# Shared UCI engine (single process — dual engines OOM'd Render 512Mi).
 ENGINE_THREADS = int(os.getenv("ENGINE_THREADS", "1"))
-# Legacy single Hash — used as import fallback when ENGINE_IMPORT_HASH_MB unset.
-ENGINE_HASH_MB = int(os.getenv("ENGINE_HASH_MB", "64"))
-ENGINE_IMPORT_HASH_MB = int(
-    os.getenv("ENGINE_IMPORT_HASH_MB", os.getenv("ENGINE_HASH_MB", "64"))
-)
-ENGINE_EVAL_HASH_MB = int(os.getenv("ENGINE_EVAL_HASH_MB", "16"))
+ENGINE_HASH_MB = int(os.getenv("ENGINE_HASH_MB", "128"))
 CARDS_PER_GAME = int(os.getenv("CARDS_PER_GAME", "8"))
 MAX_LICHESS_GAMES = int(os.getenv("MAX_LICHESS_GAMES", "30"))
 # Legacy global caps — used as registered-tier defaults when tier envs unset.
@@ -33,7 +28,8 @@ MAX_REGISTER_ATTEMPTS_PER_IP_PER_DAY = int(os.getenv("MAX_REGISTER_ATTEMPTS_PER_
 
 # Access tiers (guest / registered / member). Env overrides starter matrix.
 TIER_GUEST_MAX_CARDS = int(os.getenv("TIER_GUEST_MAX_CARDS", "20"))
-TIER_GUEST_IMPORTS_PER_DAY = int(os.getenv("TIER_GUEST_IMPORTS_PER_DAY", "1"))
+# Temporarily high for repeated testing; restore to 1 before public launch.
+TIER_GUEST_IMPORTS_PER_DAY = int(os.getenv("TIER_GUEST_IMPORTS_PER_DAY", "50"))
 TIER_REGISTERED_MAX_CARDS = int(os.getenv("TIER_REGISTERED_MAX_CARDS", "200"))
 TIER_REGISTERED_IMPORTS_PER_DAY = int(os.getenv("TIER_REGISTERED_IMPORTS_PER_DAY", "5"))
 TIER_MEMBER_MAX_CARDS = int(os.getenv("TIER_MEMBER_MAX_CARDS", "2000"))
