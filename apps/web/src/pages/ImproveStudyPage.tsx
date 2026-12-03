@@ -30,7 +30,20 @@ import { fenAfterUci, lastMoveSquares, plyFlags, uciLineToNumberedParts, uciLine
 type Phase = "play" | "result";
 
 function isCorrect(classification: EvaluateResult["classification"]): boolean {
-  return classification === "BEST" || classification === "EQUIVALENT";
+  // Stored-line grade only (EQUIVALENT no longer assigned without engine).
+  return classification === "BEST";
+}
+
+function localClassification(
+  card: Card,
+  uci: string,
+): EvaluateResult["classification"] {
+  const attempt = uci.trim().toLowerCase();
+  const best = card.best_line[0]?.toLowerCase();
+  const played = card.played_line[0]?.toLowerCase();
+  if (best && attempt === best) return "BEST";
+  if (played && attempt === played) return "REPEATED_MISTAKE";
+  return "NEW_MOVE";
 }
 
 function resumeMatchesTest(
@@ -239,12 +252,28 @@ export function ImproveStudyPage() {
     if (!card || busy) return;
     setBusy(true);
     setError(null);
+    // Grade against the card's stored best_line — no engine wait.
+    const classification = localClassification(card, uci);
+    const localResult: EvaluateResult = {
+      classification,
+      uci,
+      best_uci: card.best_line[0] ?? null,
+      played_uci: card.played_line[0] ?? null,
+      winpct_after_attempt: classification === "BEST" ? card.winpct_after_best ?? null : null,
+      winpct_after_best: card.winpct_after_best ?? null,
+      from_cache: false,
+      engine: false,
+      card,
+      due_at: card.due_at ?? null,
+      preferred_mode: card.preferred_mode,
+      repeated_mistake_count: card.repeated_mistake_count,
+      line_scores: [],
+    };
     try {
-      const res = await evaluateMove(card.id, uci, annotation);
-      if (isCorrect(res.classification)) {
+      if (isCorrect(classification)) {
         setWrongHint(false);
         setAttemptUci(uci);
-        setResult(res);
+        setResult(localResult);
         setPhase("result");
         setPositionFen(fenAfter);
         playSfx("correct");
@@ -256,7 +285,7 @@ export function ImproveStudyPage() {
           setBestStep(1);
         }
       } else {
-        // Soft fail: record the attempt, put pieces back, ask to try again.
+        // Soft fail: put pieces back, ask to try again.
         setResult(null);
         setAttemptUci(null);
         setShowBest(false);
@@ -266,6 +295,10 @@ export function ImproveStudyPage() {
         setWrongHint(true);
         playSfx("wrong");
       }
+      // Persist in the background (annotation / counters); grading already done.
+      void evaluateMove(card.id, uci, annotation).catch(() => {
+        /* non-blocking */
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setPositionFen(card.fen);

@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 
 from app.models import Card
 from app.pipeline.evaluate import Classification, classify_move
@@ -31,6 +32,8 @@ def test_classify_repeated_mistake():
 def test_classify_best():
     r = classify_move(_card(), "b2b4")
     assert r.classification == Classification.BEST
+    assert r.engine is False
+    assert r.line_scores == []
 
 
 def test_classify_best_when_played_was_best():
@@ -45,6 +48,20 @@ def test_classify_best_when_played_was_best():
         "b2b4",
     )
     assert r.classification == Classification.BEST
+
+
+def test_classify_other_legal_is_new_move_without_engine():
+    r = classify_move(_card(), "a2a3")
+    assert r.classification == Classification.NEW_MOVE
+    assert r.engine is False
+
+
+def test_classify_never_calls_stockfish():
+    with patch("app.engine.stockfish.analyze_fen") as analyze:
+        classify_move(_card(), "b2b4")
+        classify_move(_card(), "f2f4")
+        classify_move(_card(), "a2a3")
+        analyze.assert_not_called()
 
 
 def test_classify_illegal_raises():
