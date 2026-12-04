@@ -47,14 +47,8 @@ function primaryMotif(card: Card): string {
 
 type BrowseSection = { key: string; heading: string; cards: Card[] };
 
-/** Best-effort sortable timestamp from PGN date / card created_at (ms). */
+/** When the card landed in Desk (import time), not the PGN game date. */
 function importRecencyMs(card: Card): number {
-  const raw = (card.date || "").trim();
-  if (raw) {
-    const normalized = raw.replace(/\./g, "-");
-    const parsed = Date.parse(normalized);
-    if (!Number.isNaN(parsed)) return parsed;
-  }
   if (card.created_at) {
     const parsed = Date.parse(card.created_at);
     if (!Number.isNaN(parsed)) return parsed;
