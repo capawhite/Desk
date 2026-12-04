@@ -17,6 +17,9 @@ import {
   isCuratedSource,
   severityLabel,
   sourceBadge,
+  sourceGroupHeading,
+  sourceGroupKey,
+  sourceModeBadge,
 } from "../lib/cardSource";
 
 const PHASES = ["opening", "middlegame", "endgame"] as const;
@@ -33,8 +36,9 @@ const KNOWN_TAG_KEYS: Record<string, MessageKey> = {
   queenEndgame: "cards.tagQueenEndgame",
 };
 
-/** Order of cards inside each motif group. */
+/** Order of cards inside each group. */
 type SortKey = "swing" | "deck";
+type GroupBy = "import" | "motif";
 type Ownership = "" | "mine" | "curated";
 
 function primaryMotif(card: Card): string {
@@ -42,6 +46,29 @@ function primaryMotif(card: Card): string {
 }
 
 type BrowseSection = { key: string; heading: string; cards: Card[] };
+
+/** Best-effort sortable timestamp from PGN date / card created_at (ms). */
+function importRecencyMs(card: Card): number {
+  const raw = (card.date || "").trim();
+  if (raw) {
+    const normalized = raw.replace(/\./g, "-");
+    const parsed = Date.parse(normalized);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  if (card.created_at) {
+    const parsed = Date.parse(card.created_at);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return 0;
+}
+
+function sectionRecencyMs(section: BrowseSection): number {
+  let best = 0;
+  for (const card of section.cards) {
+    best = Math.max(best, importRecencyMs(card));
+  }
+  return best;
+}
 
 export function BrowserPage() {
   const t = useT();
@@ -57,6 +84,7 @@ export function BrowserPage() {
   const [playerOptions, setPlayerOptions] = useState<CardPlayerFacet[]>([]);
   const [from, setFrom] = useState("");
   const [ownership, setOwnership] = useState<Ownership>("");
+  const [groupBy, setGroupBy] = useState<GroupBy>("import");
   const [sort, setSort] = useState<SortKey>("swing");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -195,8 +223,7 @@ export function BrowserPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cards, t]);
 
-  // Server already applies severity/tag/player/phase/ownership; keep only from + within-group sort.
-  // Always group by motif; Sort controls order inside each group (default: biggest swing).
+  // Server already applies severity/tag/player/phase/ownership; keep only from + group/sort.
   const visible = useMemo(() => {
     return from ? cards.filter((card) => fromFilterValue(card) === from) : cards;
   }, [cards, from]);
@@ -204,10 +231,17 @@ export function BrowserPage() {
   const sections = useMemo((): BrowseSection[] => {
     const map = new Map<string, BrowseSection>();
     for (const card of visible) {
-      const key = primaryMotif(card);
+      let key: string;
+      let heading: string;
+      if (groupBy === "import") {
+        key = sourceGroupKey(card);
+        heading = sourceGroupHeading(card, t);
+      } else {
+        key = primaryMotif(card);
+        heading = key === MOTIF_OTHER_KEY ? t("cards.motifOther") : labelTag(key);
+      }
       let section = map.get(key);
       if (!section) {
-        const heading = key === MOTIF_OTHER_KEY ? t("cards.motifOther") : labelTag(key);
         section = { key, heading, cards: [] };
         map.set(key, section);
       }
@@ -215,14 +249,25 @@ export function BrowserPage() {
     }
 
     const list = [...map.values()];
-    list.sort((a, b) => {
-      const aOther = a.key === MOTIF_OTHER_KEY;
-      const bOther = b.key === MOTIF_OTHER_KEY;
-      if (aOther !== bOther) return aOther ? 1 : -1;
-      const byCount = b.cards.length - a.cards.length;
-      if (byCount !== 0) return byCount;
-      return a.heading.localeCompare(b.heading);
-    });
+    if (groupBy === "import") {
+      list.sort((a, b) => {
+        const aCurated = a.key.startsWith("curated|");
+        const bCurated = b.key.startsWith("curated|");
+        if (aCurated !== bCurated) return aCurated ? 1 : -1;
+        const byDate = sectionRecencyMs(b) - sectionRecencyMs(a);
+        if (byDate !== 0) return byDate;
+        return a.heading.localeCompare(b.heading);
+      });
+    } else {
+      list.sort((a, b) => {
+        const aOther = a.key === MOTIF_OTHER_KEY;
+        const bOther = b.key === MOTIF_OTHER_KEY;
+        if (aOther !== bOther) return aOther ? 1 : -1;
+        const byCount = b.cards.length - a.cards.length;
+        if (byCount !== 0) return byCount;
+        return a.heading.localeCompare(b.heading);
+      });
+    }
 
     for (const section of list) {
       if (sort === "swing") {
@@ -235,7 +280,7 @@ export function BrowserPage() {
     return list;
     // labelTag / t used for motif headings
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, sort, t]);
+  }, [visible, groupBy, sort, t]);
 
   async function onDelete(id: string) {
     if (!window.confirm(t("cards.confirmDelete"))) return;
@@ -249,7 +294,8 @@ export function BrowserPage() {
   }
 
   function tileMeta(c: Card): ReactNode {
-    return <span className="card-source-badge">{sourceBadge(c, t)}</span>;
+    const label = groupBy === "import" ? sourceModeBadge(c, t) : sourceBadge(c, t);
+    return <span className="card-source-badge">{label}</span>;
   }
 
   function tileActions(c: Card): ReactNode {
@@ -352,6 +398,13 @@ export function BrowserPage() {
                 {labelTag(item)}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="field inline">
+          {t("cards.groupBy")}
+          <select value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}>
+            <option value="import">{t("cards.groupByImport")}</option>
+            <option value="motif">{t("cards.groupByMotif")}</option>
           </select>
         </label>
         <label className="field inline">
