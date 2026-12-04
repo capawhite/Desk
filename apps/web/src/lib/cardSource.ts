@@ -20,6 +20,9 @@ export type SourceCard = {
   white?: string | null;
   black?: string | null;
   date?: string | null;
+  created_at?: string | null;
+  import_username?: string | null;
+  job_id?: string | null;
 };
 
 const LESSON_SOURCES = new Set(["pdf", "video", "play", "analyze"]);
@@ -111,17 +114,35 @@ export function playersLabel(card: SourceCard): string {
   return "";
 }
 
+/** Game/PGN date, else calendar day the card was created. */
+export function cardDateLabel(card: SourceCard): string {
+  const raw = (card.date || "").trim();
+  if (raw) return raw;
+  const created = (card.created_at || "").trim();
+  if (!created) return "";
+  const parsed = Date.parse(created);
+  if (Number.isNaN(parsed)) return created.slice(0, 10);
+  const d = new Date(parsed);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  return `${y}.${m}.${day}`;
+}
+
 /**
  * Primary detail for grouping / From filter.
- * Games: players (+ date). Lessons: event/title. Curated: Morphy/event.
+ * Games: import username + date (not opponent). Lessons: event/title. Curated: Morphy/event.
  */
 export function sourceGroupDetail(card: SourceCard, t?: TFunction): string {
   if (isCuratedSource(card.source)) {
     return (card.event || "").trim() || (t ? t("sources.morphy") : "Morphy");
   }
   if (isGameSource(card.source)) {
+    const importer = (card.import_username || "").trim();
+    const date = cardDateLabel(card);
+    if (importer) return date ? `${importer} · ${date}` : importer;
+    // Legacy cards without job username — keep players · date.
     const players = playersLabel(card);
-    const date = (card.date || "").trim();
     if (players) return date ? `${players} · ${date}` : players;
     return (card.event || "").trim() || (t ? t("sources.untitledGame") : "Untitled game");
   }
@@ -135,6 +156,8 @@ export function sourceGroupDetail(card: SourceCard, t?: TFunction): string {
 export function sourceModeBadge(card: SourceCard, t?: TFunction): string {
   if (isLessonSource(card.source)) return sourceKindLabel(card.source, t);
   if (isGameSource(card.source)) {
+    const players = playersLabel(card);
+    if (players) return players;
     const event = (card.event || "").trim();
     return event || (t ? t("sources.game") : "Game");
   }
@@ -165,6 +188,9 @@ export function sourceBadge(card: SourceCard, t?: TFunction): string {
 export function sourceGroupKey(card: SourceCard): string {
   const owned = isCuratedSource(card.source) ? "curated" : "mine";
   if (isGameSource(card.source)) {
+    const importer = (card.import_username || "").trim().toLowerCase();
+    const date = cardDateLabel(card);
+    if (importer) return `${owned}|games|${importer}|${date || "_"}`;
     return `${owned}|games|${sourceGroupDetail(card)}`;
   }
   if (isLessonSource(card.source)) {

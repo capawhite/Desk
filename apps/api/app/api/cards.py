@@ -11,10 +11,11 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from app import catalog
+from app.db import SessionLocal
 from app.entitlements import limits_for_session
 from app.limits import card_library_full_message
 from app import store
-from app.models import Card
+from app.models import Card, Job
 
 router = APIRouter(prefix="/v1/cards", tags=["cards"])
 
@@ -28,6 +29,8 @@ class CardOut(BaseModel):
     source: str
     deck_id: str
     job_id: Optional[str]
+    # Username used for the analyze/import job (not the opponent).
+    import_username: Optional[str] = None
     white: Optional[str]
     black: Optional[str]
     result: Optional[str]
@@ -89,12 +92,22 @@ class CardPatchIn(BaseModel):
     move_number: Optional[int] = None
 
 
-def _card_out(c: Card) -> CardOut:
+def _job_usernames(job_ids: set[str]) -> dict[str, str]:
+    ids = [jid for jid in job_ids if jid]
+    if not ids:
+        return {}
+    with SessionLocal() as db:
+        rows = db.query(Job.id, Job.username).filter(Job.id.in_(ids)).all()
+    return {str(row.id): str(row.username) for row in rows if row.username}
+
+
+def _card_out(c: Card, *, import_username: Optional[str] = None) -> CardOut:
     return CardOut(
         id=c.id,
         source=c.source,
         deck_id=c.deck_id,
         job_id=c.job_id,
+        import_username=import_username,
         white=c.white,
         black=c.black,
         result=c.result,
@@ -247,7 +260,8 @@ def list_cards(
     ]
     total = len(matched)
     rows = matched[offset : offset + limit]
-    data = [_card_out(c) for c in rows]
+    usernames = _job_usernames({c.job_id for c in rows if c.job_id})
+    data = [_card_out(c, import_username=usernames.get(c.job_id or "")) for c in rows]
     return {
         "data": data,
         "count": len(data),
@@ -346,7 +360,7 @@ def create_card(body: CardCreateIn, request: Request):
         catalog.remember(sid, card)
     except catalog.CatalogFullError as exc:
         raise HTTPException(429, str(exc)) from exc
-    return _card_out(card)
+    return _card_out(card, import_username=None)
 
 
 @router.post("/clear")
@@ -362,7 +376,10 @@ def get_card(card_id: str, request: Request):
     c = catalog.get_card(catalog.session_id_from(request), card_id)
     if not c:
         raise HTTPException(404, "Card not found")
-    return _card_out(c)
+    uname = None
+    if c.job_id:
+        uname = _job_usernames({c.job_id}).get(c.job_id)
+    return _card_out(c, import_username=uname)
 
 
 @router.patch("/{card_id}", response_model=CardOut)
@@ -404,7 +421,10 @@ def patch_card(card_id: str, body: CardPatchIn, request: Request):
     if body.move_number is not None:
         c.move_number = body.move_number
     catalog.persist(catalog.session_id_from(request), c)
-    return _card_out(c)
+    uname = None
+    if c.job_id:
+        uname = _job_usernames({c.job_id}).get(c.job_id)
+    return _card_out(c, import_username=uname)
 
 
 @router.delete("/{card_id}")

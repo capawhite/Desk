@@ -181,6 +181,8 @@ export type Card = {
   source: string;
   deck_id: string;
   job_id?: string | null;
+  /** Username used for the import/analyze job (not opponent). */
+  import_username?: string | null;
   white?: string | null;
   black?: string | null;
   result?: string | null;
